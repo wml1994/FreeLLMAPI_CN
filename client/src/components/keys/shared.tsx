@@ -162,6 +162,7 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'volcengine', label: 'Volcengine Ark (free daily, needs cn real-name)', url: 'https://console.volcengine.com/ark' },
   { value: 'longcat', label: 'LongCat (free daily, email signup ok)', url: 'https://longcat.chat/platform' },
   { value: 'xfyun', label: 'iFlytek Spark (free Lite, needs cn real-name)', url: 'https://console.xfyun.cn' },
+  { value: 'qiniu', label: 'Qiniu Conatus (free 100M tokens/day, needs cn real-name)', url: 'https://portal.qiniu.com' },
 ]
 
 /** Providers a new user can pick (`hidden` ones only stay for existing keys). */

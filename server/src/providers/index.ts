@@ -726,6 +726,16 @@ register(new OpenAICompatProvider({
   baseUrl: 'https://spark-api-open.xf-yun.com/v1',
 }));
 
+// Qiniu Conatus (七牛云) — OpenAI-compatible (https://api.qnaigc.com/v1).
+// Real-name accounts get 100M free tokens/day on qiniu/conatus-free
+// (activity through 2026-12-31); anonymous fusion route, so no private
+// content. Model row seeded by migration 20261221_000001 (no catalog row).
+register(new OpenAICompatProvider({
+  platform: 'qiniu',
+  name: 'Qiniu Conatus',
+  baseUrl: 'https://api.qnaigc.com/v1',
+}));
+
 // AI Horde — free, community-powered inference (volunteer workers) via an
 // OpenAI-compatible proxy. Dedicated AIHordeProvider (not OpenAICompatProvider)
 // because the proxy is queue-based and diverges from the OpenAI contract:

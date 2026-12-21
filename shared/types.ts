@@ -322,6 +322,10 @@ export type Platform =
   // does not publish a token ceiling or a QPS figure for it, so neither is
   // claimed here.
   | 'xfyun'
+  // Qiniu Conatus (七牛云) — OpenAI-compatible (https://api.qnaigc.com/v1).
+  // Real-name accounts get 100M free tokens/day on qiniu/conatus-free
+  // (activity through 2026-12-31); quota exhaustion rejects, no balance drain.
+  | 'qiniu'
   // AI Horde — free, community-powered inference (volunteer workers) via an
   // OpenAI-compatible proxy (https://oai.aihorde.net/v1). Queue-based, so calls
   // can take tens of seconds; no tool support; usage is reported as kudos, not

@@ -518,6 +518,7 @@ export const platformColors: Record<string, string> = {
   volcengine:  '#00b8d9',
   longcat:     '#ffd100',
   xfyun:       '#1f6fd0',
+  qiniu:       '#00a0e9',
   // Web search providers (#1174).
   tavily:      '#f97316',
   exa:         '#2563eb',

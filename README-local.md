@@ -54,8 +54,12 @@ curl http://127.0.0.1:31415/v1/chat/completions \
 面板 Keys 页只显示已配置服务方（未配置提供方的添加 chips、「添加更多
 提供方」入口、添加密钥的平台选择器都隐藏未配置项），模型页只显示已连接
 模型。provider 代码不删，以后加平台改 `config/muse-gateway.json` 即可。
-别的机器首次加 Key 需要看全部 113 个提供方时，在 `.env` 设
+别的机器首次加 Key 需要看全部提供方时，在 `.env` 设
 `CONNECTED_PROVIDERS_ONLY=0` 并重启；加完删掉该行恢复默认。
+七牛 Conatus 是本地新增提供方（上游目录没有）：`CONNECTED_PROVIDERS_ONLY=0`
+时密钥页选 Qiniu Conatus 填 Key（Base URL `https://api.qnaigc.com/v1`，
+模型 `qiniu/conatus-free`，实名每日 1 亿 Token 免费、活动至 2026-12-31），
+配置后默认模式下自动显示。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，20 个模型）：
 七牛、讯飞、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、ModelScope、

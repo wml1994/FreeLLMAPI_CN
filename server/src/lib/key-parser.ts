@@ -196,6 +196,8 @@ export const PREFIX_MAP: Record<string, string> = {
   XFYUN_: 'xfyun',
   SPARK_: 'xfyun',
   IFLYTEK_: 'xfyun',
+  QINIU_: 'qiniu',
+  QNAIGC_: 'qiniu',
 };
 
 export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
@@ -351,6 +353,8 @@ export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
   xfyun: 'xfyun',
   spark: 'xfyun',
   iflytek: 'xfyun',
+  qiniu: 'qiniu',
+  qnaigc: 'qiniu',
   tavily: 'tavily',
   exa: 'exa',
   firecrawl: 'firecrawl',

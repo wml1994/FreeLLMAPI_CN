@@ -9,7 +9,7 @@
     {
       "platform": "muse",
       "modelId": "qiniu:qiniu/conatus-free",
-      "displayName": "Qiniu Conatus Free",
+      "displayName": "七牛云 Conatus Free",
       "contextWindow": 1000000,
       "enabled": true,
       "supportsTools": true
@@ -17,7 +17,7 @@
     {
       "platform": "muse",
       "modelId": "xfyun-maas:spark-x2.6",
-      "displayName": "iFlytek Spark X2.6",
+      "displayName": "讯飞星火 X2.6",
       "contextWindow": 262144,
       "enabled": true,
       "supportsTools": true
@@ -25,7 +25,7 @@
     {
       "platform": "muse",
       "modelId": "tencent-tokenhub:deepseek-v4.1-flash-1214",
-      "displayName": "Tencent DeepSeek V4.1 Flash",
+      "displayName": "腾讯 DeepSeek V4.1 Flash",
       "contextWindow": 262144,
       "enabled": true,
       "supportsTools": true
@@ -33,7 +33,7 @@
     {
       "platform": "muse",
       "modelId": "tencent-tokenhub:hy4-flash",
-      "displayName": "Tencent Hy4 Flash",
+      "displayName": "腾讯 Hy4 Flash",
       "contextWindow": 262144,
       "enabled": true,
       "supportsTools": true
@@ -49,7 +49,7 @@
     {
       "platform": "muse",
       "modelId": "zhipu:glm-4.5-flash",
-      "displayName": "Zhipu GLM-4.5-Flash",
+      "displayName": "智谱 GLM-4.5-Flash",
       "contextWindow": 131072,
       "enabled": true,
       "supportsTools": true
@@ -65,7 +65,7 @@
     {
       "platform": "muse",
       "modelId": "modelscope:Qwen/Qwen3.8-Flash-Next",
-      "displayName": "ModelScope Qwen3.8 Flash Next",
+      "displayName": "魔搭社区 Qwen3.8 Flash Next",
       "contextWindow": 262144,
       "enabled": true,
       "supportsTools": true
@@ -81,7 +81,7 @@
     {
       "platform": "muse",
       "modelId": "volcengine-ark:deepseek-v4-flash-ga",
-      "displayName": "Volcengine DeepSeek V4 Flash",
+      "displayName": "火山方舟 DeepSeek V4 Flash",
       "contextWindow": 262144,
       "enabled": true,
       "supportsTools": true
@@ -153,7 +153,7 @@
     {
       "platform": "muse",
       "modelId": "siliconflow:Qwen/Qwen3-8B",
-      "displayName": "SiliconFlow Qwen3-8B",
+      "displayName": "硅基流动 Qwen3-8B",
       "contextWindow": 131072,
       "enabled": true,
       "supportsTools": true
@@ -169,7 +169,7 @@
     {
       "platform": "muse",
       "modelId": "antdigital-maas:ling-3.1-flash",
-      "displayName": "Ant Digital Ling 3.1 Flash",
+      "displayName": "蚂蚁数科 Ling 3.1 Flash",
       "contextWindow": 131072,
       "enabled": true,
       "supportsTools": true

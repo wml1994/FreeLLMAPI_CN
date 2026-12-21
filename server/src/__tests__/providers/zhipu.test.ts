@@ -196,10 +196,10 @@ describe('ZhipuProvider console autodetect', () => {
     expect(urls[0]).toBe(`${DOMESTIC}/models`);
   });
 
-  it('registers under the zhipu platform with the Zhipu AI display name', () => {
+  it('registers under the zhipu platform with the 智谱 display name', () => {
     const provider = new ZhipuProvider({ timeoutMs: 60_000 });
     expect(provider.platform).toBe('zhipu');
-    expect(provider.name).toBe('Zhipu AI');
+    expect(provider.name).toBe('智谱');
     expect(provider.modelsUrl).toBe(`${DOMESTIC}/models`);
   });
 });

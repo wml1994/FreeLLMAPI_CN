@@ -69,7 +69,7 @@ export class ModelScopeProvider extends OpenAICompatProvider {
   constructor() {
     super({
       platform: 'modelscope',
-      name: 'ModelScope',
+      name: '魔搭社区',
       // Serves large reasoning models (DeepSeek-V4, Qwen3 Thinking variants)
       // from cn-region infrastructure; cross-region TTFB plus buffered
       // reasoning phases blow the 60s default. 90s matches NVIDIA NIM's

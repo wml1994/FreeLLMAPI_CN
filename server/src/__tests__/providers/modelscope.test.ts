@@ -41,7 +41,7 @@ describe('ModelScope registration (#581)', () => {
     const provider = getProvider('modelscope');
     expect(provider).toBeInstanceOf(ModelScopeProvider);
     expect(provider?.platform).toBe('modelscope');
-    expect(provider?.name).toBe('ModelScope');
+    expect(provider?.name).toBe('魔搭社区');
     expect(provider?.keyless).toBe(false);
     // resolveProvider (the routing entry point) returns the same singleton.
     expect(resolveProvider('modelscope')).toBe(provider);

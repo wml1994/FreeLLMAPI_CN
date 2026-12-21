@@ -115,7 +115,7 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'openrouter', label: 'OpenRouter', url: 'https://openrouter.ai/keys' },
   { value: 'cohere', label: 'Cohere', url: 'https://dashboard.cohere.com/api-keys' },
   { value: 'cloudflare', label: 'Cloudflare Workers AI', url: 'https://dash.cloudflare.com' },
-  { value: 'zhipu', label: 'Zhipu AI (Z.ai)', url: 'https://z.ai/manage-apikey/apikey-list' },
+  { value: 'zhipu', label: '智谱 (Z.ai)', url: 'https://z.ai/manage-apikey/apikey-list' },
   { value: 'ollama', label: 'Ollama Cloud', url: 'https://ollama.com/settings/keys' },
   { value: 'kilo', label: 'Kilo Gateway (no key needed)', url: 'https://app.kilo.ai', keyless: true },
   { value: 'pollinations', label: 'Pollinations', url: 'https://enter.pollinations.ai' },
@@ -126,7 +126,7 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'opencode', label: 'OpenCode Zen (paid models only)', url: 'https://opencode.ai/auth' },
   { value: 'agnes', label: 'Agnes AI (free key)', url: 'https://platform.agnes-ai.com' },
   { value: 'reka', label: 'Reka (prepaid credits)', url: 'https://platform.reka.ai' },
-  { value: 'siliconflow', label: 'SiliconFlow (image + TTS)', url: 'https://siliconflow.com' },
+  { value: 'siliconflow', label: '硅基流动 (image + TTS)', url: 'https://siliconflow.com' },
   { value: 'routeway', label: 'Routeway (free key)', url: 'https://routeway.ai' },
   { value: 'bazaarlink', label: 'BazaarLink (free key)', url: 'https://bazaarlink.ai' },
   { value: 'ainative', label: 'AINative Studio (paid credits)', url: 'https://ainative.studio', hidden: true },
@@ -152,17 +152,17 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'llmkiwi', label: 'LLM.kiwi (free: auto router)', url: 'https://llm.kiwi/dashboard' },
   // Free models in a mixed free/paid relay; some need a linked Discord, 2026-11-23.
   { value: 'tokenreply', label: 'TokenReply (free models)', url: 'https://www.tokenreply.com/console/token' },
-  { value: 'modelscope', label: 'ModelScope (free key, needs Aliyun cn binding)', url: 'https://modelscope.cn/my/myaccesstoken' },
+  { value: 'modelscope', label: '魔搭社区 (free key, needs Aliyun cn binding)', url: 'https://modelscope.cn/my/myaccesstoken' },
   { value: 'aihorde', label: 'AI Horde (no key needed, slow)', url: 'https://aihorde.net/register', keyless: true },
   // Chinese domestic providers. All four gate API access behind real-name
   // verification on the cloud account, so the label says so up front rather
   // than letting a user mint a key that 401s on every call (the ModelScope
   // lesson, #581). LongCat is the one that takes an overseas email signup.
-  { value: 'qianfan', label: 'Baidu Qianfan (free ERNIE, needs cn real-name)', url: 'https://console.bce.baidu.com/qianfan/overview' },
-  { value: 'volcengine', label: 'Volcengine Ark (free daily, needs cn real-name)', url: 'https://console.volcengine.com/ark' },
-  { value: 'longcat', label: 'LongCat (free daily, email signup ok)', url: 'https://longcat.chat/platform' },
-  { value: 'xfyun', label: 'iFlytek Spark (free Lite, needs cn real-name)', url: 'https://console.xfyun.cn' },
-  { value: 'qiniu', label: 'Qiniu Conatus (free 100M tokens/day, needs cn real-name)', url: 'https://portal.qiniu.com' },
+  { value: 'qianfan', label: '百度千帆 (free ERNIE, needs cn real-name)', url: 'https://console.bce.baidu.com/qianfan/overview' },
+  { value: 'volcengine', label: '火山方舟 (free daily, needs cn real-name)', url: 'https://console.volcengine.com/ark' },
+  { value: 'longcat', label: '龙猫 (free daily, email signup ok)', url: 'https://longcat.chat/platform' },
+  { value: 'xfyun', label: '讯飞星火 (free Lite, needs cn real-name)', url: 'https://console.xfyun.cn' },
+  { value: 'qiniu', label: '七牛云 (free 100M tokens/day, needs cn real-name)', url: 'https://portal.qiniu.com' },
   { value: 'antdigital', label: '蚂蚁数科 (free Token Plan: 100 prompts/5h)', url: 'https://maas.antdigital.com' },
 ]
 

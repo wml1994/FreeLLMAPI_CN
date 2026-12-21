@@ -32,7 +32,7 @@ export class ZhipuProvider extends OpenAICompatProvider {
   constructor(opts: { timeoutMs?: number } = {}) {
     super({
       platform: 'zhipu',
-      name: 'Zhipu AI',
+      name: '智谱',
       baseUrl: DOMESTIC_BASE_URL,
       timeoutMs: opts.timeoutMs,
     });

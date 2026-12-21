@@ -57,8 +57,8 @@ Key 的模型（上游种子目录的 no_key 模型不出现），面板 Keys �
 密钥的平台选择器都隐藏未配置项），模型页只显示已连接模型。云电脑网关
 由 `bin/run.sh` 显式设 `=1` 保持只显示已连接。provider 代码不删，
 以后加平台改 `config/muse-gateway.json` 即可。
-七牛 Conatus 是本地新增提供方（上游目录没有）：默认模式下密钥页直接选
-Qiniu Conatus 填 Key（Base URL `https://api.qnaigc.com/v1`，
+七牛云 Conatus 是本地新增提供方（上游目录没有）：默认模式下密钥页直接选
+七牛云 填 Key（Base URL `https://api.qnaigc.com/v1`，
 模型 `qiniu/conatus-free`，实名每日 1 亿 Token 免费、活动至 2026-12-31）。
 蚂蚁数科 DTMaaS 同为本地新增提供方：密钥页选 蚂蚁数科 填
 Token Plan 专属 Key（Base URL `https://maas-api.antdigital.com/v1`，
@@ -69,7 +69,7 @@ Token Plan 专属 Key（Base URL `https://maas-api.antdigital.com/v1`，
 `GET /compatible-mode/v1/models` 当日返回为准）。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
-七牛、讯飞、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、ModelScope、
+七牛云、讯飞星火、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、魔搭社区、
 NVIDIA、火山方舟、Kilo、xKiro、OpenRouter、Cloudflare、AMD、Requesty、
 VoidAI、ElectronHub、硅基流动、Mistral、蚂蚁数科 DTMaaS（ling-3.1-flash，
 末位兜底，仅 1000 Credits，2027-01-22 到期）。`/v1/models` 共 26 条：

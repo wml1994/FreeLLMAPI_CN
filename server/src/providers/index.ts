@@ -510,7 +510,7 @@ register(new OpenAICompatProvider({
 // a valid key). Catalog rows live in the catalog (premium → age into free).
 register(new OpenAICompatProvider({
   platform: 'siliconflow',
-  name: 'SiliconFlow',
+  name: '硅基流动',
   baseUrl: 'https://api.siliconflow.com/v1',
   // #1403: SiliconFlow reports the account's credit balance on
   // GET /v1/user/info (data.balance = gift credit, data.totalBalance = gift +
@@ -701,7 +701,7 @@ register(new ModelScopeProvider());
 // pay-as-you-go billing, bounded by rate limits rather than a token balance.
 register(new OpenAICompatProvider({
   platform: 'qianfan',
-  name: 'Baidu Qianfan',
+  name: '百度千帆',
   baseUrl: 'https://qianfan.baidubce.com/v2',
 }));
 
@@ -709,7 +709,7 @@ register(new OpenAICompatProvider({
 // per-model free reward quota (2M tokens/day/model for individual developers).
 register(new OpenAICompatProvider({
   platform: 'volcengine',
-  name: 'Volcengine Ark',
+  name: '火山方舟',
   baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
 }));
 
@@ -717,7 +717,7 @@ register(new OpenAICompatProvider({
 // Anthropic wire format at /anthropic, which we do not use here.
 register(new OpenAICompatProvider({
   platform: 'longcat',
-  name: 'LongCat',
+  name: '龙猫',
   baseUrl: 'https://api.longcat.chat/openai/v1',
 }));
 
@@ -725,7 +725,7 @@ register(new OpenAICompatProvider({
 // the Lite model is the free one.
 register(new OpenAICompatProvider({
   platform: 'xfyun',
-  name: 'iFlytek Spark',
+  name: '讯飞星火',
   baseUrl: 'https://spark-api-open.xf-yun.com/v1',
 }));
 
@@ -735,7 +735,7 @@ register(new OpenAICompatProvider({
 // content. Model row seeded by migration 20261221_000001 (no catalog row).
 register(new OpenAICompatProvider({
   platform: 'qiniu',
-  name: 'Qiniu Conatus',
+  name: '七牛云',
   baseUrl: 'https://api.qnaigc.com/v1',
 }));
 

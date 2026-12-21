@@ -60,7 +60,7 @@ Key 的模型（上游种子目录的 no_key 模型不出现），面板 Keys �
 七牛 Conatus 是本地新增提供方（上游目录没有）：默认模式下密钥页直接选
 Qiniu Conatus 填 Key（Base URL `https://api.qnaigc.com/v1`，
 模型 `qiniu/conatus-free`，实名每日 1 亿 Token 免费、活动至 2026-12-31）。
-蚂蚁数科 DTMaaS 同为本地新增提供方：密钥页选 Ant Digital DTMaaS 填
+蚂蚁数科 DTMaaS 同为本地新增提供方：密钥页选 蚂蚁数科 填
 Token Plan 专属 Key（Base URL `https://maas-api.antdigital.com/v1`，
 免费版 100 次 Prompt / 5 小时、每周 1,000 次，按调用次数而非 Token 扣减；
 种子模型 `LingDT-2.6-flash`、`Ling-2.6-1T`、`qwen3.6-plus`、

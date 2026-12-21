@@ -747,7 +747,7 @@ register(new OpenAICompatProvider({
 // 20261221_000002 (no upstream catalog row for this local platform).
 register(new OpenAICompatProvider({
   platform: 'antdigital',
-  name: 'Ant Digital DTMaaS',
+  name: '蚂蚁数科',
   baseUrl: 'https://maas-api.antdigital.com/v1',
 }));
 

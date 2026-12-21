@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Muse local gateway: freellmapi server on 127.0.0.1:31415 only.
 set -euo pipefail
-ROOT="$HOME/workspace/freellmapi"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="$ROOT/data"
 mkdir -p "$DATA"
 chmod 700 "$DATA"

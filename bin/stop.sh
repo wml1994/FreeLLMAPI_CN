@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-ROOT="$HOME/workspace/freellmapi"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="$ROOT/data"
 if [ -f "$DATA/supervisor.pid" ]; then
   PID="$(cat "$DATA/supervisor.pid")"

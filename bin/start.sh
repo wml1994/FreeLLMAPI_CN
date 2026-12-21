@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the gateway under a tiny supervisor loop (restart on crash).
 set -euo pipefail
-ROOT="$HOME/workspace/freellmapi"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="$ROOT/data"
 mkdir -p "$DATA"
 if [ -f "$DATA/supervisor.pid" ] && kill -0 "$(cat "$DATA/supervisor.pid")" 2>/dev/null; then

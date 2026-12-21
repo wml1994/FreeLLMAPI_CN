@@ -11,9 +11,9 @@ helper 内部走 surrogate 凭据交换。网关模型 ID 形如 `<slug>:<上游
 ## 启动 / 停止
 
 ```bash
-~/workspace/freellmapi/bin/start.sh   # supervisor 循环，崩溃 3 秒重启
-~/workspace/freellmapi/bin/stop.sh
-tail -f ~/workspace/freellmapi/data/gateway.log
+bin/start.sh   # supervisor 循环，崩溃 3 秒重启（仓库根执行）
+bin/stop.sh
+tail -f data/gateway.log
 ```
 
 `bin/run.sh` 前台运行：`PORT=31415 HOST=127.0.0.1`、生产构建
@@ -29,7 +29,7 @@ tail -f ~/workspace/freellmapi/data/gateway.log
 改代码后重建再重启：
 
 ```bash
-cd ~/workspace/freellmapi && npm run build -w server && bin/stop.sh && bin/start.sh
+npm run build -w server && bin/stop.sh && bin/start.sh
 ```
 
 ## 调用
@@ -37,7 +37,7 @@ cd ~/workspace/freellmapi && npm run build -w server && bin/stop.sh && bin/start
 本地 token 在 `data/local-token`（0600），是网关 unified key：
 
 ```bash
-TOKEN=$(cat ~/workspace/freellmapi/data/local-token)
+TOKEN=$(cat data/local-token)
 curl http://127.0.0.1:31415/v1/models -H "Authorization: Bearer $TOKEN"
 curl http://127.0.0.1:31415/v1/chat/completions \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
@@ -60,6 +60,13 @@ Key 的模型（上游种子目录的 no_key 模型不出现），面板 Keys �
 七牛 Conatus 是本地新增提供方（上游目录没有）：默认模式下密钥页直接选
 Qiniu Conatus 填 Key（Base URL `https://api.qnaigc.com/v1`，
 模型 `qiniu/conatus-free`，实名每日 1 亿 Token 免费、活动至 2026-12-31）。
+蚂蚁数科 DTMaaS 同为本地新增提供方：密钥页选 Ant Digital DTMaaS 填
+Token Plan 专属 Key（Base URL `https://maas-api.antdigital.com/v1`，
+免费版 100 次 Prompt / 5 小时、每周 1,000 次，按调用次数而非 Token 扣减；
+种子模型 `LingDT-2.6-flash`、`Ling-2.6-1T`、`qwen3.6-plus`、
+`qwen3.5-plus`、`deepseek-v4-flash`、`kimi-k2.5`、`MiniMax-M2.5`。
+注意：通用 `sk-` 按量付费 Key 不能抵扣 Token Plan 额度，且模型清单以
+`GET /compatible-mode/v1/models` 当日返回为准）。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
 七牛、讯飞、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、ModelScope、
@@ -124,20 +131,11 @@ VoidAI/ElectronHub 烧 credits，排尾部。
 - `/v1/models` 会列出上游种子模型（96 个），其中只有 25 个 available
   （auto/fusion/claude 别名 + 上面 20 个），其余 `no_key` 不可路由。
 
-## 公网访问已取消（2026-12-21）
+## 仅本地访问（2026-12-21）
 
-用户决定取消公网访问，网关只留助手本地用：唯一入口
-http://127.0.0.1:31415/v1。
-
-- Pinggy 隧道 supervisor 已停，无 ssh 隧道进程残留，不会自动重开
-  （bin/tunnel-pinggy.sh 保留，需要时手动 start）。
-- Cloudflare Worker llm-gateway-proxy、llm.mlwang.us.ci 自定义域名绑定、
-  KV llm-gateway-kv 已删除（账号 1623244277@qq.com's Account；
-  commerce-video-dashboard 与 jubaopen.mlwang.us.ci 未动）。
-  token muse-llm-gateway 保留在 custom.cloudflare-llm 连接里，以后可能再用。
-- 验证：llm.mlwang.us.ci 与旧 Pinggy URL 均无响应（curl 000）；
-  本地 /v1/models 无 token 401、带 token 200，chat auto 正常。
-- 看门狗 hook freellmapi-gateway-watch 保留，只管本地网关。
+公网访问已取消，唯一入口 `http://127.0.0.1:31415/v1`。
+Cloudflare Worker / 域名 / KV、Pinggy 隧道及对应脚本（`bin/tunnel-*`、`fixed-domain/`）已删除。
+看门狗 hook freellmapi-gateway-watch 保留，只管本地网关。
 
 ## 代码仓库与维护
 
@@ -152,8 +150,8 @@ http://127.0.0.1:31415/v1。
 - 以后改动流程：本地改完先验证网关（/v1/models、chat auto），再 commit，
   用 GitHub 连接器 push-files 把改动文件 snapshot 推到 wml1994/FreeLLMAPI_CN main，
   并更新相邻 sync 记录。不要把任何令牌写进 remote URL 或文件。
-- 绝不进仓库：.env、data/、data/local-token、ENCRYPTION_KEY、任何平台 Key、
-  bin/cloudflared 二进制。提交前核对 `git status` 暂存清单。
+- 绝不进仓库：.env、data/、data/local-token、ENCRYPTION_KEY、任何平台 Key。
+  提交前核对 `git status` 暂存清单。
 
 ## 别的机器安装和使用
 

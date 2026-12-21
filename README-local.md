@@ -61,11 +61,12 @@ Key 的模型（上游种子目录的 no_key 模型不出现），面板 Keys �
 Qiniu Conatus 填 Key（Base URL `https://api.qnaigc.com/v1`，
 模型 `qiniu/conatus-free`，实名每日 1 亿 Token 免费、活动至 2026-12-31）。
 
-已连接服务方（以 `config/muse-gateway.json` 为准，20 个模型）：
+已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
 七牛、讯飞、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、ModelScope、
 NVIDIA、火山方舟、Kilo、xKiro、OpenRouter、Cloudflare、AMD、Requesty、
-VoidAI、ElectronHub、硅基流动、Mistral。`/v1/models` 共 25 条：
-20 个模型 + auto/fusion/claude 三个别名。
+VoidAI、ElectronHub、硅基流动、Mistral、蚂蚁数科 DTMaaS（ling-3.1-flash，
+末位兜底，仅 1000 Credits，2027-01-22 到期）。`/v1/models` 共 26 条：
+21 个模型 + auto/fusion/claude 三个别名。
 
 ## 路由顺序（config/muse-gateway.json）
 

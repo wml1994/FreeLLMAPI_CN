@@ -65,6 +65,7 @@ const HELPERS: Record<string, HelperSpec> = {
   'voidai': { script: 'custom.voidai/bin/voidai.py', supportsSystem: true },
   'electronhub': { script: 'custom.electronhub/bin/electronhub.py', supportsSystem: true },
   'requesty': { script: 'custom.requesty/bin/requesty.py', supportsSystem: true },
+  'antdigital-maas': { script: 'custom.antdigital-maas/bin/antdigital-maas.py', supportsSystem: true },
 };
 
 const DEFAULT_TIMEOUT_MS = 180_000;

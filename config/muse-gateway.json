@@ -165,6 +165,14 @@
       "contextWindow": 262144,
       "enabled": true,
       "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "antdigital-maas:ling-3.1-flash",
+      "displayName": "Ant Digital Ling 3.1 Flash",
+      "contextWindow": 131072,
+      "enabled": true,
+      "supportsTools": true
     }
   ],
   "fallback": [
@@ -286,6 +294,12 @@
       "platform": "muse",
       "modelId": "mistral:mistral-small-latest",
       "priority": 20,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "antdigital-maas:ling-3.1-flash",
+      "priority": 21,
       "enabled": true
     }
   ],

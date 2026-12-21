@@ -49,11 +49,13 @@ curl http://127.0.0.1:31415/v1/chat/completions \
 
 ## 只保留已连接服务方
 
-`bin/run.sh` 设 `CONNECTED_PROVIDERS_ONLY=1`：`/v1/models` 只列已有启用
-Key 的模型（上游种子目录的 no_key 模型不出现），面板 Keys 页只显示已配置
-服务方、模型页只显示已连接模型。provider 代码不删，以后加平台改
-`config/muse-gateway.json` 即可。别的机器全新安装不设这个变量，面板仍显示
-全部 113 个提供方供首次加 Key。
+默认开启（不设 env 也生效，`bin/run.sh` 里的 `=1` 只是显式声明）：
+`/v1/models` 只列已有启用 Key 的模型（上游种子目录的 no_key 模型不出现），
+面板 Keys 页只显示已配置服务方（未配置提供方的添加 chips、「添加更多
+提供方」入口、添加密钥的平台选择器都隐藏未配置项），模型页只显示已连接
+模型。provider 代码不删，以后加平台改 `config/muse-gateway.json` 即可。
+别的机器首次加 Key 需要看全部 113 个提供方时，在 `.env` 设
+`CONNECTED_PROVIDERS_ONLY=0` 并重启；加完删掉该行恢复默认。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，20 个模型）：
 七牛、讯飞、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、ModelScope、

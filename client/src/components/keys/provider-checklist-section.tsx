@@ -17,6 +17,7 @@ interface ProviderChecklistEntry {
   enabledKeyCount: number
 }
 interface ProvidersChecklist {
+  connectedOnly?: boolean
   providers: ProviderChecklistEntry[]
   summary: { total: number; configured: number; unconfigured: number }
 }
@@ -44,8 +45,8 @@ export function ProviderChecklistSection({ onAddKey }: { onAddKey: (platform: st
     total: data.summary.total,
   })
 
-  // Everything configured: nothing actionable to expand, just the summary.
-  if (unconfigured.length === 0) {
+  // Connected-only mode / everything configured: no unconfigured chips.
+  if (data.connectedOnly || unconfigured.length === 0) {
     return <p className="text-xs text-muted-foreground">{summaryText}</p>
   }
 

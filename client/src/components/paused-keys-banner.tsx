@@ -13,6 +13,7 @@ import {
 } from '@/lib/paused-keys'
 
 interface ProvidersCatalogResponse {
+  connectedOnly?: boolean
   providers?: CatalogProviderEntry[]
 }
 
@@ -120,7 +121,8 @@ function PausedKeysBannerInner({
   }
 
   const catalogProviders = Array.isArray(providersData?.providers) ? providersData.providers : []
-  const lowProviderCount = live.configuredProviderCount > 0 && live.configuredProviderCount <= 2
+  const connectedOnly = providersData?.connectedOnly === true
+  const lowProviderCount = !connectedOnly && live.configuredProviderCount > 0 && live.configuredProviderCount <= 2
   const suggested = lowProviderCount ? pickSuggestedProviders(catalogProviders, 4) : []
 
   return (
@@ -164,12 +166,14 @@ function PausedKeysBannerInner({
           </div>
         </div>
 
-        <div className={compact ? 'pl-11' : 'shrink-0 pl-11 sm:pl-0'}>
-          <Button size="sm" onClick={() => onAddProvider()}>
-            <Plus className="size-3.5" aria-hidden="true" />
-            {t('pausedKeys.addMoreProviders')}
-          </Button>
-        </div>
+        {!connectedOnly && (
+          <div className={compact ? 'pl-11' : 'shrink-0 pl-11 sm:pl-0'}>
+            <Button size="sm" onClick={() => onAddProvider()}>
+              <Plus className="size-3.5" aria-hidden="true" />
+              {t('pausedKeys.addMoreProviders')}
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   )

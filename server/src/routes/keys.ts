@@ -425,6 +425,7 @@ keysRouter.get('/providers', (_req: Request, res: Response) => {
   const configured = providers.filter(p => p.configured).length;
   res.json({
     providers,
+    connectedOnly: isConnectedProvidersOnly(),
     summary: {
       total: providers.length,
       configured,

@@ -61,6 +61,18 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
     queryFn: () => apiFetch('/api/keys'),
   })
   const addedPlatforms = useMemo(() => new Set<string>(keys.map(k => k.platform)), [keys])
+  // Connected-only mode (server default): picker shows configured providers
+  // only, not the full 113-provider catalog. Empty configured set (fresh
+  // install) keeps the full list so a first key can still be added.
+  const { data: providersData } = useQuery<{ connectedOnly?: boolean; providers?: { platform: string; configured: boolean }[] }>({
+    queryKey: ['keys-providers'],
+    queryFn: () => apiFetch('/api/keys/providers'),
+  })
+  const connectedPlatforms = useMemo(() => {
+    if (!providersData?.connectedOnly) return null
+    const configured = (providersData.providers ?? []).filter(p => p.configured).map(p => p.platform)
+    return configured.length > 0 ? new Set<string>(configured) : null
+  }, [providersData])
   const [hideAdded, setHideAdded] = useState(false)
 
   // #657 post-add scope picker: the platform's model list. This is the same
@@ -100,6 +112,7 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
     ]
       // The selected provider always stays listed, so hiding added ones never
       // blanks out the trigger label.
+      .filter(p => !connectedPlatforms || connectedPlatforms.has(p.value) || p.value === platform)
       .filter(p => !hideAdded || !addedPlatforms.has(p.value) || p.value === platform)
       .map(p => ({
         value: p.value,
@@ -107,7 +120,7 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
         group: p.group,
         sub: addedPlatforms.has(p.value) ? t('keys.discoverAlreadyAdded') : undefined,
       })),
-    [hideAdded, addedPlatforms, platform, t],
+    [hideAdded, addedPlatforms, connectedPlatforms, platform, t],
   )
 
   const addKey = useMutation({

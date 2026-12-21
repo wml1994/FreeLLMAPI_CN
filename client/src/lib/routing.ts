@@ -162,6 +162,7 @@ const CN_PLATFORM_LABELS: Record<string, string> = {
   qiniu: '七牛云',
   antdigital: '蚂蚁数科',
   teleai: '天翼AI',
+  scnet: '超算互联网',
   zhipu: '智谱',
   modelscope: '魔搭社区',
   siliconflow: '硅基流动',
@@ -535,6 +536,7 @@ export const platformColors: Record<string, string> = {
   qiniu:       '#00a0e9',
   antdigital:  '#1677ff',
   teleai:      '#d4380d',
+  scnet:       '#1e5eff',
   // Web search providers (#1174).
   tavily:      '#f97316',
   exa:         '#2563eb',

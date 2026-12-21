@@ -339,6 +339,14 @@ export type Platform =
   // Xing4.1-Preview, Xing4.0-29B-Intent); max_tokens is deprecated in favor
   // of max_completion_tokens. Model rows seeded by migration 20261221_000003.
   | 'teleai'
+  // 超算互联网 (SCNet, 国家超算互联网综合服务平台) — OpenAI-compatible
+  // (https://api.scnet.cn/api/llm/v1), Bearer API key from the SCNet console
+  // (scnet.cn). Standard chat/completions surface; model ids are the console's
+  // catalog ids (e.g. GLM-5.3-Flash). Model rows seeded by migration
+  // 20261221_000004; note the separate muse helper route uses the same "scnet"
+  // slug for its keyless vault helpers (muse helper ids are `<slug>:<model>`,
+  // which never collide with this platform id).
+  | 'scnet'
   // AI Horde — free, community-powered inference (volunteer workers) via an
   // OpenAI-compatible proxy (https://oai.aihorde.net/v1). Queue-based, so calls
   // can take tens of seconds; no tool support; usage is reported as kudos, not

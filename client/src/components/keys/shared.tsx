@@ -165,6 +165,7 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'qiniu', label: '七牛云 (free 100M tokens/day, needs cn real-name)', url: 'https://portal.qiniu.com' },
   { value: 'antdigital', label: '蚂蚁数科 (free Token Plan: 100 prompts/5h)', url: 'https://maas.antdigital.com' },
   { value: 'teleai', label: '天翼AI (每模型免费试用约 1 亿 token)', url: 'https://www.teleai.com.cn' },
+  { value: 'scnet', label: '超算互联网 SCNet (免费额度，控制台获取 API Key)', url: 'https://www.scnet.cn' },
 ]
 
 /** Providers a new user can pick (`hidden` ones only stay for existing keys). */

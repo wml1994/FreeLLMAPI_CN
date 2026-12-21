@@ -73,6 +73,12 @@ Token Plan 专属 Key（Base URL `https://maas-api.antdigital.com/v1`，
 种子模型 `TeleChat3-438B-A24B`、`Xing4.1-Preview`（1M 上下文）、
 `Xing4.0-29B-A4B`、`Xing4.0-29B-Intent`（不支持工具调用）。
 注意：模型 ID 区分大小写，填错报 `no available worker`）。
+超算互联网（SCNet，国家超算互联网综合服务平台）同为本地新增提供方：
+密钥页选 超算互联网 填 API Key（Base URL `https://api.scnet.cn/api/llm/v1`，
+控制台 scnet.cn 获取，Bearer 鉴权、标准 OpenAI 兼容格式。
+种子模型 `GLM-5.3-Flash`（1M 上下文、支持工具调用）。
+注意：与 muse 免密钥路由的 `scnet:` 助手脚本是两套独立通道，
+互不影响）。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
 七牛云、讯飞星火、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、魔搭社区、

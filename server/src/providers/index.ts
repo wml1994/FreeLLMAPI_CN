@@ -764,6 +764,20 @@ register(new OpenAICompatProvider({
   baseUrl: 'https://api-maas.teleai.com.cn/v1',
 }));
 
+// 超算互联网 (SCNet, 国家超算互联网综合服务平台) — OpenAI-compatible at
+// https://api.scnet.cn/api/llm/v1 with Bearer API keys minted in the SCNet
+// console (scnet.cn). Standard chat/completions surface (a missing
+// Authorization header answers 400 "Authorization格式错误", so the default
+// /v1/models key validation applies). Model rows seeded by migration
+// 20261221_000004 (no upstream catalog row for this local platform); the muse
+// helper route reuses the "scnet" slug for its keyless vault helpers, which is
+// a separate namespace (muse ids are `<slug>:<model>`).
+register(new OpenAICompatProvider({
+  platform: 'scnet',
+  name: '超算互联网',
+  baseUrl: 'https://api.scnet.cn/api/llm/v1',
+}));
+
 // AI Horde — free, community-powered inference (volunteer workers) via an
 // OpenAI-compatible proxy. Dedicated AIHordeProvider (not OpenAICompatProvider)
 // because the proxy is queue-based and diverges from the OpenAI contract:

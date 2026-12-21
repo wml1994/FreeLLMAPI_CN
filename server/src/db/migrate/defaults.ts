@@ -66,6 +66,7 @@ import * as tombstoneCatalogAck from '../migrations/20261216_000001_tombstone_ca
 import * as addQiniuProvider from '../migrations/20261221_000001_add_qiniu_provider.js';
 import * as addAntdigitalProvider from '../migrations/20261221_000002_add_antdigital_provider.js';
 import * as addTeleaiProvider from '../migrations/20261221_000003_add_teleai_provider.js';
+import * as addScnetProvider from '../migrations/20261221_000004_add_scnet_provider.js';
 
 export interface MigrationModule {
   up(db: Db): void;
@@ -143,6 +144,7 @@ export const TOMBSTONE_CATALOG_ACK_FILENAME = '20261216_000001_tombstone_catalog
 export const ADD_QINIU_PROVIDER_FILENAME = '20261221_000001_add_qiniu_provider.ts';
 export const ADD_ANTDIGITAL_PROVIDER_FILENAME = '20261221_000002_add_antdigital_provider.ts';
 export const ADD_TELEAI_PROVIDER_FILENAME = '20261221_000003_add_teleai_provider.ts';
+export const ADD_SCNET_PROVIDER_FILENAME = '20261221_000004_add_scnet_provider.ts';
 
 export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: LEGACY_BASELINE_FILENAME, module: legacyBaseline },
@@ -212,4 +214,5 @@ export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: ADD_QINIU_PROVIDER_FILENAME, module: addQiniuProvider },
   { filename: ADD_ANTDIGITAL_PROVIDER_FILENAME, module: addAntdigitalProvider },
   { filename: ADD_TELEAI_PROVIDER_FILENAME, module: addTeleaiProvider },
+  { filename: ADD_SCNET_PROVIDER_FILENAME, module: addScnetProvider },
 ];

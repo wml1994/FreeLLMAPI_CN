@@ -203,6 +203,7 @@ export const PREFIX_MAP: Record<string, string> = {
   TELEAI_: 'teleai',
   TELECHAT_: 'teleai',
   XINGCHEN_: 'teleai',
+  SCNET_: 'scnet',
 };
 
 export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
@@ -366,6 +367,9 @@ export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
   telechat: 'teleai',
   xingchen: 'teleai',
   'api-maas.teleai.com.cn': 'teleai',
+  scnet: 'scnet',
+  'supercomputing': 'scnet',
+  'api.scnet.cn': 'scnet',
   tavily: 'tavily',
   exa: 'exa',
   firecrawl: 'firecrawl',

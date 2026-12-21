@@ -120,7 +120,7 @@ http://127.0.0.1:31415/v1。
 
 ## 代码仓库与维护
 
-- 代码备份：GitHub 私人仓库 https://github.com/wml1994/FreeLLMAPI
+- 代码备份：GitHub 私人仓库 https://github.com/wml1994/FreeLLMAPI_CN
   （remote 名 github-private；上游 origin 仍是 GitHub tashfeenahmed/freellmapi）。
   经 Muse GitHub 连接器 snapshot push（push-files）推送：单次上限
   2000 文件 / 16 MiB UTF-8，不支持二进制文件，图片等二进制资产未进备份仓，
@@ -129,7 +129,7 @@ http://127.0.0.1:31415/v1。
   未通：SSH 被云电脑出网代理挡，保险库令牌只能 Bearer 头发出、
   Codeup git 只认 Basic，实测 401。令牌保留在保险库 custom.codeup。
 - 以后改动流程：本地改完先验证网关（/v1/models、chat auto），再 commit，
-  用 GitHub 连接器 push-files 把改动文件 snapshot 推到 wml1994/FreeLLMAPI main，
+  用 GitHub 连接器 push-files 把改动文件 snapshot 推到 wml1994/FreeLLMAPI_CN main，
   并更新相邻 sync 记录。不要把任何令牌写进 remote URL 或文件。
 - 绝不进仓库：.env、data/、data/local-token、ENCRYPTION_KEY、任何平台 Key、
   bin/cloudflared 二进制。提交前核对 `git status` 暂存清单。

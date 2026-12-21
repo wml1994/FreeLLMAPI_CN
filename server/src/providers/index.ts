@@ -62,10 +62,7 @@ import { FreeAiProvider } from './freeai.js';
 import { RoboflowProvider } from './roboflow.js';
 import { BlazeProvider } from './blaze.js';
 import { LucidityProvider } from './lucidity.js';
-import { AirforceProvider } from './airforce.js';
 import { DreamPromptingProvider } from './dreamprompting.js';
-import { WaterfallProvider } from './waterfall.js';
-import { LogfareProvider } from './logfare.js';
 import { BeatApiProvider } from './beatapi.js';
 import { ApinexProvider } from './apinex.js';
 import { OnomeoProvider } from './onomeo.js';
@@ -173,13 +170,19 @@ register(new FreeTtsProvider());
 register(new FreeAiProvider());
 register(new BlazeProvider());
 register(new RoboflowProvider());
-// Five more OpenAI-compatible gateways. Each pins the response model to the
+// More OpenAI-compatible gateways. Each pins the response model to the
 // requested route (502 on substitution); rows stay in the hosted catalog.
 register(new LucidityProvider());
-register(new AirforceProvider());
 register(new DreamPromptingProvider());
-register(new WaterfallProvider());
-register(new LogfareProvider());
+register(new OpenAICompatProvider({
+  platform: 'airforce', name: 'Api.Airforce', baseUrl: 'https://api.airforce/v1', strictIdentity: true,
+}));
+register(new OpenAICompatProvider({
+  platform: 'waterfall', name: 'Waterfall', baseUrl: 'https://api.getwaterfall.org/v1', strictIdentity: true,
+}));
+register(new OpenAICompatProvider({
+  platform: 'logfare', name: 'Logfare', baseUrl: 'https://logfare.ai/v1', strictIdentity: true,
+}));
 
 // B.AI — OpenAI-compatible gateway. Provider support is first-class, but the
 // only free catalog row currently published is a limited-time 0-credit promo;

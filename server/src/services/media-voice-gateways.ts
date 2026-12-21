@@ -1,5 +1,6 @@
 import { proxyFetch, openProviderWebSocket } from '../lib/proxy.js';
 import { parseRetryAfterMs } from '../providers/base.js';
+import { boundedResponseBody } from '../lib/bounded-body.js';
 import { rimePcm, RimeMediaError } from './media-rime.js';
 import type { SpeechParams, TranscriptionParams } from './media.js';
 
@@ -11,22 +12,8 @@ const TYPECAST_MODELS = new Set(['ssfm-v31', 'ssfm-v30', 'ssfm-v21']);
 const CARTESIA_MODELS = new Set(['sonic-3.6', 'sonic-3.5', 'sonic-3']);
 const STANDARD_VOICES = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar']);
 
-async function boundedBody(response: Response, maximum: number): Promise<Buffer> {
-  if (!response.body || Number(response.headers.get('content-length')) > maximum) {
-    await response.body?.cancel(); throw new VoiceGatewayMediaError('Speech response is missing or too large', 502);
-  }
-  const reader = response.body.getReader(), chunks: Buffer[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read(); if (done) break;
-      size += value.length;
-      if (size > maximum) { await reader.cancel(); throw new VoiceGatewayMediaError('Speech response is too large', 502); }
-      chunks.push(Buffer.from(value));
-    }
-  } finally { reader.releaseLock(); }
-  return Buffer.concat(chunks);
-}
+const boundedBody = (response: Response, maximum: number) =>
+  boundedResponseBody(response, maximum, message => new VoiceGatewayMediaError(message, 502), 'Speech');
 
 /** Check actual PCM chunks rather than trusting MIME, an ID3 tag or RIFF alone. */
 export function validWave(audio: Buffer, sampleRate = 44100): boolean {

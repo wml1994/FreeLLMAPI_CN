@@ -1,5 +1,6 @@
 import { proxyFetch } from '../lib/proxy.js';
 import { parseRetryAfterMs } from '../providers/base.js';
+import { boundedResponseBody } from '../lib/bounded-body.js';
 import type { SpeechParams } from './media.js';
 
 export class FreeTtsMediaError extends Error {
@@ -9,22 +10,8 @@ export class FreeTtsMediaError extends Error {
 const BASE = 'https://freetts.org';
 const OPENAI_VOICES = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar']);
 
-async function boundedBody(response: Response, maximum: number): Promise<Buffer> {
-  if (!response.body || Number(response.headers.get('content-length')) > maximum) {
-    await response.body?.cancel(); throw new FreeTtsMediaError('FreeTTS response is missing or too large', 502);
-  }
-  const reader = response.body.getReader(), chunks: Buffer[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read(); if (done) break;
-      bytes += value.length;
-      if (bytes > maximum) { await reader.cancel(); throw new FreeTtsMediaError('FreeTTS response is too large', 502); }
-      chunks.push(Buffer.from(value));
-    }
-  } finally { reader.releaseLock(); }
-  return Buffer.concat(chunks);
-}
+const boundedBody = (response: Response, maximum: number) =>
+  boundedResponseBody(response, maximum, message => new FreeTtsMediaError(message, 502), 'FreeTTS');
 
 /** Validate complete consecutive Layer III frames, not just an ID3 tag or MIME
  * header. No external codec executable is required in desktop or Docker. */

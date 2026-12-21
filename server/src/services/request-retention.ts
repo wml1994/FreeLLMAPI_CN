@@ -289,33 +289,33 @@ export function pruneExpiredClaims(db: RetentionDb, nowMs: number): number {
  * answer windows up to 90d ('all' included), so older rows are pure disk
  * growth. Guarded against the table being absent like every other prune here.
  */
-export function pruneSearchLogs(db: RetentionDb, nowMs: number): number {
+function pruneAttemptLog(
+  db: RetentionDb, nowMs: number, table: 'search_requests' | 'decision_requests',
+  config: { retentionDays: number; maxRows: number },
+): number {
   const hasTable = !!db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='search_requests'")
-    .get();
+    .prepare('SELECT name FROM sqlite_master WHERE type=? AND name=?')
+    .get('table', table);
   if (!hasTable) return 0;
 
-  const { retentionDays, maxRows } = getSearchLogRetentionConfig();
   let deleted = 0;
-
-  if (retentionDays > 0) {
-    const cutoff = toSqliteTimestamp(new Date(nowMs - retentionDays * DAY_MS));
-    deleted += db.prepare('DELETE FROM search_requests WHERE created_at < ?').run(cutoff).changes;
+  if (config.retentionDays > 0) {
+    const cutoff = toSqliteTimestamp(new Date(nowMs - config.retentionDays * DAY_MS));
+    deleted += db.prepare(`DELETE FROM ${table} WHERE created_at < ?`).run(cutoff).changes;
   }
-
-  if (maxRows > 0) {
+  if (config.maxRows > 0) {
     deleted += db.prepare(`
-      DELETE FROM search_requests
+      DELETE FROM ${table}
       WHERE id IN (
-        SELECT id
-        FROM search_requests
-        ORDER BY created_at DESC, id DESC
-        LIMIT -1 OFFSET ?
+        SELECT id FROM ${table} ORDER BY created_at DESC, id DESC LIMIT -1 OFFSET ?
       )
-    `).run(maxRows).changes;
+    `).run(config.maxRows).changes;
   }
-
   return deleted;
+}
+
+export function pruneSearchLogs(db: RetentionDb, nowMs: number): number {
+  return pruneAttemptLog(db, nowMs, 'search_requests', getSearchLogRetentionConfig());
 }
 
 /**
@@ -328,32 +328,7 @@ export function pruneSearchLogs(db: RetentionDb, nowMs: number): number {
  * every other prune here.
  */
 export function pruneDecisionLogs(db: RetentionDb, nowMs: number): number {
-  const hasTable = !!db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='decision_requests'")
-    .get();
-  if (!hasTable) return 0;
-
-  const { retentionDays, maxRows } = getDecisionLogRetentionConfig();
-  let deleted = 0;
-
-  if (retentionDays > 0) {
-    const cutoff = toSqliteTimestamp(new Date(nowMs - retentionDays * DAY_MS));
-    deleted += db.prepare('DELETE FROM decision_requests WHERE created_at < ?').run(cutoff).changes;
-  }
-
-  if (maxRows > 0) {
-    deleted += db.prepare(`
-      DELETE FROM decision_requests
-      WHERE id IN (
-        SELECT id
-        FROM decision_requests
-        ORDER BY created_at DESC, id DESC
-        LIMIT -1 OFFSET ?
-      )
-    `).run(maxRows).changes;
-  }
-
-  return deleted;
+  return pruneAttemptLog(db, nowMs, 'decision_requests', getDecisionLogRetentionConfig());
 }
 
 export function pruneRequestAnalytics(options: {

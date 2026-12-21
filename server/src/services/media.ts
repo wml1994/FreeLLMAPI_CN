@@ -18,6 +18,7 @@ import { reserveProviderCredential } from './provider-credential.js';
 import { speechFlowCredentials } from '../providers/speechflow.js';
 import { proxyFetch } from '../lib/proxy.js';
 import { bearerAuthHeader } from '../lib/credential.js';
+import { boundedResponseBody } from '../lib/bounded-body.js';
 import { assessProviderUrl } from '../lib/url-guard.js';
 import { isOnCooldown, setCooldown } from './ratelimit.js';
 import { markKeyHealthyFromRequest } from './health.js';
@@ -875,20 +876,7 @@ async function cloudinaryImage(model: string, key: string | null, p: ImageParams
 
 /** Bound a streamed body even when Content-Length is absent or dishonest. */
 async function boundedMediaBody(response: Response, maximum: number): Promise<Buffer> {
-  if (!response.body || Number(response.headers.get('content-length')) > maximum) {
-    await response.body?.cancel(); throw new MediaError('Media response is missing or too large', 502);
-  }
-  const reader = response.body.getReader(), chunks: Buffer[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read(); if (done) break;
-      size += value.length;
-      if (size > maximum) { await reader.cancel(); throw new MediaError('Media response is too large', 502); }
-      chunks.push(Buffer.from(value));
-    }
-  } finally { reader.releaseLock(); }
-  return Buffer.concat(chunks);
+  return boundedResponseBody(response, maximum, message => new MediaError(message, 502));
 }
 
 /** Bound streamed JSON even when Content-Length is absent or dishonest. */

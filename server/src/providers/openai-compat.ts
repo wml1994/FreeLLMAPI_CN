@@ -249,6 +249,9 @@ export class OpenAICompatProvider extends BaseProvider {
    * isMoonshotEndpoint(). Gates the assistant `partial` prefill flag (#1038). */
   private readonly forwardsPartial: boolean;
   private readonly strictCustomMessages: boolean;
+  /** Reject non-401/403 key-validation errors as inconclusive and model
+   * substitution as a 502, for gateways that silently swap free routes. */
+  private readonly strictIdentity: boolean;
   /** Optional provider-reported quota endpoint (#1403). */
   private readonly quotaProbe?: QuotaProbeSpec;
 
@@ -261,6 +264,7 @@ export class OpenAICompatProvider extends BaseProvider {
     timeoutMs?: number;
     keyless?: boolean;
     forceSingleToolCall?: boolean;
+    strictIdentity?: boolean;
     quotaProbe?: QuotaProbeSpec;
   }) {
     super();
@@ -279,7 +283,21 @@ export class OpenAICompatProvider extends BaseProvider {
     let host: string | undefined;
     try { host = new URL(opts.baseUrl).hostname; } catch { /* Invalid endpoints fail at dispatch. */ }
     this.strictCustomMessages = opts.platform === 'custom' && (host === '1min.ai' || host === 'api.1min.ai');
+    this.strictIdentity = opts.strictIdentity ?? false;
     this.quotaProbe = opts.quotaProbe;
+  }
+
+  protected override async validationResult(response: Response): Promise<KeyValidationResult> {
+    if (this.strictIdentity && !response.ok && ![401, 403].includes(response.status)) {
+      throw providerHttpError(response, `${this.name} key validation is temporarily inconclusive`);
+    }
+    return super.validationResult(response);
+  }
+
+  private assertModelIdentity(requested: string, returned: string): void {
+    if (!returned || returned !== requested) {
+      throw Object.assign(new Error(`${this.name} returned a different or missing model identity`), { status: 502 });
+    }
   }
 
   override get apiBaseUrl(): string {
@@ -666,6 +684,7 @@ export class OpenAICompatProvider extends BaseProvider {
     if (creditsNotice) {
       throw new Error(`${this.name} API error 402: insufficient credit (upstream returned 200 with an out-of-credits notice): ${creditsNotice}`);
     }
+    if (this.strictIdentity) this.assertModelIdentity(modelId, data.model);
     data._routed_via = { platform: this.platform, model: modelId };
     return data;
   }
@@ -763,6 +782,7 @@ export class OpenAICompatProvider extends BaseProvider {
     // headers instantly, then prefill long prompts for minutes.
     yield* this.guardInBandCreditsError(
       this.readSseStream(res, { firstByteTimeoutMs: options?.timeoutMs ?? this.timeoutMs }),
+      modelId,
     );
   }
 
@@ -778,6 +798,7 @@ export class OpenAICompatProvider extends BaseProvider {
    */
   private async *guardInBandCreditsError(
     src: AsyncGenerator<ChatCompletionChunk>,
+    modelId: string,
   ): AsyncGenerator<ChatCompletionChunk> {
     let sawContent = false;
     for await (const chunk of src) {
@@ -794,6 +815,7 @@ export class OpenAICompatProvider extends BaseProvider {
           }
         }
       }
+      if (this.strictIdentity) this.assertModelIdentity(modelId, chunk.model);
       yield chunk;
     }
   }

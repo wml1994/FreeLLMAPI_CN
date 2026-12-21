@@ -44,7 +44,7 @@ import { Tooltip as HoverTooltip } from '@/components/tooltip'
 import { SortableHeader } from '@/components/sortable-header'
 import { formatSqliteUtcToLocalTime } from '@/lib/utils'
 import { sortRows, useTableSort, type SortValueFn } from '@/lib/table-sort'
-import { platformColors } from '@/lib/routing'
+import { platformColors, providerLabel } from '@/lib/routing'
 import { categoryAxisProps, verticalCategoryAxisProps } from '@/lib/chart-axis'
 import { useI18n } from '@/i18n'
 import type { SearchAnalytics } from '@/lib/search'
@@ -90,6 +90,15 @@ function statusRank(status: string): number {
   return status === 'success' ? 2 : status === 'canceled' ? 1 : 0
 }
 
+// Provider display name everywhere on this page: a labelled custom endpoint
+// keeps its label, then the endpoint host; catalog platforms go through
+// providerLabel so domestic (cn) providers show their official Chinese name —
+// same mapping as the Keys page and the models list.
+function providerDisplayName(row: { platform: string; endpoint?: string | null; keyLabel?: string | null }): string {
+  if (row.platform === 'custom' && row.keyLabel) return row.keyLabel
+  return row.endpoint ?? providerLabel({ platform: row.platform })
+}
+
 const recentCallValue: SortValueFn<RecentCallRow, RecentCallCol> = (r, col) => {
   switch (col) {
     case 'time': return r.createdAt
@@ -97,7 +106,7 @@ const recentCallValue: SortValueFn<RecentCallRow, RecentCallCol> = (r, col) => {
     case 'agent': return r.clientUserAgent
     case 'model': return r.modelId
     // Same text the cell shows: a labelled custom endpoint sorts by its label.
-    case 'provider': return r.platform === 'custom' && r.keyLabel ? r.keyLabel : r.platform
+    case 'provider': return providerDisplayName(r)
     case 'status': return statusRank(r.status)
     case 'attempts': return r.attemptCount
     case 'inTokens': return r.inputTokens
@@ -113,7 +122,7 @@ const BY_MODEL_SORT_KEY = 'analytics.byModelSort'
 const byModelValue: SortValueFn<ByModelRow, ByModelCol> = (m, col) => {
   switch (col) {
     case 'model': return m.displayName
-    case 'provider': return m.endpoint ?? m.platform
+    case 'provider': return providerDisplayName(m)
     case 'requests': return m.requests
     case 'pinned': return m.pinnedRequests
     case 'success': return m.successRate
@@ -455,7 +464,7 @@ function RequestDetailDialog({ requestId, onClose }: { requestId: number | null;
                 value={
                   <span className="inline-flex items-center gap-1.5">
                     <PlatformDot platform={detail.platform} />
-                    {detail.platform}
+                    {providerDisplayName(detail)}
                   </span>
                 }
               />
@@ -496,7 +505,7 @@ function RequestDetailDialog({ requestId, onClose }: { requestId: number | null;
                       <div className="flex items-center gap-2 text-xs">
                         <span className="w-6 text-muted-foreground tabular-nums">#{a.ordinal + 1}</span>
                         <PlatformDot platform={a.platform} />
-                        <span className="font-medium">{a.platform}</span>
+                        <span className="font-medium">{providerDisplayName(a)}</span>
                         <span className="text-muted-foreground truncate" title={a.modelId}>{a.modelId}</span>
                         <HoverTooltip text={a.keyLabel ? `${t('analytics.keyBadge', { n: a.keyOrdinal })} · ${a.keyLabel}` : t('analytics.keyBadge', { n: a.keyOrdinal })}>
                           <Badge variant="outline">{t('analytics.keyOrdinal', { n: a.keyOrdinal })}</Badge>
@@ -600,7 +609,7 @@ export default function AnalyticsPage() {
   // Friendly display name per providerId: catalog → the platform id, custom →
   // the endpoint host. Used by the filter dropdown so a selected custom relay
   // shows 'relay.example.com', not 'custom:https://relay.example.com' (#889).
-  const providerDisplay = new Map(byPlatform.map((p) => [p.providerId, p.endpoint ?? p.platform]))
+  const providerDisplay = new Map(byPlatform.map((p) => [p.providerId, providerDisplayName(p)]))
 
   const { data: byClient = [], isLoadingError: byClientFailed } = useQuery({
     queryKey: ['analytics', 'by-client', range],
@@ -925,7 +934,7 @@ export default function AnalyticsPage() {
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={byPlatform} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="2 4" stroke={gridStyle} />
-                  <XAxis dataKey={(row: ByPlatformRow) => row.endpoint ?? row.platform} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(byPlatform.length)} />
+                  <XAxis dataKey={(row: ByPlatformRow) => providerDisplayName(row)} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(byPlatform.length)} />
                   <YAxis tick={axisStyle} tickLine={false} axisLine={false} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Bar dataKey="requests" name={t('analytics.requests')} fill={primaryFill} radius={[3, 3, 0, 0]} maxBarSize={24} />
@@ -958,7 +967,7 @@ export default function AnalyticsPage() {
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={byPlatform} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="2 4" stroke={gridStyle} />
-                  <XAxis dataKey={(row: ByPlatformRow) => row.endpoint ?? row.platform} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(byPlatform.length)} />
+                  <XAxis dataKey={(row: ByPlatformRow) => providerDisplayName(row)} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(byPlatform.length)} />
                   <YAxis unit="ms" tick={axisStyle} tickLine={false} axisLine={false} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Legend wrapperStyle={{ fontSize: 12 }} iconType="rect" />
@@ -979,7 +988,7 @@ export default function AnalyticsPage() {
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={byPlatform} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="2 4" stroke={gridStyle} />
-                  <XAxis dataKey={(row: ByPlatformRow) => row.endpoint ?? row.platform} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(byPlatform.length)} />
+                  <XAxis dataKey={(row: ByPlatformRow) => providerDisplayName(row)} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(byPlatform.length)} />
                   <YAxis unit="ms" tick={axisStyle} tickLine={false} axisLine={false} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Bar dataKey="avgTtfbMs" name={t('analytics.avgTtft')} fill={seriesA} radius={[3, 3, 0, 0]} maxBarSize={24} />
@@ -1012,7 +1021,7 @@ export default function AnalyticsPage() {
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={errorDist.byPlatform} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="2 4" stroke={gridStyle} />
-                  <XAxis dataKey={(row: ErrorDistribution['byPlatform'][number]) => row.endpoint ?? row.platform} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(errorDist.byPlatform.length)} />
+                  <XAxis dataKey={(row: ErrorDistribution["byPlatform"][number]) => providerDisplayName(row)} tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} {...categoryAxisProps(errorDist.byPlatform.length)} />
                   <YAxis tick={axisStyle} tickLine={false} axisLine={false} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Bar dataKey="count" name={t('analytics.errors')} fill="var(--destructive)" radius={[3, 3, 0, 0]} maxBarSize={24} />
@@ -1037,7 +1046,7 @@ export default function AnalyticsPage() {
                   <TableBody>
                     {errors.slice(0, 20).map((e) => (
                       <TableRow key={e.id}>
-                        <TableCell className="pl-4 text-xs">{e.endpoint ?? e.platform}</TableCell>
+                        <TableCell className="pl-4 text-xs">{providerDisplayName(e)}</TableCell>
                         <TableCell className="text-xs max-w-[200px]">
                           {e.error
                             ? <HoverTooltip text={e.error} side="top" className="block truncate">{e.error}</HoverTooltip>
@@ -1088,7 +1097,7 @@ export default function AnalyticsPage() {
                         <SelectItem key={p.providerId} value={p.providerId}>
                           <span className="flex items-center gap-2">
                             <PlatformDot platform={p.platform} />
-                            <span>{p.endpoint ?? p.platform}</span>
+                            <span>{providerDisplayName(p)}</span>
                           </span>
                         </SelectItem>
                       ))}
@@ -1138,7 +1147,7 @@ export default function AnalyticsPage() {
                             {r.requestedModel && r.requestedModel !== r.modelId ? ' *' : ''}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
-                            {r.platform === 'custom' && r.keyLabel ? r.keyLabel : r.platform}
+                            {providerDisplayName(r)}
                           </TableCell>
                           <TableCell className={`text-xs ${statusTextClass(r.status)}`} title={r.error ?? undefined}>
                             {r.status}
@@ -1190,7 +1199,7 @@ export default function AnalyticsPage() {
                           <TableCell className="pl-4 text-sm font-medium">
                             <span className="flex items-center gap-2">
                               <PlatformDot platform={p.platform} />
-                              {p.endpoint ?? p.platform}
+                              {providerDisplayName(p)}
                             </span>
                           </TableCell>
                           <TableCell className="text-right tabular-nums">{p.requests}</TableCell>
@@ -1237,7 +1246,7 @@ export default function AnalyticsPage() {
                       {byModelRows.map((m) => (
                         <TableRow key={`${m.providerId ?? m.platform}:${m.modelId}`}>
                           <TableCell className="pl-4 text-sm font-medium">{m.displayName}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{m.endpoint ?? m.platform}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{providerDisplayName(m)}</TableCell>
                           <TableCell className="text-right tabular-nums">{m.requests}</TableCell>
                           <TableCell className="text-right tabular-nums">{m.pinnedRequests > 0 ? m.pinnedRequests : '—'}</TableCell>
                           <TableCell className="text-right tabular-nums">{m.successRate}%</TableCell>

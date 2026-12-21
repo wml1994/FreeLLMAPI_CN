@@ -152,9 +152,22 @@ export interface TokenUsageData {
 // user's key label ("Ollama box") instead so the models list names the actual
 // provider. Falls back to the platform for catalog models (and unlabeled custom
 // keys, whose label defaults to "Custom"). (#469)
+// Domestic (cn) providers show their official Chinese name instead of the raw
+// platform id — same display names as the provider registry and the Keys page.
+const CN_PLATFORM_LABELS: Record<string, string> = {
+  qianfan: '百度千帆',
+  volcengine: '火山方舟',
+  longcat: '龙猫',
+  xfyun: '讯飞星火',
+  qiniu: '七牛云',
+  antdigital: '蚂蚁数科',
+  zhipu: '智谱',
+  modelscope: '魔搭社区',
+  siliconflow: '硅基流动',
+}
 export function providerLabel(row: { platform: string; source?: 'catalog' | 'custom' | 'discovered'; keyLabel?: string | null }): string {
   if (row.source === 'custom' && row.keyLabel && row.keyLabel.trim()) return row.keyLabel
-  return row.platform
+  return CN_PLATFORM_LABELS[row.platform] ?? row.platform
 }
 
 // Two custom endpoints can now each serve the same model id (#651). Short

@@ -133,3 +133,27 @@ http://127.0.0.1:31415/v1。
   并更新相邻 sync 记录。不要把任何令牌写进 remote URL 或文件。
 - 绝不进仓库：.env、data/、data/local-token、ENCRYPTION_KEY、任何平台 Key、
   bin/cloudflared 二进制。提交前核对 `git status` 暂存清单。
+
+## 别的机器安装和使用
+
+前提：Node.js >= 20.18。Windows 没装 Node 可用 mamba：`mamba install -c conda-forge nodejs`，装完重开终端，`node -v`、`npm -v` 验证。
+
+```bash
+git clone https://github.com/wml1994/FreeLLMAPI_CN.git
+cd FreeLLMAPI_CN
+npm install
+ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
+printf "ENCRYPTION_KEY=%s\nPORT=31415\n" "$ENCRYPTION_KEY" > .env
+npm run build
+npm run start -w server
+```
+
+注意：根目录没有 `start` 脚本，不要 `npm start`；启动命令是 `npm run start -w server`。
+
+使用：
+1. 浏览器开 http://127.0.0.1:31415 ，首次进面板按提示设管理员/统一 Key。
+2. Keys 页添加各平台 API Key（云电脑那台的 20 个模型走 Muse 保险库 helper，别的机器没有，必须自己加 Key；只加免费/免费额度模型对应的平台）。
+3. 客户端配置：Base URL `http://127.0.0.1:31415/v1`，API Key 填面板统一 Key，Model 填 `auto`（自动路由+失败转移）或面板模型列表里的具体模型名。
+4. 测试：面板 Playground 发一句，或 curl：
+   `curl http://127.0.0.1:31415/v1/models -H "Authorization: Bearer <统一Key>"`
+5. 模型拒绝测试请求时：先看面板里该 Key 的状态和报错原文，常见为 Key 填错平台、模型未开通免费额度、额度耗尽/限流；换一个已加 Key 的模型测，确认是单模型问题还是网关问题。

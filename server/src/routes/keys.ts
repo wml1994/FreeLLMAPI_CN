@@ -41,6 +41,7 @@ import type { Platform } from '@freellmapi/shared/types.js';
 import { parseModelScope } from '../lib/model-scope.js';
 import { KEY_PROXY_URL_ERROR, KEY_PROXY_URL_MAX, decryptProxyUrl, encryptProxyUrl, isValidKeyProxyUrl, maskProxyUrl, type EncryptedProxyColumns } from '../lib/key-proxy.js';
 import { availableKeylessProviders, dismissAvailableKeylessProviders, enableAvailableKeylessProviders } from '../services/keyless-defaults.js';
+import { isConnectedProvidersOnly } from '../lib/connected-only.js';
 
 export const keysRouter = Router();
 
@@ -418,7 +419,7 @@ keysRouter.get('/providers', (_req: Request, res: Response) => {
         bestRank: modelStats?.best_rank ?? null,
       };
     })
-    .filter(p => p.configured || !UNLISTED_PLATFORMS.has(p.platform))
+    .filter(p => isConnectedProvidersOnly() ? p.configured : (p.configured || !UNLISTED_PLATFORMS.has(p.platform)))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const configured = providers.filter(p => p.configured).length;
@@ -789,7 +790,7 @@ keysRouter.post('/:id/reveal', (req: Request, res: Response) => {
 
 // #1870: no-key providers this install's catalog offers but it has not added.
 keysRouter.get('/keyless-available', (_req: Request, res: Response) => {
-  res.json({ providers: availableKeylessProviders() });
+  res.json({ providers: isConnectedProvidersOnly() ? [] : availableKeylessProviders() });
 });
 
 keysRouter.post('/keyless-available/enable', (_req: Request, res: Response) => {

@@ -17,6 +17,7 @@ export FREEAPI_DB_PATH="$DATA/muse-gateway.db"
 export FREEAPI_CONFIG_PATH="$ROOT/config/muse-gateway.json"
 export CATALOG_SYNC_DISABLED=1
 export BUILTIN_MODEL_DISCOVERY=off
+export CONNECTED_PROVIDERS_ONLY=1
 # MODEL_PROBE_ENABLED unset = off. Health checks only validateKey (no-op for muse).
 cd "$ROOT/server"
 exec node dist/index.js

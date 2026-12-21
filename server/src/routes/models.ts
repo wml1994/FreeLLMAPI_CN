@@ -28,6 +28,7 @@ import { recordRequest, recordTokens } from '../services/ratelimit.js';
 import { recordMonthlyUsage } from '../services/key-budget.js';
 import { contentToString } from '../lib/content.js';
 import { providerTimeoutMs } from '../lib/provider-timeout.js';
+import { isConnectedProvidersOnly } from '../lib/connected-only.js';
 
 export const modelsRouter = Router();
 
@@ -652,5 +653,9 @@ modelsRouter.get('/', (_req: Request, res: Response) => {
     keyCount: keyCountMap.get(m.platform) ?? 0,
   }));
 
-  res.json(result);
+  // CONNECTED_PROVIDERS_ONLY: dashboard model page shows connected only.
+  const listed = isConnectedProvidersOnly()
+    ? result.filter(m => m.keyCount > 0)
+    : result;
+  res.json(listed);
 });

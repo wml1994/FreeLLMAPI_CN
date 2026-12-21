@@ -18,7 +18,7 @@ tail -f ~/workspace/freellmapi/data/gateway.log
 
 `bin/run.sh` 前台运行：`PORT=31415 HOST=127.0.0.1`、生产构建
 `server/dist/index.js`、`CATALOG_SYNC_DISABLED=1`（关外部目录同步）、
-`BUILTIN_MODEL_DISCOVERY=off`、DB 在 `data/muse-gateway.db`、
+`BUILTIN_MODEL_DISCOVERY=off`、`CONNECTED_PROVIDERS_ONLY=1`（只列已连接服务方，见下）、DB 在 `data/muse-gateway.db`、
 声明式配置 `config/muse-gateway.json` 每次启动重apply。
 
 官方 dev 方式：仓库根 `.env`（0600）含 `ENCRYPTION_KEY` 和 `PORT=3001`，
@@ -46,6 +46,20 @@ curl http://127.0.0.1:31415/v1/chat/completions \
 
 `model:"auto"` 按下面优先级路由，限流/失败自动转移下一家（网关 fallback 机制，
 冷却按模型计）。也可指定友好别名或 `<slug>:<上游模型>`。
+
+## 只保留已连接服务方
+
+`bin/run.sh` 设 `CONNECTED_PROVIDERS_ONLY=1`：`/v1/models` 只列已有启用
+Key 的模型（上游种子目录的 no_key 模型不出现），面板 Keys 页只显示已配置
+服务方、模型页只显示已连接模型。provider 代码不删，以后加平台改
+`config/muse-gateway.json` 即可。别的机器全新安装不设这个变量，面板仍显示
+全部 113 个提供方供首次加 Key。
+
+已连接服务方（以 `config/muse-gateway.json` 为准，20 个模型）：
+七牛、讯飞、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、ModelScope、
+NVIDIA、火山方舟、Kilo、xKiro、OpenRouter、Cloudflare、AMD、Requesty、
+VoidAI、ElectronHub、硅基流动、Mistral。`/v1/models` 共 25 条：
+20 个模型 + auto/fusion/claude 三个别名。
 
 ## 路由顺序（config/muse-gateway.json）
 

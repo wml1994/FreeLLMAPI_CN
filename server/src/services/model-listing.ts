@@ -5,6 +5,7 @@ import { CONTEXT_WINDOW_SAFETY_FACTOR, hasUsableKeyForModel, resolveRoutingChain
 import { retiredUpstreamSwitchedOffSql } from './model-state.js';
 import { getActiveProfileId } from './profile-models.js';
 import { passesContextWindowFloor } from '../lib/min-context-window.js';
+import { isConnectedProvidersOnly } from '../lib/connected-only.js';
 
 // Shared catalog-listing logic behind both the OpenAI `GET /v1/models` and the
 // Anthropic `GET /v1/models` endpoints, so the two wire formats list the exact
@@ -287,6 +288,11 @@ export function buildModelListing(): ModelListing {
       executionStatus: executionStatusFor([m.id], m.available),
       dbIds: [m.id],
     }));
+  }
+
+  // CONNECTED_PROVIDERS_ONLY: drop no_key catalog seed entries entirely.
+  if (isConnectedProvidersOnly()) {
+    allListed = allListed.filter(m => m.available === 1);
   }
 
   // Stable order: usable first, then enabled, then smartest, then name.

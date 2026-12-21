@@ -332,6 +332,13 @@ export type Platform =
   // counted by model calls, not tokens. Model IDs must match the console's
   // current catalog (GET /compatible-mode/v1/models with the key).
   | 'antdigital'
+  // 天翼 AI 开放平台 (TeleAI, 中国电信星辰 MaaS) — OpenAI-compatible
+  // (https://api-maas.teleai.com.cn/v1), Bearer API key. Each subscribed model
+  // carries a no-threshold trial grant of ~100M tokens (~3 months, 5 QPS).
+  // Model IDs are case-sensitive (TeleChat3-438B-A24B, Xing4.0-29B-A4B,
+  // Xing4.1-Preview, Xing4.0-29B-Intent); max_tokens is deprecated in favor
+  // of max_completion_tokens. Model rows seeded by migration 20261221_000003.
+  | 'teleai'
   // AI Horde — free, community-powered inference (volunteer workers) via an
   // OpenAI-compatible proxy (https://oai.aihorde.net/v1). Queue-based, so calls
   // can take tens of seconds; no tool support; usage is reported as kudos, not

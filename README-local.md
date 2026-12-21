@@ -67,6 +67,12 @@ Token Plan 专属 Key（Base URL `https://maas-api.antdigital.com/v1`，
 `qwen3.5-plus`、`deepseek-v4-flash`、`kimi-k2.5`、`MiniMax-M2.5`。
 注意：通用 `sk-` 按量付费 Key 不能抵扣 Token Plan 额度，且模型清单以
 `GET /compatible-mode/v1/models` 当日返回为准）。
+天翼 AI（TeleAI，中国电信星辰 MaaS）同为本地新增提供方：密钥页选 天翼AI
+填 API Key（Base URL `https://api-maas.teleai.com.cn/v1`，
+实名订阅后每模型免费试用约 1 亿 token、约 3 个月、5 QPS。
+种子模型 `TeleChat3-438B-A24B`、`Xing4.1-Preview`（1M 上下文）、
+`Xing4.0-29B-A4B`、`Xing4.0-29B-Intent`（不支持工具调用）。
+注意：模型 ID 区分大小写，填错报 `no available worker`）。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
 七牛云、讯飞星火、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、魔搭社区、

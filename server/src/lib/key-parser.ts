@@ -200,6 +200,9 @@ export const PREFIX_MAP: Record<string, string> = {
   QNAIGC_: 'qiniu',
   ANTDIGITAL_: 'antdigital',
   DTMAAS_: 'antdigital',
+  TELEAI_: 'teleai',
+  TELECHAT_: 'teleai',
+  XINGCHEN_: 'teleai',
 };
 
 export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
@@ -359,6 +362,10 @@ export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
   qnaigc: 'qiniu',
   antdigital: 'antdigital',
   dtmaas: 'antdigital',
+  teleai: 'teleai',
+  telechat: 'teleai',
+  xingchen: 'teleai',
+  'api-maas.teleai.com.cn': 'teleai',
   tavily: 'tavily',
   exa: 'exa',
   firecrawl: 'firecrawl',

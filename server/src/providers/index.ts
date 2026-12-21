@@ -751,6 +751,19 @@ register(new OpenAICompatProvider({
   baseUrl: 'https://maas-api.antdigital.com/v1',
 }));
 
+// 天翼 AI 开放平台 (TeleAI, 中国电信星辰 MaaS) — OpenAI-compatible at
+// https://api-maas.teleai.com.cn/v1 with Bearer API keys (x-api-key also
+// accepted). Each subscribed model carries a no-threshold trial grant of
+// ~100M tokens (~3 months, 5 QPS). Model IDs are case-sensitive; the wire
+// format is OpenAI chat completions with max_tokens deprecated in favor of
+// max_completion_tokens (we do not send either by default). Model rows
+// seeded by migration 20261221_000003 (no upstream catalog row).
+register(new OpenAICompatProvider({
+  platform: 'teleai',
+  name: '天翼AI',
+  baseUrl: 'https://api-maas.teleai.com.cn/v1',
+}));
+
 // AI Horde — free, community-powered inference (volunteer workers) via an
 // OpenAI-compatible proxy. Dedicated AIHordeProvider (not OpenAICompatProvider)
 // because the proxy is queue-based and diverges from the OpenAI contract:

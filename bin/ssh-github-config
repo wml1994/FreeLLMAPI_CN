@@ -1,0 +1,8 @@
+Host github-443
+  HostName ssh.github.com
+  Port 443
+  User git
+  StrictHostKeyChecking accept-new
+  ProxyCommand /home/hatch/workspace/freellmapi/bin/proxy-connect.py %h %p
+  IdentityFile /home/hatch/.ssh/id_ed25519
+  IdentitiesOnly yes

@@ -326,6 +326,12 @@ export type Platform =
   // Real-name accounts get 100M free tokens/day on qiniu/conatus-free
   // (activity through 2026-12-31); quota exhaustion rejects, no balance drain.
   | 'qiniu'
+  // Ant Digital DTMaaS (蚂蚁数科大模型服务平台) — OpenAI-compatible
+  // (https://maas-api.antdigital.com/v1), Bearer sk-... API key. The free
+  // Token Plan tier allows 100 prompts / 5 hours (1,000/week); quota is
+  // counted by model calls, not tokens. Model IDs must match the console's
+  // current catalog (GET /compatible-mode/v1/models with the key).
+  | 'antdigital'
   // AI Horde — free, community-powered inference (volunteer workers) via an
   // OpenAI-compatible proxy (https://oai.aihorde.net/v1). Queue-based, so calls
   // can take tens of seconds; no tool support; usage is reported as kudos, not

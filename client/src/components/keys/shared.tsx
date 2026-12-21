@@ -163,6 +163,7 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'longcat', label: 'LongCat (free daily, email signup ok)', url: 'https://longcat.chat/platform' },
   { value: 'xfyun', label: 'iFlytek Spark (free Lite, needs cn real-name)', url: 'https://console.xfyun.cn' },
   { value: 'qiniu', label: 'Qiniu Conatus (free 100M tokens/day, needs cn real-name)', url: 'https://portal.qiniu.com' },
+  { value: 'antdigital', label: 'Ant Digital DTMaaS (free Token Plan: 100 prompts/5h)', url: 'https://maas.antdigital.com' },
 ]
 
 /** Providers a new user can pick (`hidden` ones only stay for existing keys). */

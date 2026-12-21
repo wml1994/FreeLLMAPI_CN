@@ -736,6 +736,18 @@ register(new OpenAICompatProvider({
   baseUrl: 'https://api.qnaigc.com/v1',
 }));
 
+// Ant Digital DTMaaS (蚂蚁数科大模型服务平台) — OpenAI-compatible at
+// https://maas-api.antdigital.com/v1 with Bearer sk-... keys. The free Token
+// Plan grants 100 prompts / 5 hours (1,000/week) on a documented subset of
+// models; the dedicated Token Plan credential (not a generic pay-as-you-go
+// key) is required to draw from that quota. Model rows seeded by migration
+// 20261221_000002 (no upstream catalog row for this local platform).
+register(new OpenAICompatProvider({
+  platform: 'antdigital',
+  name: 'Ant Digital DTMaaS',
+  baseUrl: 'https://maas-api.antdigital.com/v1',
+}));
+
 // AI Horde — free, community-powered inference (volunteer workers) via an
 // OpenAI-compatible proxy. Dedicated AIHordeProvider (not OpenAICompatProvider)
 // because the proxy is queue-based and diverges from the OpenAI contract:

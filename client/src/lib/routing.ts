@@ -519,6 +519,7 @@ export const platformColors: Record<string, string> = {
   longcat:     '#ffd100',
   xfyun:       '#1f6fd0',
   qiniu:       '#00a0e9',
+  antdigital:  '#1677ff',
   // Web search providers (#1174).
   tavily:      '#f97316',
   exa:         '#2563eb',

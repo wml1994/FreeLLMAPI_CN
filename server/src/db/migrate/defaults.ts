@@ -64,6 +64,7 @@ import * as modelEgress from '../migrations/20261209_000002_model_egress.js';
 import * as playgroundAttachments from '../migrations/20261211_000001_playground_attachments.js';
 import * as tombstoneCatalogAck from '../migrations/20261216_000001_tombstone_catalog_ack.js';
 import * as addQiniuProvider from '../migrations/20261221_000001_add_qiniu_provider.js';
+import * as addAntdigitalProvider from '../migrations/20261221_000002_add_antdigital_provider.js';
 
 export interface MigrationModule {
   up(db: Db): void;
@@ -139,6 +140,7 @@ export const MODEL_EGRESS_FILENAME = '20261209_000002_model_egress.ts';
 export const PLAYGROUND_ATTACHMENTS_FILENAME = '20261211_000001_playground_attachments.ts';
 export const TOMBSTONE_CATALOG_ACK_FILENAME = '20261216_000001_tombstone_catalog_ack.ts';
 export const ADD_QINIU_PROVIDER_FILENAME = '20261221_000001_add_qiniu_provider.ts';
+export const ADD_ANTDIGITAL_PROVIDER_FILENAME = '20261221_000002_add_antdigital_provider.ts';
 
 export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: LEGACY_BASELINE_FILENAME, module: legacyBaseline },
@@ -206,4 +208,5 @@ export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: PLAYGROUND_ATTACHMENTS_FILENAME, module: playgroundAttachments },
   { filename: TOMBSTONE_CATALOG_ACK_FILENAME, module: tombstoneCatalogAck },
   { filename: ADD_QINIU_PROVIDER_FILENAME, module: addQiniuProvider },
+  { filename: ADD_ANTDIGITAL_PROVIDER_FILENAME, module: addAntdigitalProvider },
 ];

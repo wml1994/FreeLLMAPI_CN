@@ -28,3 +28,7 @@ monetization/
 
 # Personal Claude Code settings (see CONTRIBUTING.md)
 .claude/settings.local.json
+
+# Muse local gateway
+bin/cloudflared
+__pycache__/

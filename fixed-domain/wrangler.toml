@@ -1,0 +1,11 @@
+name = "llm-gateway-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+account_id = "0f9d6e33473b3403d8b672ca38e9c2f1"
+
+[[kv_namespaces]]
+binding = "GATEWAY_KV"
+id = "dd151368ca814389b87a1765fc2ac127"
+
+routes = [{ pattern = "llm.mlwang.us.ci", custom_domain = true }]

@@ -1,0 +1,295 @@
+{
+  "keys": [
+    {
+      "platform": "muse",
+      "label": "muse-helpers"
+    }
+  ],
+  "models": [
+    {
+      "platform": "muse",
+      "modelId": "qiniu:qiniu/conatus-free",
+      "displayName": "Qiniu Conatus Free",
+      "contextWindow": 1000000,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "xfyun-maas:spark-x2.6",
+      "displayName": "iFlytek Spark X2.6",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "tencent-tokenhub:deepseek-v4.1-flash-1214",
+      "displayName": "Tencent DeepSeek V4.1 Flash",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "tencent-tokenhub:hy4-flash",
+      "displayName": "Tencent Hy4 Flash",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "scnet:GLM-5.3-Flash",
+      "displayName": "SCNet GLM-5.3-Flash",
+      "contextWindow": 1048576,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "zhipu:glm-4.5-flash",
+      "displayName": "Zhipu GLM-4.5-Flash",
+      "contextWindow": 131072,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "google-gemini:gemini-flash-latest",
+      "displayName": "Gemini Flash Latest",
+      "contextWindow": 1048576,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "modelscope:Qwen/Qwen3.8-Flash-Next",
+      "displayName": "ModelScope Qwen3.8 Flash Next",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "nvidia:z-ai/glm-5.3-flash",
+      "displayName": "NVIDIA GLM-5.3 Flash",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "volcengine-ark:deepseek-v4-flash-ga",
+      "displayName": "Volcengine DeepSeek V4 Flash",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "kilo:kilo-auto/free",
+      "displayName": "Kilo Auto Free",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "xkiro:qwen/qwen3.8-max:free",
+      "displayName": "xKiro Qwen3.8 Max Free",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "openrouter:liquid/lfm-3-1.7b:free",
+      "displayName": "OpenRouter LFM 1.7B Free",
+      "contextWindow": 32768,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "cloudflare:@cf/zai-org/glm-4.7-flash",
+      "displayName": "Cloudflare GLM-4.7 Flash",
+      "contextWindow": 131072,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "amd-radeon:DeepSeek-V4-Flash",
+      "displayName": "AMD DeepSeek V4 Flash",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "requesty:nvidia/nemotron-3-ultra-550b-a55b",
+      "displayName": "Requesty Nemotron Ultra Free",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "voidai:gpt-4o-mini",
+      "displayName": "VoidAI GPT-4o-mini",
+      "contextWindow": 131072,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "electronhub:gpt-4o-mini",
+      "displayName": "ElectronHub GPT-4o-mini",
+      "contextWindow": 131072,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "siliconflow:Qwen/Qwen3-8B",
+      "displayName": "SiliconFlow Qwen3-8B",
+      "contextWindow": 131072,
+      "enabled": true,
+      "supportsTools": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "mistral:mistral-small-latest",
+      "displayName": "Mistral Small Latest",
+      "contextWindow": 262144,
+      "enabled": true,
+      "supportsTools": true
+    }
+  ],
+  "fallback": [
+    {
+      "platform": "muse",
+      "modelId": "qiniu:qiniu/conatus-free",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "xfyun-maas:spark-x2.6",
+      "priority": 2,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "tencent-tokenhub:deepseek-v4.1-flash-1214",
+      "priority": 3,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "tencent-tokenhub:hy4-flash",
+      "priority": 4,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "scnet:GLM-5.3-Flash",
+      "priority": 5,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "zhipu:glm-4.5-flash",
+      "priority": 6,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "google-gemini:gemini-flash-latest",
+      "priority": 7,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "modelscope:Qwen/Qwen3.8-Flash-Next",
+      "priority": 8,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "nvidia:z-ai/glm-5.3-flash",
+      "priority": 9,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "volcengine-ark:deepseek-v4-flash-ga",
+      "priority": 10,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "kilo:kilo-auto/free",
+      "priority": 11,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "xkiro:qwen/qwen3.8-max:free",
+      "priority": 12,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "openrouter:liquid/lfm-3-1.7b:free",
+      "priority": 13,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "cloudflare:@cf/zai-org/glm-4.7-flash",
+      "priority": 14,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "amd-radeon:DeepSeek-V4-Flash",
+      "priority": 15,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "requesty:nvidia/nemotron-3-ultra-550b-a55b",
+      "priority": 16,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "voidai:gpt-4o-mini",
+      "priority": 17,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "electronhub:gpt-4o-mini",
+      "priority": 18,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "siliconflow:Qwen/Qwen3-8B",
+      "priority": 19,
+      "enabled": true
+    },
+    {
+      "platform": "muse",
+      "modelId": "mistral:mistral-small-latest",
+      "priority": 20,
+      "enabled": true
+    }
+  ],
+  "routing": {
+    "strategy": "priority"
+  }
+}

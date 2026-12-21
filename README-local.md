@@ -1,0 +1,129 @@
+# Muse 本地聚合网关（freellmapi 改造）
+
+唯一入口：`http://127.0.0.1:31415/v1`（OpenAI 兼容，只监听本机）。
+
+各平台真实 Key 在 Muse Secure Vault，不可导出。网关不存任何平台 Key：
+新增 keyless 平台 `muse`，子进程调用
+`~/workspace/custom-connectors/custom.<slug>/bin/<slug>.py chat <model> <prompt>`，
+helper 内部走 surrogate 凭据交换。网关模型 ID 形如 `<slug>:<上游模型>`，
+`/v1/models` 里另有友好别名（如 `qiniu-conatus`、`scnet-glm-5.3-flash`）和 `auto`。
+
+## 启动 / 停止
+
+```bash
+~/workspace/freellmapi/bin/start.sh   # supervisor 循环，崩溃 3 秒重启
+~/workspace/freellmapi/bin/stop.sh
+tail -f ~/workspace/freellmapi/data/gateway.log
+```
+
+`bin/run.sh` 前台运行：`PORT=31415 HOST=127.0.0.1`、生产构建
+`server/dist/index.js`、`CATALOG_SYNC_DISABLED=1`（关外部目录同步）、
+`BUILTIN_MODEL_DISCOVERY=off`、DB 在 `data/muse-gateway.db`、
+声明式配置 `config/muse-gateway.json` 每次启动重apply。
+
+官方 dev 方式：仓库根 `.env`（0600）含 `ENCRYPTION_KEY` 和 `PORT=3001`，
+`npm run dev` 会用 3001 起 server+client 前端。常驻入口不用它：
+`bin/run.sh` 显式设 `PORT=31415`，dotenv 不覆盖已有环境变量，
+所以 API 入口恒为 31415。3001 只是 dev/管理前端端口。
+
+改代码后重建再重启：
+
+```bash
+cd ~/workspace/freellmapi && npm run build -w server && bin/stop.sh && bin/start.sh
+```
+
+## 调用
+
+本地 token 在 `data/local-token`（0600），是网关 unified key：
+
+```bash
+TOKEN=$(cat ~/workspace/freellmapi/data/local-token)
+curl http://127.0.0.1:31415/v1/models -H "Authorization: Bearer $TOKEN"
+curl http://127.0.0.1:31415/v1/chat/completions \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"model":"auto","messages":[{"role":"user","content":"你好"}]}'
+```
+
+`model:"auto"` 按下面优先级路由，限流/失败自动转移下一家（网关 fallback 机制，
+冷却按模型计）。也可指定友好别名或 `<slug>:<上游模型>`。
+
+## 路由顺序（config/muse-gateway.json）
+
+1. qiniu:qiniu/conatus-free
+2. xfyun-maas:spark-x2.6
+3. tencent-tokenhub:deepseek-v4.1-flash-1214
+4. tencent-tokenhub:hy4-flash
+5. scnet:GLM-5.3-Flash
+6. zhipu:glm-4.5-flash
+7. google-gemini:gemini-flash-latest
+8. modelscope:Qwen/Qwen3.8-Flash-Next
+9. nvidia:z-ai/glm-5.3-flash
+10. volcengine-ark:deepseek-v4-flash-ga
+11. kilo:kilo-auto/free
+12. xkiro:qwen/qwen3.8-max:free
+13. openrouter:liquid/lfm-3-1.7b:free
+14. cloudflare:@cf/zai-org/glm-4.7-flash
+15. amd-radeon:DeepSeek-V4-Flash
+16. requesty:nvidia/nemotron-3-ultra-550b-a55b
+17. voidai:gpt-4o-mini
+18. electronhub:gpt-4o-mini
+19. siliconflow:Qwen/Qwen3-8B
+20. mistral:mistral-small-latest
+
+只含已验证免费/免费额度模型。注意：火山安心体验状态未确认，排在中段；
+VoidAI/ElectronHub 烧 credits，排尾部。
+
+## 加平台
+
+1. 确认 helper 存在且接口为 `chat <model> <prompt> [--system] [--max-tokens]`。
+2. 在 `server/src/providers/muse-helper.ts` 的 `HELPERS` 表加一行
+   （slug、脚本相对路径、是否支持 `--system`）。
+3. 在 `config/muse-gateway.json` 的 `models` 和 `fallback` 各加一条，
+   `modelId` 为 `<slug>:<上游模型>`，fallback priority 决定顺序。
+4. `npm run build -w server && bin/stop.sh && bin/start.sh`。
+
+## 限制
+
+- helper 只收 system + 单 prompt：多轮历史拍平成带角色标签的 transcript，
+  图片内容只取文本。
+- tool calling（2026-12-21 起支持，模拟实现）：20 个模型在
+  `config/muse-gateway.json` 里声明 `supportsTools: true`，否则路由层对
+  带 tools 的请求直接 422 `no_tools_model`。helper 无原生 tools 参数，
+  `muse-helper.ts` 把 tools 定义注入 system prompt，要求模型需要调用时只
+  输出 `{"tool_calls":[{"name":...,"arguments":{...}}]}`，解析后转 OpenAI
+  `tool_calls` + `finish_reason=tool_calls`（含 stream delta）；解析兜底走
+  `server/src/lib/tool-call-rescue.ts` 的内联方言。assistant 的 tool_calls
+  和 `role=tool` 结果拍平时保留为文本，模型能续轮。`tool_choice`
+  支持 auto/none/required/指定函数。限制：模拟依赖模型守格式，弱模型
+  （如 1.7B/8B 小模型）可能不调工具或参数不合 schema，auto 路由优先
+  七牛/讯飞/腾讯等强模型；参数只做工具名白名单校验，不做 schema 校验。
+- stream 是整段跑完后一次性吐出，不是真流式。
+- max_tokens 默认 4096、下限 1024（推理模型防空 content），空回复自动放大重试一次。
+- helper 401/403 映射为 502，避免网关把模型冷却 24 小时；429/402 原样保留冷却。
+- `/v1/models` 会列出上游种子模型（96 个），其中只有 25 个 available
+  （auto/fusion/claude 别名 + 上面 20 个），其余 `no_key` 不可路由。
+
+## 公网访问已取消（2026-12-21）
+
+用户决定取消公网访问，网关只留助手本地用：唯一入口
+http://127.0.0.1:31415/v1。
+
+- Pinggy 隧道 supervisor 已停，无 ssh 隧道进程残留，不会自动重开
+  （bin/tunnel-pinggy.sh 保留，需要时手动 start）。
+- Cloudflare Worker llm-gateway-proxy、llm.mlwang.us.ci 自定义域名绑定、
+  KV llm-gateway-kv 已删除（账号 1623244277@qq.com's Account；
+  commerce-video-dashboard 与 jubaopen.mlwang.us.ci 未动）。
+  token muse-llm-gateway 保留在 custom.cloudflare-llm 连接里，以后可能再用。
+- 验证：llm.mlwang.us.ci 与旧 Pinggy URL 均无响应（curl 000）；
+  本地 /v1/models 无 token 401、带 token 200，chat auto 正常。
+- 看门狗 hook freellmapi-gateway-watch 保留，只管本地网关。
+
+## 代码仓库与维护
+
+- Codeup 仓库：https://codeup.aliyun.com/692e4607f3eec50950f6b6ce/FreeLLMAPI.git
+  （私有，仅用户自己使用；上游 origin 仍是 GitHub tashfeenahmed/freellmapi）。
+- 以后改动流程：本地改完先验证网关（/v1/models、chat auto），再 commit，
+  用 `python3 ~/workspace/custom-connectors/custom.codeup/bin/codeup-git.py push {REPO} HEAD`
+  推 Codeup。令牌在保险库 custom.codeup，不要把令牌写进 remote URL 或文件。
+- 绝不进仓库：.env、data/、data/local-token、ENCRYPTION_KEY、任何平台 Key、
+  bin/cloudflared 二进制。提交前核对 `git status` 暂存清单。

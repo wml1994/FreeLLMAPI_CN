@@ -72,6 +72,7 @@ import { OnomeoProvider } from './onomeo.js';
 import { IteraComputeProvider } from './iteracompute.js';
 import { SerpSearchProvider } from './serpsearch.js';
 import { BraveProvider } from './brave.js';
+import { MuseHelperProvider } from './muse-helper.js';
 
 const providers = new Map<Platform, BaseProvider>();
 
@@ -82,6 +83,7 @@ function register(provider: BaseProvider) {
 // Google - unique Gemini API format. Gemma reasoning variants take 20-60s on
 // cold start; the default 15s false-flags them as broken. 60s covers the
 // bulk; per-call overrides via CompletionOptions.timeoutMs still win.
+register(new MuseHelperProvider());
 register(new GoogleProvider({ timeoutMs: 60_000 }));
 register(new KeylessDecisionProvider('halx', 'HAL-X'));
 register(new KeylessDecisionProvider('aisense', 'AI SENSE'));

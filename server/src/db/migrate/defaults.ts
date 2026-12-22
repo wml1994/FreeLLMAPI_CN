@@ -67,6 +67,9 @@ import * as addQiniuProvider from '../migrations/20261221_000001_add_qiniu_provi
 import * as addAntdigitalProvider from '../migrations/20261221_000002_add_antdigital_provider.js';
 import * as addTeleaiProvider from '../migrations/20261221_000003_add_teleai_provider.js';
 import * as addScnetProvider from '../migrations/20261221_000004_add_scnet_provider.js';
+import * as addXfmaasProvider from '../migrations/20261221_000005_add_xfmaas_provider.js';
+import * as addTokenhubProvider from '../migrations/20261221_000006_add_tokenhub_provider.js';
+import * as addSiliconflowcnProvider from '../migrations/20261221_000007_add_siliconflowcn_provider.js';
 
 export interface MigrationModule {
   up(db: Db): void;
@@ -145,6 +148,9 @@ export const ADD_QINIU_PROVIDER_FILENAME = '20261221_000001_add_qiniu_provider.t
 export const ADD_ANTDIGITAL_PROVIDER_FILENAME = '20261221_000002_add_antdigital_provider.ts';
 export const ADD_TELEAI_PROVIDER_FILENAME = '20261221_000003_add_teleai_provider.ts';
 export const ADD_SCNET_PROVIDER_FILENAME = '20261221_000004_add_scnet_provider.ts';
+export const ADD_XFMAAS_PROVIDER_FILENAME = '20261221_000005_add_xfmaas_provider.ts';
+export const ADD_TOKENHUB_PROVIDER_FILENAME = '20261221_000006_add_tokenhub_provider.ts';
+export const ADD_SILICONFLOWCN_PROVIDER_FILENAME = '20261221_000007_add_siliconflowcn_provider.ts';
 
 export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: LEGACY_BASELINE_FILENAME, module: legacyBaseline },
@@ -215,4 +221,7 @@ export const DEFAULT_MIGRATIONS: readonly DefaultMigration[] = [
   { filename: ADD_ANTDIGITAL_PROVIDER_FILENAME, module: addAntdigitalProvider },
   { filename: ADD_TELEAI_PROVIDER_FILENAME, module: addTeleaiProvider },
   { filename: ADD_SCNET_PROVIDER_FILENAME, module: addScnetProvider },
+  { filename: ADD_XFMAAS_PROVIDER_FILENAME, module: addXfmaasProvider },
+  { filename: ADD_TOKENHUB_PROVIDER_FILENAME, module: addTokenhubProvider },
+  { filename: ADD_SILICONFLOWCN_PROVIDER_FILENAME, module: addSiliconflowcnProvider },
 ];

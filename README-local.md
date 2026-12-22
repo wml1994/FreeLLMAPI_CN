@@ -79,6 +79,20 @@ Token Plan 专属 Key（Base URL `https://maas-api.antdigital.com/v1`，
 种子模型 `GLM-5.3-Flash`（1M 上下文、支持工具调用）。
 注意：与 muse 免密钥路由的 `scnet:` 助手脚本是两套独立通道，
 互不影响）。
+讯飞星辰 MaaS 同为本地新增提供方：密钥页选 讯飞星辰 填 API Key
+（Base URL `https://maas-api.cn-huabei-1.xf-yun.com/v2`，控制台
+xingchen.xfyun.cn，与 讯飞星火 的 spark-api-open 是不同平台、Key 不通用。
+种子模型 `spark-x2.6`，上下文 262144。
+注意：免费额度绑定订单，2026-12-21 起连续 403（无有效订单/配额不足），
+恢复前别当兜底。与 muse 免密钥路由的 `xfyun-maas:` 助手脚本是两套独立通道）。
+腾讯云 TokenHub（广州站）同为本地新增提供方：密钥页选 腾讯云TokenHub 填
+API Key（Base URL `https://tokenhub.tencentmaas.com/v1`，免费额度至
+2027-12-18。种子模型 `deepseek-v4.1-flash-1214`、`hy4-flash`，上下文均
+262144。与 muse 免密钥路由的 `tencent-tokenhub:` 助手脚本是两套独立通道）。
+硅基流动中国站同为本地新增提供方：密钥页选 硅基流动中国站 填 Key
+（Base URL `https://api.siliconflow.cn/v1`。已有 硅基流动 平台指向国际站
+api.siliconflow.com，两边账号/Key 不通用，实测 .cn 无 Key 返回 401
+"Token is invalid"。种子模型 `Qwen/Qwen3-8B`，上下文 131072）。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
 七牛云、讯飞星火、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、魔搭社区、

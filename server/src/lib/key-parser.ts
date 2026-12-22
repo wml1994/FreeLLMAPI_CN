@@ -204,6 +204,14 @@ export const PREFIX_MAP: Record<string, string> = {
   TELECHAT_: 'teleai',
   XINGCHEN_: 'teleai',
   SCNET_: 'scnet',
+  // iFlytek Xingchen MaaS — the bare XINGCHEN_ prefix is taken by TeleAI
+  // (中国电信星辰 MaaS), so only the qualified spellings map here.
+  XFMAAS_: 'xfmaas',
+  XINGCHEN_MAAS_: 'xfmaas',
+  TOKENHUB_: 'tokenhub',
+  TENCENTHUB_: 'tokenhub',
+  TENCENT_MAAS_: 'tokenhub',
+  SILICONFLOW_CN_: 'siliconflowcn',
 };
 
 export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
@@ -370,6 +378,15 @@ export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
   scnet: 'scnet',
   'supercomputing': 'scnet',
   'api.scnet.cn': 'scnet',
+  xfmaas: 'xfmaas',
+  'xingchen-maas': 'xfmaas',
+  'maas-api.cn-huabei-1.xf-yun.com': 'xfmaas',
+  tokenhub: 'tokenhub',
+  tencenthub: 'tokenhub',
+  'tokenhub.tencentmaas.com': 'tokenhub',
+  siliconflowcn: 'siliconflowcn',
+  'siliconflow-cn': 'siliconflowcn',
+  'api.siliconflow.cn': 'siliconflowcn',
   tavily: 'tavily',
   exa: 'exa',
   firecrawl: 'firecrawl',

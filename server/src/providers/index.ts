@@ -778,6 +778,47 @@ register(new OpenAICompatProvider({
   baseUrl: 'https://api.scnet.cn/api/llm/v1',
 }));
 
+// iFlytek Xingchen MaaS (讯飞星辰 MaaS) — OpenAI-compatible at
+// https://maas-api.cn-huabei-1.xf-yun.com/v2. A separate platform from
+// 'xfyun' (讯飞星火 spark-api-open): different console (xingchen.xfyun.cn)
+// and key namespace. Free quota is order-bound; contributor notes from
+// 2026-12-21 report sustained 403 ("no valid order"/quota exhausted) on that
+// date, so treat it as offline until the platform recovers — not a fallback
+// candidate. GET /v2/models answers 401 without a key (live-verified
+// 2026-12-21), so the default key-validation probe is meaningful. Model row
+// seeded by migration 20261221_000005 (no upstream catalog row).
+register(new OpenAICompatProvider({
+  platform: 'xfmaas',
+  name: '讯飞星辰',
+  baseUrl: 'https://maas-api.cn-huabei-1.xf-yun.com/v2',
+}));
+
+// Tencent Cloud TokenHub (腾讯云 TokenHub, 广州站) — OpenAI-compatible at
+// https://tokenhub.tencentmaas.com/v1. Free quota through 2027-12-18
+// (contributor-verified 2026-12-21). GET /v1/models answers 401 code 401001
+// without a key (live-verified 2026-12-21), so the default key-validation
+// probe is meaningful. Model rows seeded by migration 20261221_000006
+// (no upstream catalog row for this local platform).
+register(new OpenAICompatProvider({
+  platform: 'tokenhub',
+  name: '腾讯云TokenHub',
+  baseUrl: 'https://tokenhub.tencentmaas.com/v1',
+}));
+
+// SiliconFlow China site (硅基流动中国站) — OpenAI-compatible at
+// https://api.siliconflow.cn/v1. The 'siliconflow' platform above serves the
+// INTERNATIONAL host (api.siliconflow.com); the two sites run separate
+// account/key namespaces, so a China-console key 401s on .com and vice versa
+// — hence its own platform rather than a base-URL tweak. GET /v1/models
+// answers 401 code 30014 "Token is invalid" without a valid key
+// (live-verified 2026-12-21), so the default key-validation probe is
+// meaningful. Model row seeded by migration 20261221_000007.
+register(new OpenAICompatProvider({
+  platform: 'siliconflowcn',
+  name: '硅基流动中国站',
+  baseUrl: 'https://api.siliconflow.cn/v1',
+}));
+
 // AI Horde — free, community-powered inference (volunteer workers) via an
 // OpenAI-compatible proxy. Dedicated AIHordeProvider (not OpenAICompatProvider)
 // because the proxy is queue-based and diverges from the OpenAI contract:

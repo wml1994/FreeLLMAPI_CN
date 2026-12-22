@@ -347,6 +347,31 @@ export type Platform =
   // slug for its keyless vault helpers (muse helper ids are `<slug>:<model>`,
   // which never collide with this platform id).
   | 'scnet'
+  // iFlytek Xingchen MaaS (讯飞星辰 MaaS) — OpenAI-compatible
+  // (https://maas-api.cn-huabei-1.xf-yun.com/v2). A separate platform from
+  // 'xfyun' (讯飞星火 spark-api-open): different console and key namespace.
+  // Free quota is order-bound; contributor notes from 2026-12-21 report
+  // sustained 403 ("no valid order"/quota exhausted) on that date, so treat
+  // it as offline until the platform recovers — not a fallback candidate.
+  // Live-verified 2026-12-21: GET /v2/models answers 401 without a key, so
+  // the default key-validation probe is meaningful. Model row seeded by
+  // migration 20261221_000005.
+  | 'xfmaas'
+  // Tencent Cloud TokenHub (腾讯云 TokenHub, 广州站) — OpenAI-compatible
+  // (https://tokenhub.tencentmaas.com/v1). Free quota through 2027-12-18
+  // (contributor-verified 2026-12-21). Live-verified 2026-12-21: GET
+  // /v1/models answers 401 (code 401001) without a key, so the default
+  // key-validation probe is meaningful. Model rows seeded by migration
+  // 20261221_000006.
+  | 'tokenhub'
+  // SiliconFlow China site (硅基流动中国站) — OpenAI-compatible
+  // (https://api.siliconflow.cn/v1). The 'siliconflow' platform above serves
+  // the INTERNATIONAL host (api.siliconflow.com); the two sites run separate
+  // account/key namespaces, so a China-console key 401s on .com and vice
+  // versa. Live-verified 2026-12-21: GET /v1/models answers 401 code 30014
+  // "Token is invalid" without a valid key, so the default key-validation
+  // probe is meaningful. Model row seeded by migration 20261221_000007.
+  | 'siliconflowcn'
   // AI Horde — free, community-powered inference (volunteer workers) via an
   // OpenAI-compatible proxy (https://oai.aihorde.net/v1). Queue-based, so calls
   // can take tens of seconds; no tool support; usage is reported as kudos, not

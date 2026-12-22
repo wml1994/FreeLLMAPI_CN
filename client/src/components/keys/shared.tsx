@@ -126,7 +126,7 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'opencode', label: 'OpenCode Zen (paid models only)', url: 'https://opencode.ai/auth' },
   { value: 'agnes', label: 'Agnes AI (free key)', url: 'https://platform.agnes-ai.com' },
   { value: 'reka', label: 'Reka (prepaid credits)', url: 'https://platform.reka.ai' },
-  { value: 'siliconflow', label: '硅基流动 (image + TTS)', url: 'https://siliconflow.com' },
+  { value: 'siliconflow', label: '硅基流动国际站 (image + TTS)', url: 'https://siliconflow.com' },
   { value: 'routeway', label: 'Routeway (free key)', url: 'https://routeway.ai' },
   { value: 'bazaarlink', label: 'BazaarLink (free key)', url: 'https://bazaarlink.ai' },
   { value: 'ainative', label: 'AINative Studio (paid credits)', url: 'https://ainative.studio', hidden: true },
@@ -166,6 +166,9 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'antdigital', label: '蚂蚁数科 (free Token Plan: 100 prompts/5h)', url: 'https://maas.antdigital.com' },
   { value: 'teleai', label: '天翼AI (每模型免费试用约 1 亿 token)', url: 'https://www.teleai.com.cn' },
   { value: 'scnet', label: '超算互联网 SCNet (免费额度，控制台获取 API Key)', url: 'https://www.scnet.cn' },
+  { value: 'xfmaas', label: '讯飞星辰 MaaS (free spark-x2.6，当前 403 恢复前勿作兜底)', url: 'https://xingchen.xfyun.cn' },
+  { value: 'tokenhub', label: '腾讯云 TokenHub (免费额度至 2027-12-18)', url: 'https://tokenhub.tencentmaas.com' },
+  { value: 'siliconflowcn', label: '硅基流动中国站 (Qwen 免费档，与国际站 Key 不通用)', url: 'https://cloud.siliconflow.cn' },
 ]
 
 /** Providers a new user can pick (`hidden` ones only stay for existing keys). */

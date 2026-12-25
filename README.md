@@ -51,12 +51,6 @@ tail -f data/gateway.log
 
 `bin/run.sh` 固定 `PORT=31415 HOST=127.0.0.1 NODE_ENV=production`，DB 在 `data/muse-gateway.db`，并设置 `CATALOG_SYNC_DISABLED=1`（关外部目录同步）、`BUILTIN_MODEL_DISCOVERY=off`、`CONNECTED_PROVIDERS_ONLY=1`（只列已配置 Key 的提供方与模型）。
 
-## 免密钥 helper 通道（muse 平台）
-
-`muse` 平台不存任何平台 Key：`MuseHelperProvider` 子进程调用外部 Python helper（`~/workspace/custom-connectors/custom.<slug>/bin/<slug>.py chat <model> <prompt>`），凭据交换在 helper 内部完成。网关模型 ID 形如 `<slug>:<上游模型>`；helper 清单在 `server/src/providers/muse-helper.ts` 的 `HELPERS` 表（qiniu、xfyun-maas、tencent-tokenhub、scnet、volcengine-ark、zhipu、google-gemini、modelscope、nvidia、openrouter、kilo、xkiro、cloudflare、amd-radeon、siliconflow、mistral、voidai、electronhub、requesty、antdigital-maas）。
-
-**新增平台**：helper 接口确认 → `HELPERS` 表加一行 → `config/muse-gateway.json` 的 `models` / `fallback` 各加一条 → `npm run build -w server && bin/stop.sh && bin/start.sh`。
-
 ## 已知限制
 
 - helper 通道只收 system + 单 prompt：多轮历史拍平成带角色标签的 transcript，图片内容只取文本。

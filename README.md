@@ -8,15 +8,6 @@
 
 > 本仓库是 [tashfeenahmed/myfreeapi](https://github.com/tashfeenahmed/myfreeapi) 的中文本地化 fork：裁剪海外提供方与检索类服务，接入国内免费额度平台，新增免密钥 helper 通道、声明式配置与「只显示已连接提供方」模式，默认仅监听本机。本文描述仓库当前实际状态；本机日常运维细节见 [README-local.md](README-local.md)。
 
-## 核心能力
-
-- **OpenAI 兼容 API**：`/v1/chat/completions`、`/v1/models` 等，客户端零改造接入；另有 Anthropic、Gemini、Ollama 等协议线（`server/src/routes/`）。
-- **优先级路由 + 失败转移**：`model: "auto"` 按 `config/muse-gateway.json` 的 `fallback` 顺序逐家尝试，限流 / 失败自动冷却并转移到下一家。
-- **密钥加密存储**：所有平台 Key 加密落库（`ENCRYPTION_KEY`），面板 Keys 页统一管理，支持 `.env` / auth JSON 导入识别（`server/src/lib/key-parser.ts`）。
-- **tool calling（模拟实现）**：无原生 tools 参数的模型，通过 system prompt 注入 + 输出解析转成标准 `tool_calls`（`server/src/providers/muse-helper.ts`、`server/src/lib/tool-call-rescue.ts`）；`config` 里未声明 `supportsTools: true` 的模型对带 tools 的请求返回 422。
-- **声明式配置**：`config/muse-gateway.json` 每次启动重新 apply（keys / models / fallback / routing），见 `server/src/services/declarative-config.ts`。注意：keys 条目按 (platform, label) upsert 会**覆盖密钥**，真实 Key 必须写进配置文件，只改面板 UI 重启后会被回写。
-- **Web 面板**：Keys、模型、Playground、分析页（平台名统一中文显示）。
-
 ## 技术栈与目录
 
 | 模块 | 技术 | 说明 |

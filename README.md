@@ -66,23 +66,6 @@ tail -f data/gateway.log
 
 **新增平台**：helper 接口确认 → `HELPERS` 表加一行 → `config/muse-gateway.json` 的 `models` / `fallback` 各加一条 → `npm run build -w server && bin/stop.sh && bin/start.sh`。
 
-## 模型路由与别名
-
-`auto` 默认链（`config/muse-gateway.json`，10 条，全部 `supportsTools: true`）：
-
-1. `qiniu:qiniu/conatus-free`
-2. `xfyun-maas:spark-x2.6`
-3. `tencent-tokenhub:deepseek-v4.1-flash-1214`
-4. `tencent-tokenhub:hy4-flash`
-5. `scnet:GLM-5.3-Flash`
-6. `zhipu:glm-4.5-flash`
-7. `modelscope:Qwen/Qwen3.8-Flash-Next`
-8. `volcengine-ark:deepseek-v4-flash-ga`
-9. `siliconflow:Qwen/Qwen3-8B`
-10. `antdigital-maas:ling-3.1-flash`（末位兜底）
-
-内置别名：`auto` / `fusion` / `auto:<链名>`（`server/src/services/model-listing.ts`）。`CONNECTED_PROVIDERS_ONLY=1` 时 `/v1/models` 只列已配置 Key 的模型；不设该环境变量则列出目录内全部模型（`no_key` 模型不可路由）。
-
 ## 已知限制
 
 - helper 通道只收 system + 单 prompt：多轮历史拍平成带角色标签的 transcript，图片内容只取文本。
@@ -98,13 +81,6 @@ tail -f data/gateway.log
 ## 安全红线
 
 绝不进仓库：`.env`、`data/`（DB、密钥、token）、`ENCRYPTION_KEY`、任何平台 Key。提交前核对 `git status` 暂存清单。
-
-## 与上游的差异
-
-- 移除海外提供方与 search / decision 服务（OpenAPI 已同步清理幻影端点）。
-- 新增国内提供方、`muse` 免密钥平台、`CONNECTED_PROVIDERS_ONLY` 模式、声明式配置。
-- 仅保留简体中文 README（原多语言翻译已删除）。
-- 公网访问已取消：唯一入口 `http://127.0.0.1:31415`，隧道相关脚本已删除。
 
 ## License
 

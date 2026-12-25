@@ -60,30 +60,6 @@ tail -f data/gateway.log
 
 `bin/run.sh` 固定 `PORT=31415 HOST=127.0.0.1 NODE_ENV=production`，DB 在 `data/muse-gateway.db`，并设置 `CATALOG_SYNC_DISABLED=1`（关外部目录同步）、`BUILTIN_MODEL_DISCOVERY=off`、`CONNECTED_PROVIDERS_ONLY=1`（只列已配置 Key 的提供方与模型）。
 
-## 内置提供方
-
-全部在 `server/src/providers/index.ts` 注册，免费额度要点来自代码内注释：
-
-| 平台 ID | 名称 | Base URL | 免费额度要点 |
-| --- | --- | --- | --- |
-| `qiniu` | 七牛云 | `https://api.qnaigc.com/v1` | 实名每日 1 亿 Token（活动至 2026-12-31） |
-| `xfyun` | 讯飞星火 | `https://spark-api-open.xf-yun.com/v1` | Lite 模型免费 |
-| `tokenhub` | 腾讯云TokenHub | `https://tokenhub.tencentmaas.com/v1` | 免费额度至 2027-12-18 |
-| `scnet` | 超算互联网 | `https://api.scnet.cn/api/llm/v1` | 实名注册送免费额度 |
-| `zhipu` | 智谱 | 专用适配器（`providers/zhipu.ts`） | GLM-4.5-Flash 免费 |
-| `modelscope` | 魔搭社区 | `https://api-inference.modelscope.cn/v1` | 绑定账号后免费额度 |
-| `volcengine` | 火山方舟 | `https://ark.cn-beijing.volces.com/api/v3` | 每模型每日 2M Token 奖励额度 |
-| `siliconflow` | 硅基流动（国际站） | `https://api.siliconflow.com/v1` | 注册送额度；免费生图 / TTS |
-| `siliconflowcn` | 硅基流动中国站 | `https://api.siliconflow.cn/v1` | 与国际站账号 / Key 不通用 |
-| `antdigital` | 蚂蚁数科 DTMaaS | `https://maas-api.antdigital.com/v1` | Token Plan 100 次 / 5 小时、每周 1,000 次（需专属 Key） |
-| `teleai` | 天翼AI | `https://api-maas.teleai.com.cn/v1` | 每模型约 1 亿 Token 试用（约 3 个月、5 QPS，模型 ID 区分大小写） |
-| `xfmaas` | 讯飞星辰 MaaS | `https://maas-api.cn-huabei-1.xf-yun.com/v2` | 免费额度绑定订单；2026-12-21 起 403，恢复前勿当兜底 |
-| `bailian` | 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | 免费额度模型 `qwen4-max` 等（各 1M，2026-12-25 实测）；Key 与 cn-beijing 地域绑定 |
-| `qianfan` | 百度千帆 | `https://qianfan.baidubce.com/v2` | ERNIE-Speed/Lite/Tiny 按量免费（限速不限额） |
-| `longcat` | 龙猫 | `https://api.longcat.chat/openai/v1` | 每日免费额度（邮箱注册即可） |
-| `ollama` | Ollama Cloud | `https://ollama.com/v1` | Free 档：1 并发、按 GPU 时长计费 |
-| `custom` | 自定义 | 用户填写 | 任意 OpenAI 兼容端点 |
-
 ## 免密钥 helper 通道（muse 平台）
 
 `muse` 平台不存任何平台 Key：`MuseHelperProvider` 子进程调用外部 Python helper（`~/workspace/custom-connectors/custom.<slug>/bin/<slug>.py chat <model> <prompt>`），凭据交换在 helper 内部完成。网关模型 ID 形如 `<slug>:<上游模型>`；helper 清单在 `server/src/providers/muse-helper.ts` 的 `HELPERS` 表（qiniu、xfyun-maas、tencent-tokenhub、scnet、volcengine-ark、zhipu、google-gemini、modelscope、nvidia、openrouter、kilo、xkiro、cloudflare、amd-radeon、siliconflow、mistral、voidai、electronhub、requesty、antdigital-maas）。

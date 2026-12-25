@@ -100,15 +100,23 @@ OpenAI 兼容格式。注意 Key 与域名必须同地域（cn-beijing），跨�
 种子模型含免费额度 `qwen4-max`、`glm-5.4`、`kimi-k3.1-pro`、`deepseek-v4.1-flash-1214`、`qwen4-35b-a3b`（各1M，2026-12-25实测）及 `qwen-max`、`qwen-plus`、`qwen-turbo`、`qwen-flash`、`deepseek-v3.2`，
 与 dashscope.aliyuncs.com 通用同一套模型 ID；导入 .env 时识别
 `DASHSCOPE_API_KEY` / `BAILIAN_API_KEY` 前缀）。
+注意：`config/muse-gateway.json` keys 里的 bailian 条目目前是占位 key
+（sk-REPLACE_WITH_DASHSCOPE_KEY）。声明式配置每次启动按 (platform,label)
+upsert 并覆盖密钥（server/src/services/declarative-config.ts），所以真实
+DashScope key 必须写进 config 后重启；只在 Keys 页 UI 里替换，重启会被
+占位值回写覆盖。种子模型分两批迁移：20261221_000008（通用目录）与
+20261225_000001（免费额度 qwen4-max 等）。
 
-已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
-七牛云、讯飞星火、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、魔搭社区、
-NVIDIA、火山方舟、Kilo、xKiro、OpenRouter、Cloudflare、AMD、Requesty、
-VoidAI、ElectronHub、硅基流动、Mistral、蚂蚁数科 DTMaaS（ling-3.1-flash，
-末位兜底，仅 1000 Credits，2027-01-22 到期）。`/v1/models` 共 26 条：
-21 个模型 + auto/fusion/claude 三个别名。
+已连接服务方（以 `config/muse-gateway.json` 为准，2026-12-25 起收敛为
+10 个 muse 模型，见下「路由顺序」）+ bailian（keys 里目前是占位 key，
+未换真实 DashScope key 前其目录模型不可路由）。`/v1/models` = 已连接模型
++ auto/fusion/claude 三个别名，具体条数以运行实例为准。
+google-gemini、nvidia、kilo、xkiro、openrouter、cloudflare、amd-radeon、
+requesty、voidai、electronhub、mistral 等助手脚本仍在
+`server/src/providers/muse-helper.ts` 的 HELPERS 表，随时可在 config 的
+models/fallback 里加回。
 
-## 路由顺序（config/muse-gateway.json）
+## 路由顺序（config/muse-gateway.json，2026-12-25 起 10 条）
 
 1. qiniu:qiniu/conatus-free
 2. xfyun-maas:spark-x2.6
@@ -116,23 +124,14 @@ VoidAI、ElectronHub、硅基流动、Mistral、蚂蚁数科 DTMaaS（ling-3.1-f
 4. tencent-tokenhub:hy4-flash
 5. scnet:GLM-5.3-Flash
 6. zhipu:glm-4.5-flash
-7. google-gemini:gemini-flash-latest
-8. modelscope:Qwen/Qwen3.8-Flash-Next
-9. nvidia:z-ai/glm-5.3-flash
-10. volcengine-ark:deepseek-v4-flash-ga
-11. kilo:kilo-auto/free
-12. xkiro:qwen/qwen3.8-max:free
-13. openrouter:liquid/lfm-3-1.7b:free
-14. cloudflare:@cf/zai-org/glm-4.7-flash
-15. amd-radeon:DeepSeek-V4-Flash
-16. requesty:nvidia/nemotron-3-ultra-550b-a55b
-17. voidai:gpt-4o-mini
-18. electronhub:gpt-4o-mini
-19. siliconflow:Qwen/Qwen3-8B
-20. mistral:mistral-small-latest
+7. modelscope:Qwen/Qwen3.8-Flash-Next
+8. volcengine-ark:deepseek-v4-flash-ga
+9. siliconflow:Qwen/Qwen3-8B
+10. antdigital-maas:ling-3.1-flash
 
-只含已验证免费/免费额度模型。注意：火山安心体验状态未确认，排在中段；
-VoidAI/ElectronHub 烧 credits，排尾部。
+只含已验证免费/免费额度模型，10 个全部 `supportsTools: true`。
+火山方舟状态未确认，排第 8；蚂蚁数科 ling-3.1-flash 末位兜底
+（仅 1000 Credits，2027-01-22 到期）。
 
 ## 加平台
 
@@ -147,7 +146,7 @@ VoidAI/ElectronHub 烧 credits，排尾部。
 
 - helper 只收 system + 单 prompt：多轮历史拍平成带角色标签的 transcript，
   图片内容只取文本。
-- tool calling（2026-12-21 起支持，模拟实现）：20 个模型在
+- tool calling（2026-12-21 起支持，模拟实现）：10 个模型在
   `config/muse-gateway.json` 里声明 `supportsTools: true`，否则路由层对
   带 tools 的请求直接 422 `no_tools_model`。helper 无原生 tools 参数，
   `muse-helper.ts` 把 tools 定义注入 system prompt，要求模型需要调用时只
@@ -161,8 +160,10 @@ VoidAI/ElectronHub 烧 credits，排尾部。
 - stream 是整段跑完后一次性吐出，不是真流式。
 - max_tokens 默认 4096、下限 1024（推理模型防空 content），空回复自动放大重试一次。
 - helper 401/403 映射为 502，避免网关把模型冷却 24 小时；429/402 原样保留冷却。
-- `/v1/models` 会列出上游种子模型（96 个），其中只有 25 个 available
-  （auto/fusion/claude 别名 + 上面 20 个），其余 `no_key` 不可路由。
+- `/v1/models`：`CONNECTED_PROVIDERS_ONLY=1`（bin/run.sh 默认）只列已连接
+  模型（config 声明的 muse 模型 + 已配 Key 平台的目录模型）与
+  auto/fusion/claude 别名；不设该 env 才会列出上游种子目录全部模型，
+  其中 `no_key` 模型不可路由。
 
 ## 仅本地访问（2026-12-21）
 
@@ -172,17 +173,21 @@ Cloudflare Worker / 域名 / KV、Pinggy 隧道及对应脚本（`bin/tunnel-*`�
 
 ## 代码仓库与维护
 
-- 代码备份：GitHub 私人仓库 https://github.com/wml1994/MyFreeAPI_CN
-  （remote 名 github-private；上游 origin 仍是 GitHub tashfeenahmed/myfreeapi）。
-  经 Muse GitHub 连接器 snapshot push（push-files）推送：单次上限
-  2000 文件 / 16 MiB UTF-8，不支持二进制文件，图片等二进制资产未进备份仓，
-  需要时从上游取。本地 Git 历史不随 snapshot 推送。
+- 代码仓库：GitHub 私人仓库 https://github.com/wml1994/MyFreeAPI
+  （remote origin；2026-12-25 由 wml1994/MyFreeAPI_CN 改名。上游
+  tashfeenahmed/myfreeapi 不再保留 remote，需要时手动添加）。
+  直接 git push 推 main（本机直连 github.com 可能不通，需走本地代理）。
+  早先的 Muse GitHub 连接器 snapshot push（单次上限 2000 文件 / 16 MiB、
+  不支持二进制、不带 Git 历史）已弃用。
 - Codeup 仓库 https://codeup.aliyun.com/692e4607f3eec50950f6b6ce/MyFreeAPI.git
   未通：SSH 被云电脑出网代理挡，保险库令牌只能 Bearer 头发出、
   Codeup git 只认 Basic，实测 401。令牌保留在保险库 custom.codeup。
-- 以后改动流程：本地改完先验证网关（/v1/models、chat auto），再 commit，
-  用 GitHub 连接器 push-files 把改动文件 snapshot 推到 wml1994/MyFreeAPI_CN main，
-  并更新相邻 sync 记录。不要把任何令牌写进 remote URL 或文件。
+- 以后改动流程：本地改完先验证网关（/v1/models、chat auto），再 commit、
+  git push 到 origin main（走本地代理）。不要把任何令牌写进 remote URL 或文件。
+- 架构档案：`docs/architecture/`（overview / module-boundaries /
+  dependency-map / data-flow / architecture-decisions /
+  deprecated-implementations / known-issues / implementation-plan /
+  issue-prioritization，2026-12-25 建档）。涉及架构的改动同步更新对应文档。
 - 绝不进仓库：.env、data/、data/local-token、ENCRYPTION_KEY、任何平台 Key。
   提交前核对 `git status` 暂存清单。
 
@@ -191,8 +196,8 @@ Cloudflare Worker / 域名 / KV、Pinggy 隧道及对应脚本（`bin/tunnel-*`�
 前提：Node.js >= 20.18。Windows 没装 Node 可用 mamba：`mamba install -c conda-forge nodejs`，装完重开终端，`node -v`、`npm -v` 验证。
 
 ```bash
-git clone https://github.com/wml1994/MyFreeAPI_CN.git
-cd MyFreeAPI_CN
+git clone https://github.com/wml1994/MyFreeAPI.git
+cd MyFreeAPI
 npm install
 ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 printf "ENCRYPTION_KEY=%s\nPORT=31415\n" "$ENCRYPTION_KEY" > .env
@@ -204,7 +209,7 @@ npm run start -w server
 
 使用：
 1. 浏览器开 http://127.0.0.1:31415 ，首次进面板按提示设管理员/统一 Key。
-2. Keys 页添加各平台 API Key（云电脑那台的 20 个模型走 Muse 保险库 helper，别的机器没有，必须自己加 Key；只加免费/免费额度模型对应的平台）。
+2. Keys 页添加各平台 API Key（云电脑那台的 muse 免密钥模型走 Muse 保险库 helper，别的机器没有，必须自己加 Key；只加免费/免费额度模型对应的平台）。
 3. 客户端配置：Base URL `http://127.0.0.1:31415/v1`，API Key 填面板统一 Key，Model 填 `auto`（自动路由+失败转移）或面板模型列表里的具体模型名。
 4. 测试：面板 Playground 发一句，或 curl：
    `curl http://127.0.0.1:31415/v1/models -H "Authorization: Bearer <统一Key>"`

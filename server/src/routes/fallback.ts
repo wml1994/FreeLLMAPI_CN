@@ -21,6 +21,7 @@ import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
 import { getQuotaOutlook } from '../services/quota-outlook.js';
 import { getDecisionRoutingStatus, setDecisionRoutingSettings } from '../services/routing-decision.js';
 import { reasoningControlFor } from '../lib/reasoning-control.js';
+import { isConnectedProvidersOnly } from '../lib/connected-only.js';
 
 export const fallbackRouter = Router();
 
@@ -285,6 +286,20 @@ fallbackRouter.get('/', (req: Request, res: Response) => {
   const penalties = getAllPenalties();
   const penaltyMap = new Map(penalties.map(p => [p.modelDbId, p]));
 
+  // CONNECTED_PROVIDERS_ONLY: drop chain entries whose platform has no usable
+  // key — the keys and models pages already hide those providers, so the
+  // fallback page must not surface them either. Leaving them in made the
+  // hidden-no-keys banner list dozens of upstream catalog leftovers the rest
+  // of the dashboard never shows.
+  const visibleRows = isConnectedProvidersOnly()
+    ? rows.filter(r => {
+        const count = r.platform === 'custom' && r.endpoint_scope
+          ? (customScopeKeyCount.get(r.endpoint_scope) ?? 0)
+          : (keyCountMap.get(r.platform) ?? 0);
+        return count > 0;
+      })
+    : rows;
+
   // Logical-model grouping per row, so the dashboard can collapse the same
   // model served by several providers into one expandable group. Always sent
   // (cheap); the client renders grouped only when its unify toggle is on.
@@ -295,7 +310,7 @@ fallbackRouter.get('/', (req: Request, res: Response) => {
     }
   }
 
-  res.json(rows.map(r => {
+  res.json(visibleRows.map(r => {
     const penalty = penaltyMap.get(r.model_db_id);
     const group = groupByDbId.get(r.model_db_id);
     const rowKeyCount = r.platform === 'custom' && r.endpoint_scope

@@ -8,18 +8,6 @@
 
 > 本仓库是 [tashfeenahmed/myfreeapi](https://github.com/tashfeenahmed/myfreeapi) 的中文本地化 fork：裁剪海外提供方与检索类服务，接入国内免费额度平台，新增免密钥 helper 通道、声明式配置与「只显示已连接提供方」模式，默认仅监听本机。本文描述仓库当前实际状态；本机日常运维细节见 [README-local.md](README-local.md)。
 
-## 技术栈与目录
-
-| 模块 | 技术 | 说明 |
-| --- | --- | --- |
-| `server/` | Express 5 + TypeScript ESM + SQLite（better-sqlite3） | 网关本体，业务逻辑单一来源（`services/router.ts`、`lib/fallback-loop.ts`、`services/model-listing.ts`、`providers/index.ts`） |
-| `client/` | React 19 + Vite 8 + TanStack Query + Tailwind 4 | 管理面板 |
-| `cli/` | 纯 Node TypeScript | 命令行工具 |
-| `shared/` | TypeScript | 前后端共享类型 |
-| `desktop/` | Electron（esbuild 打包 server 进 `desktop/build/server.mjs`） | 桌面版，31415+ 端口扫描 |
-
-**三个运行入口共用 `server/src`**：独立启动（dev 默认 3001）、本地常驻网关 `bin/run.sh`（31415）、Electron 宿主（`desktop/src/server-host.ts`）。
-
 ## 快速开始（其他机器）
 
 前提：Node.js >= 20.18，npm >= 10。

@@ -37,7 +37,7 @@ function mockGroq() {
   const bodies: any[] = [];
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+    if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
       bodies.push(JSON.parse(String((init as RequestInit).body)));
       return new Response(JSON.stringify({
         id: 'chatcmpl-1',
@@ -73,7 +73,7 @@ describe('Anthropic tool_result images (#2177)', () => {
   let addedIds: number[] = [];
   let strategyBefore: RoutingStrategy;
 
-  function addModel(modelId: string, vision: boolean, priority: number, platform = 'groq'): number {
+  function addModel(modelId: string, vision: boolean, priority: number, platform = 'qiniu'): number {
     const db = getDb();
     const id = Number(db.prepare(`
       INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
@@ -97,7 +97,7 @@ describe('Anthropic tool_result images (#2177)', () => {
     setRoutingStrategy('priority');
     db.prepare('DELETE FROM api_keys').run();
     db.prepare('DELETE FROM requests').run();
-    for (const platform of ['groq', 'google']) {
+    for (const platform of ['qiniu', 'zhipu']) {
       const { encrypted, iv, authTag } = encrypt(`${platform}_tool_image_test`);
       db.prepare(`
         INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
@@ -132,7 +132,7 @@ describe('Anthropic tool_result images (#2177)', () => {
     });
 
     expect(status).toBe(200);
-    expect(headers.get('x-routed-via')).toBe('groq/tool-image-vision');
+    expect(headers.get('x-routed-via')).toBe('qiniu/tool-image-vision');
     const msgs = bodies[0].messages;
     // The tool message still answers the tool call, right after it, as text.
     const toolIdx = msgs.findIndex((m: any) => m.role === 'tool');
@@ -167,12 +167,12 @@ describe('Anthropic tool_result images (#2177)', () => {
   });
 
   it('sends the image to Gemini as inlineData after the functionResponse', async () => {
-    addedIds.push(addModel('gemini-tool-image-test', true, 2, 'google'));
+    addedIds.push(addModel('gemini-tool-image-test', true, 2, 'zhipu'));
     const origFetch = global.fetch;
     const bodies: any[] = [];
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('generativelanguage.googleapis.com') && urlStr.includes('gemini-tool-image-test')) {
+      if (urlStr.includes('open.bigmodel.cn') && urlStr.includes('gemini-tool-image-test')) {
         bodies.push(JSON.parse(String((init as RequestInit).body)));
         return new Response(JSON.stringify({
           candidates: [{ content: { parts: [{ text: 'a login form' }] }, finishReason: 'STOP' }],

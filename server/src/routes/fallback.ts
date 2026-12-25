@@ -517,14 +517,8 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
   `).all() as { platform: string }[];
   const platformSet = new Set(platforms.map(p => p.platform));
 
-  // Check if there is an active profile
-  const settingRow = db.prepare(`SELECT value FROM settings WHERE key = 'active_profile_id'`).get() as { value: string } | undefined;
-  const activeProfileId = settingRow ? (parseInt(settingRow.value) || null) : null;
-
-  // Verify active profile still exists
-  const activeProfile = activeProfileId
-    ? db.prepare('SELECT id FROM profiles WHERE id = ?').get(activeProfileId) as any
-    : null;
+  // getActiveProfileId already verifies the profile still exists.
+  const activeProfileId = getActiveProfileId(db);
 
   // Ordered by intelligence (rank 1 = smartest), not chain priority: the
   // dashboard's monthly-budget bar and legend follow this order, and chain
@@ -532,7 +526,7 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
   // provider" (#1243). Priority stays as the tiebreaker within a rank.
   let rawModels: { model_db_id: number; platform: string; model_id: string; display_name: string; monthly_token_budget: string; priority: number; enabled: number; intelligence_rank: number; rpm_limit: number | null; rpd_limit: number | null; tpm_limit: number | null; tpd_limit: number | null; endpoint_scope: string }[];
 
-  if (activeProfile) {
+  if (activeProfileId !== null) {
     // Profile mode: use profile_models chain (all models in profile, checked against enabled)
     rawModels = db.prepare(`
       SELECT m.id as model_db_id, m.platform, m.model_id, m.display_name, m.monthly_token_budget,

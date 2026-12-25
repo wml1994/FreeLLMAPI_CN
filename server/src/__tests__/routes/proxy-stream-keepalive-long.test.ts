@@ -25,11 +25,11 @@ function seedSingleDeterministicRoute() {
   const db = getDb();
   // Keep a single enabled groq model so consecutive runs pick the exact same
   // route deterministically (no equal-score tie-breaking drift).
-  db.prepare("UPDATE models SET enabled = CASE WHEN platform = 'groq' AND model_id = 'llama-3.3-70b-versatile' THEN 1 ELSE 0 END").run();
+  db.prepare("UPDATE models SET enabled = CASE WHEN platform = 'qiniu' AND model_id = 'llama-3.3-70b-versatile' THEN 1 ELSE 0 END").run();
   const enc = encrypt('gsk_long_stream_test');
   db.prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-    VALUES ('groq', 'k1', ?, ?, ?, 'healthy', 1)
+    VALUES ('qiniu', 'k1', ?, ?, ?, 'healthy', 1)
   `).run(enc.encrypted, enc.iv, enc.authTag);
 }
 
@@ -209,7 +209,7 @@ describe('long fast streams stay byte-identical and keepalive stops at commit (#
     expect(withOn.status).toBe(200);
     expect(withOff.status).toBe(200);
     expect(withOn.contentType).toBe(withOff.contentType);
-    expect(withOn.routedVia).toBe('groq/llama-3.3-70b-versatile');
+    expect(withOn.routedVia).toBe('qiniu/llama-3.3-70b-versatile');
     expect(withOn.routedVia).toBe(withOff.routedVia);
     for (const marker of forbidden) {
       expect(withOn.text).not.toContain(marker);

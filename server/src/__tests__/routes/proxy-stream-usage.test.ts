@@ -153,7 +153,7 @@ describe('Streaming usage-frame fallback injection', () => {
     db.prepare('DELETE FROM requests').run();
 
     const addKey = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_stream_usage_test',
       label: 'stream-usage',
     });
@@ -168,7 +168,7 @@ describe('Streaming usage-frame fallback injection', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return sseResponseNoUsage() as any;
       }
       return origFetch(url, init);
@@ -199,7 +199,7 @@ describe('Streaming usage-frame fallback injection', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return sseResponseNoUsage() as any;
       }
       return origFetch(url, init);
@@ -226,7 +226,7 @@ describe('Streaming usage-frame fallback injection', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return {
           ok: true,
           json: () => Promise.resolve({
@@ -264,7 +264,7 @@ describe('Streaming usage-frame fallback injection', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return sseResponseWithUsage() as any;
       }
       return origFetch(url, init);
@@ -292,7 +292,7 @@ describe('Streaming usage-frame fallback injection', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return sseResponseUsageMidStream() as any;
       }
       return origFetch(url, init);
@@ -331,7 +331,7 @@ describe('Streaming usage-frame fallback injection', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return sseResponseUsageOnContentFrame() as any;
       }
       return origFetch(url, init);

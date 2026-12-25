@@ -16,14 +16,14 @@ it('/v1/messages learns an output ceiling from a max_tokens rejection and clamps
   db.prepare('UPDATE models SET enabled = 0').run();
   db.prepare('DELETE FROM profile_models').run();
   for (const index of [0, 1]) {
-    const id = Number(db.prepare("INSERT INTO models(platform,model_id,display_name,intelligence_rank,speed_rank,size_label,context_window,enabled,supports_tools) VALUES ('groq',?,?,1,1,'Large',262144,1,1)")
+    const id = Number(db.prepare("INSERT INTO models(platform,model_id,display_name,intelligence_rank,speed_rank,size_label,context_window,enabled,supports_tools) VALUES ('qiniu',?,?,1,1,'Large',262144,1,1)")
       .run('cap-test-' + index, 'Cap test ' + index).lastInsertRowid);
     db.prepare('INSERT INTO profile_models(profile_id,model_db_id,priority,enabled) SELECT id,?,?,1 FROM profiles').run(id, index);
   }
   const { encrypted, iv, authTag } = encrypt('synthetic-key');
-  db.prepare("INSERT INTO api_keys(platform,label,encrypted_key,iv,auth_tag,status,enabled) VALUES ('groq','test',?,?,?,'healthy',1)").run(encrypted, iv, authTag);
+  db.prepare("INSERT INTO api_keys(platform,label,encrypted_key,iv,auth_tag,status,enabled) VALUES ('qiniu','test',?,?,?,'healthy',1)").run(encrypted, iv, authTag);
   const calls: { model: string; budget?: number }[] = [];
-  const spy = vi.spyOn(getProvider('groq')!, 'chatCompletion').mockImplementation(async (_key, _messages, model, options) => {
+  const spy = vi.spyOn(getProvider('qiniu')!, 'chatCompletion').mockImplementation(async (_key, _messages, model, options) => {
     calls.push({ model, budget: options?.contextBudget });
     if (model === 'cap-test-0' && (options?.contextBudget ?? Infinity) > 65536) {
       throw Object.assign(new Error('Groq API error 400: `max_tokens` must be less than or equal to `65536`, the maximum value for `max_tokens` is less than the `context_window` for this model'), { status: 400 });

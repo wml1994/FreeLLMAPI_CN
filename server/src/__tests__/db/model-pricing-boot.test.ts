@@ -47,7 +47,7 @@ function priceOf(db: Awaited<ReturnType<typeof boot>>, platform: string, modelId
 
 describe('paid-equivalent pricing on boot (#2243)', () => {
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-pricing-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-pricing-'));
     process.env.ENCRYPTION_KEY = 'd'.repeat(64);
   });
 

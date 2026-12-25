@@ -30,7 +30,7 @@ describe('Router — per-key proxy override (#590)', () => {
     const { encrypted, iv, authTag } = encrypt('sk-google-1');
     const result = db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, proxy_encrypted, proxy_iv, proxy_auth_tag)
-      VALUES ('google', 'test', ?, ?, ?, 'healthy', 1, ?, ?, ?)
+      VALUES ('zhipu', 'test', ?, ?, ?, 'healthy', 1, ?, ?, ?)
     `).run(encrypted, iv, authTag, proxyColumns.encrypted, proxyColumns.iv, proxyColumns.authTag);
     return Number(result.lastInsertRowid);
   }
@@ -38,7 +38,7 @@ describe('Router — per-key proxy override (#590)', () => {
   it('carries the decrypted proxy URL on the route', () => {
     insertKey(encryptProxyUrl('socks5h://alice:hunter2@proxy.internal:1080'));
     const route = routeRequest();
-    expect(route.platform).toBe('google');
+    expect(route.platform).toBe('zhipu');
     expect(route.proxyUrl).toBe('socks5h://alice:hunter2@proxy.internal:1080');
   });
 

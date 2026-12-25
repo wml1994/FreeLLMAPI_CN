@@ -52,8 +52,8 @@ const dialog = () => container.querySelector('[data-testid="add-dialog"]')?.text
 const search = () => container.querySelector('[data-testid="search"]')?.textContent
 
 it('opens Add key preselected from ?add= and clears the param', async () => {
-  await mount('/keys?add=cloudflare')
-  expect(dialog()).toBe('open:cloudflare')
+  await mount('/keys?add=volcengine')
+  expect(dialog()).toBe('open:volcengine')
   expect(search()).toBe('')
 })
 

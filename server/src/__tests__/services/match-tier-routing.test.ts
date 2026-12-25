@@ -59,15 +59,15 @@ describe('slug-match demotion survives the router', () => {
     getDb().prepare('DELETE FROM api_keys').run();
     setRoutingStrategy('balanced');
 
-    const groqKey = addKey('groq');
-    const cerebrasKey = addKey('cerebras');
-    literalId = addModel('groq', 'tier-test-model');
-    slugId = addModel('cerebras', 'tier-test-other');
+    const groqKey = addKey('qiniu');
+    const cerebrasKey = addKey('siliconflowcn');
+    literalId = addModel('qiniu', 'tier-test-model');
+    slugId = addModel('siliconflowcn', 'tier-test-other');
 
     // The fallback candidate is measurably BETTER than the literal one, so
     // score alone would put it first.
-    logFailures('groq', 'tier-test-model', groqKey, 30);
-    logSuccesses('cerebras', 'tier-test-other', cerebrasKey, 40);
+    logFailures('qiniu', 'tier-test-model', groqKey, 30);
+    logSuccesses('siliconflowcn', 'tier-test-other', cerebrasKey, 40);
     refreshStatsCache(getDb(), true);
   });
 

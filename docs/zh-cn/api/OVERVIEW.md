@@ -2,7 +2,7 @@
 
 # API 域 —— 概览与文件索引
 
-本域记录 FreeLLMAPI 的 OpenAI 兼容 HTTP 接口，以及 Anthropic/Gemini 兼容适配层。根目录的 [`README.md`](../README.md) 和 [`OVERVIEW.md`](../OVERVIEW.md) 把它索引为网关的对外契约。
+本域记录 MyFreeAPI 的 OpenAI 兼容 HTTP 接口，以及 Anthropic/Gemini 兼容适配层。根目录的 [`README.md`](../README.md) 和 [`OVERVIEW.md`](../OVERVIEW.md) 把它索引为网关的对外契约。
 
 ## 文件索引
 
@@ -20,5 +20,5 @@
 ## 相关
 
 - [../clients/](../clients/) —— 使用本 API 的编程智能体接入方案。
-- [../compression/](../compression/) —— 请求端压缩（`X-FreeLLM-Compress`），可在 API 响应上看到。
+- [../compression/](../compression/) —— 请求端压缩（`X-MyFree-Compress`），可在 API 响应上看到。
 - [../architecture/](../architecture/) —— 这些端点背后的路由器、评分和流式内部实现。

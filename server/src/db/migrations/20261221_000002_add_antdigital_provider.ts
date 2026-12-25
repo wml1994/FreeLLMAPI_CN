@@ -35,9 +35,24 @@ export function up(db: Db): void {
   for (const m of SEED_MODELS) {
     insert.run(m.id, m.name, m.rank, m.speed, m.context);
   }
+
+  // Every seeded model needs exactly one fallback_config row (the migration
+  // idempotency contract): a chain entry at a fixed tail priority (deterministic across re-runs).
+  db.prepare(`
+    INSERT INTO fallback_config (model_db_id, priority, enabled)
+    SELECT m.id, 5000, 1
+      FROM models m
+     WHERE m.platform = 'antdigital' AND m.source = 'user'
+       AND NOT EXISTS (SELECT 1 FROM fallback_config f WHERE f.model_db_id = m.id)
+  `).run();
 }
 
 export function down(db: Db): void {
+  db.prepare(`
+    DELETE FROM fallback_config WHERE model_db_id IN (
+      SELECT id FROM models WHERE platform = 'antdigital' AND source = 'user'
+    )
+  `).run();
   db.prepare(
     "DELETE FROM models WHERE platform = 'antdigital' AND source = 'user'",
   ).run();

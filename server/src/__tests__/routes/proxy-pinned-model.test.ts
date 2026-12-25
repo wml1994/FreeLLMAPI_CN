@@ -47,7 +47,7 @@ describe('requested_model analytics logging', () => {
     groqModelId = (getDb().prepare(`
       SELECT m.model_id FROM models m
       JOIN fallback_config fc ON fc.model_db_id = m.id
-      WHERE m.platform = 'groq' AND m.enabled = 1
+      WHERE m.platform = 'qiniu' AND m.enabled = 1
       ORDER BY fc.priority LIMIT 1
     `).get() as { model_id: string }).model_id;
   });
@@ -58,7 +58,7 @@ describe('requested_model analytics logging', () => {
     db.prepare('DELETE FROM requests').run();
 
     const addKey = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_pinned_model_test',
       label: 'pinned-model',
     });
@@ -67,7 +67,7 @@ describe('requested_model analytics logging', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com')) {
+      if (urlStr.includes('api.qnaigc.com')) {
         return {
           ok: true,
           json: () => Promise.resolve({

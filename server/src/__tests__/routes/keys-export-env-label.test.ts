@@ -68,7 +68,7 @@ describe('Key label — no newline injection into exports', () => {
 
   it('collapses newlines in a label at create time so the .env export stays one comment line', async () => {
     const res = await post(app, '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_realkey_123456',
       label: 'prod\nGROQ_KEY=injected',
     });
@@ -85,7 +85,7 @@ describe('Key label — no newline injection into exports', () => {
   });
 
   it('sanitizes a legacy row that already holds a newline before exporting .env', async () => {
-    await post(app, '/api/keys', { platform: 'groq', key: 'gsk_realkey_123456', label: 'ok' });
+    await post(app, '/api/keys', { platform: 'qiniu', key: 'gsk_realkey_123456', label: 'ok' });
     // Simulate a row stored by an older build: label written straight to the DB.
     getDb().prepare('UPDATE api_keys SET label = ?').run('evil\nOPENAI_KEY=sk-stolen');
 
@@ -95,7 +95,7 @@ describe('Key label — no newline injection into exports', () => {
   });
 
   it('keeps a label on one CSV record', async () => {
-    await post(app, '/api/keys', { platform: 'groq', key: 'gsk_realkey_123456', label: 'two\nlines' });
+    await post(app, '/api/keys', { platform: 'qiniu', key: 'gsk_realkey_123456', label: 'two\nlines' });
 
     const { status, text } = await exportCsvText(app);
     expect(status).toBe(200);
@@ -105,7 +105,7 @@ describe('Key label — no newline injection into exports', () => {
   });
 
   it('sanitizes the label on the update route too', async () => {
-    const created = await post(app, '/api/keys', { platform: 'groq', key: 'gsk_realkey_123456', label: 'before' });
+    const created = await post(app, '/api/keys', { platform: 'qiniu', key: 'gsk_realkey_123456', label: 'before' });
     const id = (created.body as any).id;
 
     const server = app.listen(0, '127.0.0.1');
@@ -125,7 +125,7 @@ describe('Key label — no newline injection into exports', () => {
 
   it('trims and bounds labels like every other operator label', async () => {
     const res = await post(app, '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_realkey_123456',
       label: `   ${'x'.repeat(300)}   `,
     });

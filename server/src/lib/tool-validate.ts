@@ -1,6 +1,7 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import type { ValidateFunction } from 'ajv';
 import { getSetting } from '../db/index.js';
+import { stableStringify } from './json-canonical.js';
 
 // A verdict on whether a tool call's arguments actually satisfy the schema the
 // caller declared for that tool.
@@ -47,20 +48,6 @@ export function isToolArgumentValidationEnabled(): boolean {
     return value === '1' || value === 'true';
   }
   return false;
-}
-
-/**
- * Order-independent serialisation, so two schemas that differ only in key order
- * share one compiled validator.
- */
-export function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`);
-  return `{${entries.join(',')}}`;
 }
 
 /** Compiled validators, keyed by the schema's stable form. `null` is cached

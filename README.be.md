@@ -1,36 +1,36 @@
 <div align="center">
 
-# FreeLLMAPI
+# MyFreeAPI
 
 **10,1 мільярда токенаў у месяц. 87 бясплатных LLM-правайдэраў. 1313 бясплатных мадэльных эндпоінтаў. Адзін OpenAI-сумяшчальны эндпоінт.**
 
 Аб’ядноўвайце бясплатныя тарыфы дзясяткаў правайдэраў, а таксама ўласныя OpenAI-сумяшчальныя эндпоінты для чату, эмбедынгаў, відарысаў і аўдыя ў адным API па адрасе `/v1`. Ключы захоўваюцца ў зашыфраваным выглядзе. Маршрутызатар выбірае найлепшую даступную мадэль для кожнага запыту, пераключаецца на наступнага правайдэра, калі ў бягучага скончыўся ліміт, і ўлічвае выкарыстанне кожнага ключа, каб вы заставаліся ў межах усіх бясплатных лімітаў.
 
-[![CI](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml/badge.svg)](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml)
-[![GitHub stars](https://img.shields.io/github/stars/tashfeenahmed/freellmapi?style=flat&logo=github&color=yellow)](https://github.com/tashfeenahmed/freellmapi/stargazers)
+[![CI](https://github.com/tashfeenahmed/myfreeapi/actions/workflows/ci.yml/badge.svg)](https://github.com/tashfeenahmed/myfreeapi/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/tashfeenahmed/myfreeapi?style=flat&logo=github&color=yellow)](https://github.com/tashfeenahmed/myfreeapi/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#уклад-у-праект)
-[![Docker image](https://img.shields.io/badge/ghcr.io-freellmapi-2496ED?logo=docker&logoColor=white)](https://github.com/tashfeenahmed/freellmapi/pkgs/container/freellmapi)
-[![Ask DeepWiki](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/tashfeenahmed/freellmapi)
+[![Docker image](https://img.shields.io/badge/ghcr.io-myfreeapi-2496ED?logo=docker&logoColor=white)](https://github.com/tashfeenahmed/myfreeapi/pkgs/container/myfreeapi)
+[![Ask DeepWiki](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/tashfeenahmed/myfreeapi)
 
-**[freellmapi.co](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)** · поўны каталог: 736 сямействаў мадэлей і 1313 бясплатных эндпоінтаў
+**[myfreeapi.co](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)** · поўны каталог: 736 сямействаў мадэлей і 1313 бясплатных эндпоінтаў
 
 [English](README.md) · [简体中文](README.zh-cn.md) · [العربية](README.ar.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [廣東話](README.zh-HK.md) · [한국어](README.ko.md) · [O'zbekcha](README.uz.md) · **Беларуская**
 
 Беларускі пераклад можа абнаўляцца з затрымкай. Самую актуальную інфармацыю глядзіце ў англійскім [README](README.md).
 
 <p align="center">
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="Download for macOS"></a>
+  <a href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="Download for macOS"></a>
   <a href="https://apps.microsoft.com/detail/9PBN6G8K2B7F"><img src="repo-assets/badges/microsoft-store.svg" height="48" alt="Get it from Microsoft Store"></a>
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Download for Windows"></a>
+  <a href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Download for Windows"></a>
   <a href="docs/en/install/01-install.md#docker-compose"><img src="repo-assets/badges/docker.svg" height="48" alt="Self-host with Docker"></a>
-  <a href="https://play.google.com/store/apps/details?id=co.freellmapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Get it on Google Play"></a>
+  <a href="https://play.google.com/store/apps/details?id=co.myfreeapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Get it on Google Play"></a>
   <a href="https://apps.apple.com/app/id6804648934"><img src="repo-assets/badges/app-store.svg" height="48" alt="Download on the App Store"></a>
 </p>
 
 
 Ваш маршрутызатар сам абнаўляе каталог мадэлей з падпісанай стужкі: новыя бясплатныя мадэлі, змены квот і выпраўленні сумяшчальнасці з’яўляюцца без `git pull`. Бясплатныя ўсталёўкі атрымліваюць штомесячны зрэз, таму мадэль трапляе да іх праз 30 дзён пасля з’яўлення ў жывой стужцы; прэміум-маршрутызатары атрымліваюць яе ў той жа дзень.
-**[Падключыцеся да жывой стужкі на freellmapi.co](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_top#pricing)** ($19/год, адмяніць можна ў любы момант).
+**[Падключыцеся да жывой стужкі на myfreeapi.co](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_top#pricing)** ($19/год, адмяніць можна ў любы момант).
 
 </div>
 
@@ -62,9 +62,9 @@
 
 Сёння кожная сур’ёзная AI-лабараторыя прапануе бясплатны тарыф: некалькі мільёнаў токенаў у месяц, некалькі тысяч запытаў у дзень. Сам па сабе кожны тарыф — цацка. Але разам яны складаюцца прыкладна ў **10,1 мільярда токенаў у месяц** працоўнай магутнасці інферэнсу ў **736 сем’ях мадэлей / 1313 эндпоінтах правайдэраў** — ад малых і хуткіх да цалкам дастойных.
 
-Праблема ў тым, што збіраць іх уручную цяжка: восемдзесят сем розных SDK, восемдзесят сем розных лімітаў, восемдзесят сем месцаў, дзе запыт можа не пройсці. FreeLLMAPI зводзіць усё гэта ў адзін OpenAI-сумяшчальны эндпоінт. Накіруйце любую OpenAI-бібліятэку на ваш лакальны сервер — і запыты празрыста маршрутызуюцца праз тых правайдэраў, для якіх вы дадалі ключы.
+Праблема ў тым, што збіраць іх уручную цяжка: восемдзесят сем розных SDK, восемдзесят сем розных лімітаў, восемдзесят сем месцаў, дзе запыт можа не пройсці. MyFreeAPI зводзіць усё гэта ў адзін OpenAI-сумяшчальны эндпоінт. Накіруйце любую OpenAI-бібліятэку на ваш лакальны сервер — і запыты празрыста маршрутызуюцца праз тых правайдэраў, для якіх вы дадалі ключы.
 
-А бясплатныя тарыфы змяняюцца штотыдзень: правайдэры запускаюць мадэлі, здымаюць іх з падтрымкі і змяняюць квоты без папярэджання. FreeLLMAPI сочыць за ўсім гэтым за вас. Маршрутызатар сам цягне падпісаны каталог мадэлей з [freellmapi.co](https://freellmapi.co), таму ваша ўсталёўка не адстае без `git pull`. Як хутка яна не адстае — глядзіце ў раздзеле [Прэміум (жывы каталог)](#прэміум-жывы-каталог).
+А бясплатныя тарыфы змяняюцца штотыдзень: правайдэры запускаюць мадэлі, здымаюць іх з падтрымкі і змяняюць квоты без папярэджання. MyFreeAPI сочыць за ўсім гэтым за вас. Маршрутызатар сам цягне падпісаны каталог мадэлей з [myfreeapi.co](https://myfreeapi.co), таму ваша ўсталёўка не адстае без `git pull`. Як хутка яна не адстае — глядзіце ў раздзеле [Прэміум (жывы каталог)](#прэміум-жывы-каталог).
 
 ![Бясплатны тарыф у суме — ~10,1 млрд токенаў бясплатнага інферэнсу ў месяц у 87 правайдэраў](repo-assets/free-tier.png)
 
@@ -100,7 +100,7 @@
 
 Таксама ёсць **ўласны** правайдэр: на старонцы Keys можна падключыць мадэлі для чату, эмбедынгаў, відарысаў або аўдыя з любога OpenAI-сумяшчальнага эндпоінта (llama.cpp, LM Studio, vLLM, лакальны Ollama або выдалены шлюз).
 
-Поўны, заўсёды актуальны спіс — на **[freellmapi.co/models](https://freellmapi.co/models.html)** з лімітамі запытаў для кожнай мадэлі, кантэкстнымі вокнамі і бюджэтамі бясплатных токенаў. [@ignamiranda](https://github.com/ignamiranda) правёў аўдыт падтрымкі vision і выкліку інструментаў, а [@Zcross091](https://github.com/Zcross091) прапанаваў [трохстанавы экспарт каталога](https://github.com/tashfeenahmed/freellmapi/pull/2329).
+Поўны, заўсёды актуальны спіс — на **[myfreeapi.co/models](https://myfreeapi.co/models.html)** з лімітамі запытаў для кожнай мадэлі, кантэкстнымі вокнамі і бюджэтамі бясплатных токенаў. [@ignamiranda](https://github.com/ignamiranda) правёў аўдыт падтрымкі vision і выкліку інструментаў, а [@Zcross091](https://github.com/Zcross091) прапанаваў [трохстанавы экспарт каталога](https://github.com/tashfeenahmed/myfreeapi/pull/2329).
 
 ## Сумяшчальныя CLI і кодзінг-агенты
 
@@ -127,7 +127,7 @@
 Большасць агентаў наладжваюцца адной камандай, якая чытае ваш жывы каталог, робіць рэзервовую копію існуючага канфігурацыйнага файла і зліваецца з ім:
 
 ```bash
-npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
+npx myfreeapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 ```
 
 **[Усе падтрымліваемыя агенты і каманды наладкі →](docs/en/clients/02-supported-agents.md)** · [Рэцэпты для асобных інструментаў, MCP-сервер і URL-токены →](docs/en/clients/01-agent-clients.md)
@@ -143,7 +143,7 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 ![Агляд магчымасцяў](repo-assets/features.png)
 
 - **Усе OpenAI-падобныя інтэрфейсы** — `/v1/chat/completions`, `/v1/responses` (патрэбны Codex CLI), `/v1/completions` (аўтадапаўненне ў рэдактары), `/v1/images/generations`, `/v1/videos/generations`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/embeddings` і `/v1/models` — са streaming і без яго, з афіцыйных SDK або любога OpenAI-сумяшчальнага кліента. [Даведнік па API →](docs/en/api/01-rest-api.md)
-- **Anthropic Messages API** — `/v1/messages` размаўляе на фармаце Anthropic праз той жа маршрутызатар, таму **Claude Code** і афіцыйныя SDK Anthropic працуюць з вашым бясплатным пулам. [Падрабязнасці →](docs/en/api/01-rest-api.md#anthropic--claude-clients) Назвы мадэлей Claude — гэта псеўданімы для маршрутызацыі, а не доказ таго, што адказ згенераваў Claude ад Anthropic. Па змаўчанні адказ піша бясплатная мадэль з вашага пула, пакуль вы не замацуеце сямейства за правайдэрам, які падае сапраўдную мадэль Claude. Поле `model` у адказе Anthropic паказвае мадэль, выбраную для паспяховага маршруту. Загаловак `X-Routed-Via` дадае пару правайдэр/мадэль. [@Claven07](https://github.com/Claven07) унёс [справаздачнасць аб абслугоўвальнай мадэлі](https://github.com/tashfeenahmed/freellmapi/pull/2320) пасля [паведамлення @hamzamas002022-wq](https://github.com/tashfeenahmed/freellmapi/issues/2257).
+- **Anthropic Messages API** — `/v1/messages` размаўляе на фармаце Anthropic праз той жа маршрутызатар, таму **Claude Code** і афіцыйныя SDK Anthropic працуюць з вашым бясплатным пулам. [Падрабязнасці →](docs/en/api/01-rest-api.md#anthropic--claude-clients) Назвы мадэлей Claude — гэта псеўданімы для маршрутызацыі, а не доказ таго, што адказ згенераваў Claude ад Anthropic. Па змаўчанні адказ піша бясплатная мадэль з вашага пула, пакуль вы не замацуеце сямейства за правайдэрам, які падае сапраўдную мадэль Claude. Поле `model` у адказе Anthropic паказвае мадэль, выбраную для паспяховага маршруту. Загаловак `X-Routed-Via` дадае пару правайдэр/мадэль. [@Claven07](https://github.com/Claven07) унёс [справаздачнасць аб абслугоўвальнай мадэлі](https://github.com/tashfeenahmed/myfreeapi/pull/2320) пасля [паведамлення @hamzamas002022-wq](https://github.com/tashfeenahmed/myfreeapi/issues/2257).
 - **Натыўныя інтэрфейсы Gemini і Ollama** — Gemini CLI можа выкарыстоўваць `/v1beta` (`generateContent`, streaming, падлік токенаў, мадэлі), а эмуляцыя Ollama (уключаецца па жаданні) аддае NDJSON для chat/generate, tags, метаданых і эмбедынгаў для Zed, JetBrains і іншых кліентаў лакальных мадэлей.
 - **Fusion (сінтэз некалькіх мадэлей)** — запытайце віртуальную мадэль `fusion`, і маршрутызатар паралельна адпраўляе ваш промпт панэлі розных бясплатных мадэлей, а мадэль-суддзя сінтэзуе адзіны адказ з чарнавікоў. [Падрабязнасці →](docs/en/api/01-rest-api.md#fusion-multi-model-synthesis)
 - **Генерацыя відарысаў, відэа і маўлення** — `/v1/images/generations`, `/v1/videos/generations` і `/v1/audio/speech` маршрутызуюцца праз правайдэраў, якія падаюць медыямадэлі; відарысы і маўленне таксама прымаюць уласныя OpenAI-сумяшчальныя медыя-эндпоінты. Відэазадачы нармалізуюцца для сінхронных правайдэраў і правайдэраў з чаргой і вяртаюць гатовы MP4.
@@ -151,12 +151,12 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 - **Разумная маршрутызацыя, сем стратэгій** — жывыя ацэнкі хуткасці, магчымасцяў і надзейнасці кожнай мадэлі ранжыруюць ваш ланцужок; аўтаматычны fallover паўтарае запыт на наступнай мадэлі пры 429/5xx з перыядамі астуджэння і ратацыяй ключоў. [Маршрутызацыя падрабязна →](docs/en/architecture/00-high-level-index.md#how-it-works)
 - **Адзіныя мадэлі і прафілі** — адна і тая ж мадэль у некалькіх правайдэраў аб’ядноўваецца ў адзін запіс са строгім fallover усярэдзіне групы; менаваныя ланцужкі рэзервовых мадэлей (кодзінг-ланцужок, vision-ланцужок) пераключаюцца з дашборда або на ўзроўні запыту праз `auto:<profile>`, а ўласныя ланцужкі можна перайменаваць прама ў менеджары ланцужкоў.
 - **Улік лімітаў для кожнага ключа** — лічыльнікі RPM/RPD/TPM/TPD для кожнай камбінацыі `(platform, model, key)`, якія вывучаюць ліміты, пра якія паведамляюць правайдэры, таму маршрутызацыя заўсёды застаецца ў межах усіх абмежаванняў.
-- **Каталог мадэлей, што абнаўляецца сам** — маршрутызатар двойчы на дзень сінхранізуе падпісаны каталог з freellmapi.co: новыя мадэлі, змены квот і выпраўленні асаблівасцяў правайдэраў прыходзяць аўтаматычна. Бясплатныя ўсталёўкі сочаць за штомесячным зрэзам: кожная мадэль трапляе ў яго праз 30 дзён пасля з’яўлення ў жывой стужцы; прэміум-маршрутызатары атрымліваюць яе ў той жа дзень. [Прэміум →](#прэміум-жывы-каталог)
+- **Каталог мадэлей, што абнаўляецца сам** — маршрутызатар двойчы на дзень сінхранізуе падпісаны каталог з myfreeapi.co: новыя мадэлі, змены квот і выпраўленні асаблівасцяў правайдэраў прыходзяць аўтаматычна. Бясплатныя ўсталёўкі сочаць за штомесячным зрэзам: кожная мадэль трапляе ў яго праз 30 дзён пасля з’яўлення ў жывой стужцы; прэміум-маршрутызатары атрымліваюць яе ў той жа дзень. [Прэміум →](#прэміум-жывы-каталог)
 - **Ліпкія сесіі і перадача кантэксту** — размовы застаюцца на адной мадэлі 30 хвілін; неабавязковая кампактная нататка пры перадачы захоўвае сувязнасць размовы, калі пераключэнне ў сярэдзіне чату ўсё ж адбываецца. [Падрабязнасці →](docs/en/clients/01-agent-clients.md#context-handoff)
 - **Сцісканне промптаў (па жаданні)** — агульны канвеер запытаў, які пры збоі прапускае запыт далей, умее дэдуплікаваць промпты, фільтраваць вывад інструментаў, сціскаць паўторныя JSON і абразаць састарэлы кантэкст перад пошукам у кэшы і маршрутызацыяй. [Падрабязнасці →](docs/en/compression/01-compression-pipeline.md)
-- **Зашыфраваныя ключы, адзін токен вонкі** — ключы правайдэраў шыфруюцца AES-256-GCM у SQLite і расшыфроўваюцца ў памяці пры кожным запыце; вашы праграмы бачаць толькі адзін уніфікаваны bearer-токен `freellmapi-…`.
+- **Зашыфраваныя ключы, адзін токен вонкі** — ключы правайдэраў шыфруюцца AES-256-GCM у SQLite і расшыфроўваюцца ў памяці пры кожным запыце; вашы праграмы бачаць толькі адзін уніфікаваны bearer-токен `myfreeapi-…`.
 - **Адмінскі дашборд і аналітыка** — React-інтэрфейс для кіравання ключамі, змены парадку ланцужка, playground і аналітыкі p50/p95/TTFT за перыяды ад 24 гадзін да 90 дзён; доступ па лагіне, цёмная і светлая тэмы, [60 моў](#мовы).
-- **MCP-сервер, гатовы да ChatGPT, і інтэрактыўная дакументацыя** — ChatGPT і іншыя MCP-кліенты праз `/mcp` могуць выклікаць інферэнс FreeLLMAPI, глядзець спіс даступных мадэлей, правяраць стан правайдэраў, выкарыстанне, кэш і метаданыя маршрутызацыі, а таксама кіраваць стратэгіяй маршрутызацыі; праглядальнік OpenAPI без залежнасцяў даступны па адрасе `/v1/docs`. [ChatGPT і кодзінг-агенты →](docs/en/clients/01-agent-clients.md#mcp-server)
+- **MCP-сервер, гатовы да ChatGPT, і інтэрактыўная дакументацыя** — ChatGPT і іншыя MCP-кліенты праз `/mcp` могуць выклікаць інферэнс MyFreeAPI, глядзець спіс даступных мадэлей, правяраць стан правайдэраў, выкарыстанне, кэш і метаданыя маршрутызацыі, а таксама кіраваць стратэгіяй маршрутызацыі; праглядальнік OpenAPI без залежнасцяў даступны па адрасе `/v1/docs`. [ChatGPT і кодзінг-агенты →](docs/en/clients/01-agent-clients.md#mcp-server)
 - **Зручнасці для эксплуатацыі** — кэш адказаў (па жаданні), зашыфраваныя рэзервовыя копіі БД, перыядычныя праверкі стану ключоў, масавы імпарт/экспарт ключоў, дэкларатыўная канфігурацыя пры запуску. [Усталёўка і разгортванне →](docs/en/install/01-install.md)
 - **Працуе ўсюды, дзе працуе Node 20+** — Windows, macOS, серверы Linux або невялікі ARM-кампутар (уключна з Raspberry Pi). ~40 МБ RSS у спакоі пад PM2 / systemd / любым наглядальнікам на ваш выбар.
 
@@ -164,19 +164,19 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 
 ## Хуткі старт
 
-**Адна каманда** (патрэбен Docker — стварае `~/freellmapi`, генеруе ключ шыфравання, цягне вобраз і запускае кантэйнер):
+**Адна каманда** (патрэбен Docker — стварае `~/myfreeapi`, генеруе ключ шыфравання, цягне вобраз і запускае кантэйнер):
 
 ```bash
-curl -fsSL https://freellmapi.co/install.sh | bash
+curl -fsSL https://myfreeapi.co/install.sh | bash
 ```
 
-Хочаце прачытаць, перш чым перадаваць у bash? [Скрыпт тут](https://freellmapi.co/install.sh). Паўторны запуск бяспечны: ваш `.env` (і ключ шыфравання) захоўваецца, а кантэйнер абнаўляецца да `:latest`.
+Хочаце прачытаць, перш чым перадаваць у bash? [Скрыпт тут](https://myfreeapi.co/install.sh). Паўторны запуск бяспечны: ваш `.env` (і ключ шыфравання) захоўваецца, а кантэйнер абнаўляецца да `:latest`.
 
 Адкрыйце http://localhost:3001, дадайце ключы правайдэраў на старонцы **Keys**, паставьце **Fallback Chain** у патрэбным вам парадку і возьміце ваш уніфікаваны API-ключ у загалоўку старонкі **Keys**. Менавіта на гэты ключ вы накіроўваеце свой OpenAI SDK.
 
-Першае наведванне стварае акаўнт дашборда. Стандартная ўсталёўка публікуе порт толькі на гэтай машыне (`127.0.0.1`), таму браўзер на гэтай машыне стварае акаўнт без кода. Калі порт адкрыты для вашай лакальнай сеткі (`HOST_BIND=0.0.0.0`), вы запускаеце звычайны `docker run` або перад серверам стаіць reverse proxy, форма просіць аднаразовы код наладкі. Сервер выводзіць яго ў свой лог пры запуску: прачытайце яго праз `docker compose logs freellmapi`. Ранейшая ўсталёўка захоўвае свой стары `docker-compose.yml` і просіць код, пакуль гэты файл не будзе абноўлены.
+Першае наведванне стварае акаўнт дашборда. Стандартная ўсталёўка публікуе порт толькі на гэтай машыне (`127.0.0.1`), таму браўзер на гэтай машыне стварае акаўнт без кода. Калі порт адкрыты для вашай лакальнай сеткі (`HOST_BIND=0.0.0.0`), вы запускаеце звычайны `docker run` або перад серверам стаіць reverse proxy, форма просіць аднаразовы код наладкі. Сервер выводзіць яго ў свой лог пры запуску: прачытайце яго праз `docker compose logs myfreeapi`. Ранейшая ўсталёўка захоўвае свой стары `docker-compose.yml` і просіць код, пакуль гэты файл не будзе абноўлены.
 
-У Windows прасцей за ўсё ўсталяваць дэсктопную праграму з **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**: яна падпісана (таму Smart App Control дазваляе яе запуск) і абнаўляецца сама. Інсталятар `.exe` на [Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest) — тая ж праграма, але без подпісу (гл. ніжэй). На Android глядзіце эксперыментальнае [кіраўніцтва па Termux](docs/en/install/02-android-termux.md).
+У Windows прасцей за ўсё ўсталяваць дэсктопную праграму з **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**: яна падпісана (таму Smart App Control дазваляе яе запуск) і абнаўляецца сама. Інсталятар `.exe` на [Releases](https://github.com/tashfeenahmed/myfreeapi/releases/latest) — тая ж праграма, але без подпісу (гл. ніжэй). На Android глядзіце эксперыментальнае [кіраўніцтва па Termux](docs/en/install/02-android-termux.md).
 
 Усё астатняе — Docker Compose, лакальная распрацоўка, дэкларатыўная канфігурацыя пры запуску, прадакшн-зборкі, доступ з лакальнай сеткі і рэзервовыя копіі — у **[docs/en/install/01-install.md](docs/en/install/01-install.md)**.
 
@@ -184,28 +184,28 @@ curl -fsSL https://freellmapi.co/install.sh | bash
 
 Натыўная праграма для радка меню жыве ў [`desktop/`](./desktop): увесь маршрутызатар і дашборд працуюць лакальна з вашага трэя, а шклянае ўсплывальнае акно паказвае статыстыку запытаў у рэжыме рэальнага часу.
 
-![Дэсктопная праграма FreeLLMAPI](repo-assets/desktop.png)
+![Дэсктопная праграма MyFreeAPI](repo-assets/desktop.png)
 
-**[Спампаваць з Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest)** — `.dmg` для macOS і інсталятар `.exe` для Windows прыкладаюцца да кожнага рэлізу. У Windows лепш выкарыстоўваць версію з **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**: яна падпісана, таму Smart App Control яе не блакуе, а Store сам трымае яе актуальнай. Ствараць акаўнт або пароль не трэба: адзінае, што патрэбна, — уніфікаваны API-ключ з усплывальнага акна ў трэі. Інструкцыя па зборцы з зыходнікаў і месцазнаходжанне вашых даных: [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app).
+**[Спампаваць з Releases](https://github.com/tashfeenahmed/myfreeapi/releases/latest)** — `.dmg` для macOS і інсталятар `.exe` для Windows прыкладаюцца да кожнага рэлізу. У Windows лепш выкарыстоўваць версію з **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**: яна падпісана, таму Smart App Control яе не блакуе, а Store сам трымае яе актуальнай. Ствараць акаўнт або пароль не трэба: адзінае, што патрэбна, — уніфікаваны API-ключ з усплывальнага акна ў трэі. Інструкцыя па зборцы з зыходнікаў і месцазнаходжанне вашых даных: [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app).
 
-**Windows без Store:** калі Store не ўсталёўвае праграму (напрыклад, «Something went wrong»), адкрыйце [апошні рэліз](https://github.com/tashfeenahmed/freellmapi/releases/latest) і спампуйце `FreeLLMAPI-Setup-<version>.exe` (інсталятар, абнаўляецца сам) або `FreeLLMAPI-<version>-win.zip` (партатыўная версія: распакуйце і запусціце `FreeLLMAPI.exe`). Абодва файлы без подпісу, таму Windows SmartScreen або Defender могуць папярэдзіць вас. Праверце SHA-256 хэш файла перад запускам або аднаўленнем: гл. [Папярэджанні бяспекі Windows і праверка спампоўкі](docs/en/install/04-windows-warnings.md). У Smart App Control няма выключэнняў для асобных праграм: калі ён іх блакуе, скарыстайцеся зборкай са Store або [Docker](docs/en/install/01-install.md#docker-compose).
+**Windows без Store:** калі Store не ўсталёўвае праграму (напрыклад, «Something went wrong»), адкрыйце [апошні рэліз](https://github.com/tashfeenahmed/myfreeapi/releases/latest) і спампуйце `MyFreeAPI-Setup-<version>.exe` (інсталятар, абнаўляецца сам) або `MyFreeAPI-<version>-win.zip` (партатыўная версія: распакуйце і запусціце `MyFreeAPI.exe`). Абодва файлы без подпісу, таму Windows SmartScreen або Defender могуць папярэдзіць вас. Праверце SHA-256 хэш файла перад запускам або аднаўленнем: гл. [Папярэджанні бяспекі Windows і праверка спампоўкі](docs/en/install/04-windows-warnings.md). У Smart App Control няма выключэнняў для асобных праграм: калі ён іх блакуе, скарыстайцеся зборкай са Store або [Docker](docs/en/install/01-install.md#docker-compose).
 
 Для macOS 12 Monterey і навейшых выберыце **arm64 (Apple Silicon)** або **x64 (Intel)**. Абедзве зборкі для Mac таксама даступныя ў выглядзе ZIP.
 
 ## Праца з OpenAI-сумяшчальнымі кліентамі
 
-Працуе ўсё, што можа звяртацца да OpenAI-сумяшчальнага базавага URL: пазначце `http://localhost:3001/v1` і ўніфікаваны ключ з дашборда. Кожны генератар падтрымлівае `--dry-run`; `npx freellmapi launch` (Claude Code) і `launch-codex` (Codex) наогул не пакідаюць уліковыя даныя ў канфігурацыйных файлах. Маршрутызатар таксама працуе як MCP-сервер, які вашы агенты могуць даследаваць падчас сесіі.
+Працуе ўсё, што можа звяртацца да OpenAI-сумяшчальнага базавага URL: пазначце `http://localhost:3001/v1` і ўніфікаваны ключ з дашборда. Кожны генератар падтрымлівае `--dry-run`; `npx myfreeapi launch` (Claude Code) і `launch-codex` (Codex) наогул не пакідаюць уліковыя даныя ў канфігурацыйных файлах. Маршрутызатар таксама працуе як MCP-сервер, які вашы агенты могуць даследаваць падчас сесіі.
 
 **ChatGPT** падключаецца да таго ж лакальнага маршрутызатара праз прыватны Secure MCP Tunnel.
-MCP-інструмент `ask_freellmapi` накіроўвае задачу, запытаную ChatGPT, праз `/v1/chat/completions`
+MCP-інструмент `ask_myfreeapi` накіроўвае задачу, запытаную ChatGPT, праз `/v1/chat/completions`
 і вяртае адказ разам з метаданымі аб абслугоўвальнай мадэлі, fallback, кэшы, выкананні і токенах.
 Базавы URL і bearer-аўтэнтыфікацыя налады ў канфігурацыі tunnel-кліента; мадэль па змаўчанні
 задаецца праз `MCP_INFERENCE_DEFAULT_MODEL` (`auto`, калі не зададзена). Ключ не павінен
 трапляць ні ў Git, ні ў MCP URL. **[Наладка ChatGPT →](docs/en/clients/01-agent-clients.md#chatgpt-private-secure-mcp-tunnel)**
 
-Ключамі правайдэраў можна кіраваць і з тэрмінала — з токенам сесіі дашборда (`FREELLMAPI_DASHBOARD_TOKEN` або `--token`): `npx freellmapi keys add|list|remove|test <platform>`, дзе `keys test` паўторна правярае захаваныя ключы. Глядзіце [cli/README.md](cli/README.md#provider-keys).
+Ключамі правайдэраў можна кіраваць і з тэрмінала — з токенам сесіі дашборда (`MYFREEAPI_DASHBOARD_TOKEN` або `--token`): `npx myfreeapi keys add|list|remove|test <platform>`, дзе `keys test` паўторна правярае захаваныя ключы. Глядзіце [cli/README.md](cli/README.md#provider-keys).
 
-FreeLLMAPI па задуме працуе лакальна і разлічаны на аднаго карыстальніка. Ключы вашых правайдэраў застаюцца ў вашай базе SQLite ў зашыфраваным выглядзе, а запыты ідуць з вашай машыны непасрэдна да ўключаных вамі апстрым-правайдэраў.
+MyFreeAPI па задуме працуе лакальна і разлічаны на аднаго карыстальніка. Ключы вашых правайдэраў застаюцца ў вашай базе SQLite ў зашыфраваным выглядзе, а запыты ідуць з вашай машыны непасрэдна да ўключаных вамі апстрым-правайдэраў.
 
 ## Мовы
 
@@ -233,7 +233,7 @@ FreeLLMAPI па задуме працуе лакальна і разлічаны
 ## Прэміум (жывы каталог)
 
 Маршрутызатар сам падтрымлівае каталог мадэлей актуальным: двойчы на дзень ён цягне
-падпісаны каталог з [freellmapi.co](https://freellmapi.co) і прымяняе новыя мадэлі,
+падпісаны каталог з [myfreeapi.co](https://myfreeapi.co) і прымяняе новыя мадэлі,
 змены квот і выпраўленні асаблівасцяў правайдэраў да вашай лакальнай БД. Вашы ўласныя
 выбары ўключэння/выключэння і ўласныя правайдэры ніколі не чапаюцца, а кожная
 загрузка правяраецца па замацаваным ключы Ed25519, перш чым будзе прынята.
@@ -242,7 +242,7 @@ FreeLLMAPI па задуме працуе лакальна і разлічаны
 бясплатных эндпоінтаў правайдэр/мадэль** (1137 для чату, 29 для відарысаў, 41 для аўдыя, 68 эмбедынгаў,
 19 транскрыпцый, 6 відэа, 13 decision) і прыкладна **10,1 мільярда токенаў у
 месяц** пералічанай бясплатнай магутнасці. Праглядзіце ўвесь набор на
-**[freellmapi.co/models](https://freellmapi.co/models.html)**.
+**[myfreeapi.co/models](https://myfreeapi.co/models.html)**.
 
 Бясплатныя ўсталёўкі цягнуць той жа падпісаны каталог, але са штомесячнага зрэзу: мадэль
 трапляе ў яго праз 30 дзён пасля з’яўлення ў жывой стужцы, таму бясплатная зборка
@@ -253,12 +253,12 @@ FreeLLMAPI па задуме працуе лакальна і разлічаны
 запускае моцную бясплатную мадэль, ціха зніжае квоту або ламае фармат абмену, маршрутызатары
 з жывой стужкай атрымліваюць абнаўленне ў той жа дзень, калі мы яго выпускаем.
 
-**[Падключыцеся да жывой стужкі на freellmapi.co →](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_bottom#pricing)**
+**[Падключыцеся да жывой стужкі на myfreeapi.co →](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_bottom#pricing)**
 
 - $19/год або $49 аднаразова, пажыццёва. Аплата праз Stripe; адмяніць можна ў любы момант самастойна.
 - Адзін ключ `fla_` пакрывае кожны ваш маршрутызатар: дэсктоп, хатнюю лабараторыю, Raspberry Pi.
 - Актывуйце ў дашбордзе ў раздзеле **Premium**; адмяняйце або кіруйце аплатай
-  самастойна на [freellmapi.co/manage](https://freellmapi.co/manage).
+  самастойна на [myfreeapi.co/manage](https://myfreeapi.co/manage).
 - Сам маршрутызатар застаецца пад ліцэнзіяй MIT і цалкам бясплатным назаўсёды. Прэміум — гэта толькі
   жывая стужка, і менавіта яна фінансуе штодзённае тэсціраванне мадэлей і суправаджэнне каталога,
   дзякуючы чаму каталог застаецца працоўным.
@@ -273,7 +273,7 @@ from openai import OpenAI
 
 client = OpenAI(
     base_url="http://localhost:3001/v1",
-    api_key="freellmapi-your-unified-key",
+    api_key="myfreeapi-your-unified-key",
 )
 
 response = client.chat.completions.with_raw_response.create(
@@ -285,7 +285,7 @@ print(completion.choices[0].message.content)
 print("Routed via:", response.headers.get("x-routed-via"))
 ```
 
-Streaming, стратэгіі маршрутызацыі `auto:*`, выклік інструментаў, увод відарысаў, Google Search grounding ад Gemini, эмбедынгі і інтэрфейс Anthropic Messages — з прыкладамі на curl і Python для кожнага — усё гэта ў **[docs/en/api/01-rest-api.md](docs/en/api/01-rest-api.md)**. Кожны адказ змяшчае загаловак `X-Routed-Via: <platform>/<model>`, каб вы бачылі, які правайдэр сапраўды яго абслужыў. [@Zcross091](https://github.com/Zcross091) унёс [выпраўленне follow-up для 1min.ai](https://github.com/tashfeenahmed/freellmapi/pull/2330), пра якое паведаміў [@missh4undler](https://github.com/tashfeenahmed/freellmapi/issues/2315).
+Streaming, стратэгіі маршрутызацыі `auto:*`, выклік інструментаў, увод відарысаў, Google Search grounding ад Gemini, эмбедынгі і інтэрфейс Anthropic Messages — з прыкладамі на curl і Python для кожнага — усё гэта ў **[docs/en/api/01-rest-api.md](docs/en/api/01-rest-api.md)**. Кожны адказ змяшчае загаловак `X-Routed-Via: <platform>/<model>`, каб вы бачылі, які правайдэр сапраўды яго абслужыў. [@Zcross091](https://github.com/Zcross091) унёс [выпраўленне follow-up для 1min.ai](https://github.com/tashfeenahmed/myfreeapi/pull/2330), пра якое паведаміў [@missh4undler](https://github.com/tashfeenahmed/myfreeapi/issues/2315).
 
 ## Скрыншоты
 
@@ -317,17 +317,17 @@ Streaming, стратэгіі маршрутызацыі `auto:*`, выклік 
 
 ![Адзін запыт на ўваходзе — найлепшая бясплатная мадэль на выхадзе: ланцужок fallback з жывымі ацэнкамі, перыядамі астуджэння і ўлікам квот](repo-assets/router-flow.png)
 
-Адзін запыт на ўваходзе — найлепшая бясплатная мадэль на выхадзе: маршрутызатар выбірае мадэль з найвышэйшым прыярытэтам, у якой ёсць спраўны ключ і не перавышаны ніводзін ліміт, расшыфроўвае ключ у памяці і выклікае правайдэра — а пры 429/5xx астуджае гэты ключ і паўтарае запыт на наступнай мадэлі ў вашым ланцужку. Агляд кампанентаў, унутраная будова маршрутызацыі і эксплуатацыйныя падрабязнасці — у **[docs/en/architecture/00-high-level-index.md](docs/en/architecture/00-high-level-index.md)**. [@rome-xi](https://github.com/rome-xi) выправіў [астуджэнне паміж мадэлямі](https://github.com/tashfeenahmed/freellmapi/pull/2310) пасля [паведамлення @gladorya](https://github.com/tashfeenahmed/freellmapi/issues/2309).
+Адзін запыт на ўваходзе — найлепшая бясплатная мадэль на выхадзе: маршрутызатар выбірае мадэль з найвышэйшым прыярытэтам, у якой ёсць спраўны ключ і не перавышаны ніводзін ліміт, расшыфроўвае ключ у памяці і выклікае правайдэра — а пры 429/5xx астуджае гэты ключ і паўтарае запыт на наступнай мадэлі ў вашым ланцужку. Агляд кампанентаў, унутраная будова маршрутызацыі і эксплуатацыйныя падрабязнасці — у **[docs/en/architecture/00-high-level-index.md](docs/en/architecture/00-high-level-index.md)**. [@rome-xi](https://github.com/rome-xi) выправіў [астуджэнне паміж мадэлямі](https://github.com/tashfeenahmed/myfreeapi/pull/2310) пасля [паведамлення @gladorya](https://github.com/tashfeenahmed/myfreeapi/issues/2309).
 
 ## FAQ
 
 **Ці патрэбен пароль?** Для дэсктопнай праграмы — не: дашборд уваходзіць сам праз схаваны лакальны акаўнт, таму нічога наладжваць і нічога забываць не трэба. Адкрыйце яго праз значок у трэі → **Open Dashboard** або ў любым браўзеры на тым жа кампутары (напрыклад, http://127.0.0.1:31415); абодва спосабы ўваходзяць самі. Іншая прылада, якая звяртаецца да праграмы праз доступ з лакальнай сеткі, усё роўна бачыць форму ўваходу. У серверных усталёўках (Docker, адна каманда, `npm run dev`) ёсць акаўнт з email і паролем.
 
-**Я забыў пароль на серверной усталёўцы.** Націсніце **Forgot password?** на старонцы ўваходу. Спасылку няма куды адпраўляць — email не выкарыстоўваецца, таму аднаразовы код выводзіцца ў лог сервера: прачытайце яго праз `docker compose logs -f freellmapi` (або ў тэрмінале, дзе запушчаны сервер, або ў лог-файле дэсктопнай праграмы) і ўвядзіце ў форме скіду. Код дзейнічае 15 хвілін.
+**Я забыў пароль на серверной усталёўцы.** Націсніце **Forgot password?** на старонцы ўваходу. Спасылку няма куды адпраўляць — email не выкарыстоўваецца, таму аднаразовы код выводзіцца ў лог сервера: прачытайце яго праз `docker compose logs -f myfreeapi` (або ў тэрмінале, дзе запушчаны сервер, або ў лог-файле дэсктопнай праграмы) і ўвядзіце ў форме скіду. Код дзейнічае 15 хвілін.
 
 **Дзе логі?** У логу кантэйнера для Docker, у тэрмінале пры запуску з зыходнікаў і ў `<data dir>/logs/freeapi.log` для дэсктопнай праграмы — яны даступныя праз пункт меню ў трэі **Open Logs Folder**.
 
-**Як выдаліць праграму?** Выдаліце праграму (Trash у macOS, *Settings → Apps* у Windows, `docker compose down -v` для Docker), потым выдаліце каталог з данымі: `%APPDATA%\FreeLLMAPI\`, `~/Library/Application Support/FreeLLMAPI/` або `~/.config/FreeLLMAPI/`. Выдаленне праграмы ніколі не чапае гэту тэчку само.
+**Як выдаліць праграму?** Выдаліце праграму (Trash у macOS, *Settings → Apps* у Windows, `docker compose down -v` для Docker), потым выдаліце каталог з данымі: `%APPDATA%\MyFreeAPI\`, `~/Library/Application Support/MyFreeAPI/` або `~/.config/MyFreeAPI/`. Выдаленне праграмы ніколі не чапае гэту тэчку само.
 
 Падрабязнейшыя адказы для кожнага спосабу ўсталёўкі: **[docs/en/install/01-install.md#faq-passwords-logs-uninstall](docs/en/install/01-install.md#faq-passwords-logs-uninstall)**.
 
@@ -349,7 +349,7 @@ Streaming, стратэгіі маршрутызацыі `auto:*`, выклік 
 
 ### Кантрыбутары
 
-[@jcole666](https://github.com/jcole666) унёс [праверку ключоў Brave Search](https://github.com/tashfeenahmed/freellmapi/pull/2331) пасля таго, як [@gladorya праверыў чатыры тарыфныя планы Brave](https://github.com/tashfeenahmed/freellmapi/issues/2324).
+[@jcole666](https://github.com/jcole666) унёс [праверку ключоў Brave Search](https://github.com/tashfeenahmed/myfreeapi/pull/2331) пасля таго, як [@gladorya праверыў чатыры тарыфныя планы Brave](https://github.com/tashfeenahmed/myfreeapi/issues/2324).
 
 <a href="https://github.com/moaaz12-web"><img src="https://images.weserv.nl/?url=github.com/moaaz12-web.png&w=40&h=40&fit=cover&mask=circle" width="40" alt="@moaaz12-web" /></a>
 <a href="https://github.com/AdityaxDeore"><img src="https://images.weserv.nl/?url=github.com/AdityaxDeore.png&w=40&h=40&fit=cover&mask=circle" width="40" alt="@AdityaxDeore" /></a>
@@ -559,7 +559,7 @@ Streaming, стратэгіі маршрутызацыі `auto:*`, выклік 
 
 ## Адмова ад адказнасці
 
-**Гэты праект прызначаны для асабістых эксперыментаў і навучання, а не для прадакшна.** Бясплатныя тарыфы існуюць для таго, каб распрацоўшчыкі маглі рабіць на іх прататыпы; яны не з’яўляюцца стабільнай, падтрымліваемай асновай для інферэнсу, і ставіцца да іх як да такой не варта. Калі вы будуеце што-небудзь сур’ёзнае на аснове FreeLLMAPI, перад выпускам перайдзіце на платны API. Вашы адносіны з кожным апстрым-правайдэрам рэгулююцца ўмовамі, якія вы прынялі пры стварэнні акаўнта, — гэтыя ўмовы дзейнічаюць і тады, калі трафік праксіруецца праз гэты праект, і вы самі адказваеце за іх выкананне.
+**Гэты праект прызначаны для асабістых эксперыментаў і навучання, а не для прадакшна.** Бясплатныя тарыфы існуюць для таго, каб распрацоўшчыкі маглі рабіць на іх прататыпы; яны не з’яўляюцца стабільнай, падтрымліваемай асновай для інферэнсу, і ставіцца да іх як да такой не варта. Калі вы будуеце што-небудзь сур’ёзнае на аснове MyFreeAPI, перад выпускам перайдзіце на платны API. Вашы адносіны з кожным апстрым-правайдэрам рэгулююцца ўмовамі, якія вы прынялі пры стварэнні акаўнта, — гэтыя ўмовы дзейнічаюць і тады, калі трафік праксіруецца праз гэты праект, і вы самі адказваеце за іх выкананне.
 
 Тое, як ToS кожнага правайдэра ставіцца да асабістага проксі для аднаго карыстальніка — аналіз па правайдэрах, праведзены ў маі 2026 г., — знаходзіцца ў [docs/en/architecture/00-high-level-index.md#terms-of-service-review](docs/en/architecture/00-high-level-index.md#terms-of-service-review).
 

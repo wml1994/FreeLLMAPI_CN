@@ -26,7 +26,7 @@ async function addKey(app: Express) {
   await fetch(`http://127.0.0.1:${addr.port}/api/keys`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ platform: 'groq', key: 'gsk_testkey123' }),
+    body: JSON.stringify({ platform: 'qiniu', key: 'gsk_testkey123' }),
   });
   server.close();
 }

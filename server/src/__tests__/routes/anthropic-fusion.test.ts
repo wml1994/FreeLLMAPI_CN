@@ -109,11 +109,11 @@ describe('fusion on /v1/messages (#2305)', () => {
     const pick = (platform: string, extraWhere = '') => (db.prepare(
       `SELECT m.model_id FROM models m WHERE m.platform = ? AND m.enabled = 1 ${extraWhere} ORDER BY m.intelligence_rank LIMIT 1`,
     ).get(platform) as { model_id: string }).model_id;
-    groqModel = pick('groq');
-    cerebrasModel = pick('cerebras');
-    openrouterModel = pick('openrouter');
-    toolGroqModel = pick('groq', 'AND m.supports_tools = 1');
-    toolCerebrasModel = pick('cerebras', 'AND m.supports_tools = 1');
+    groqModel = pick('qiniu');
+    cerebrasModel = pick('siliconflowcn');
+    openrouterModel = pick('siliconflow');
+    toolGroqModel = pick('qiniu', 'AND m.supports_tools = 1');
+    toolCerebrasModel = pick('siliconflowcn', 'AND m.supports_tools = 1');
   });
 
   beforeEach(async () => {
@@ -121,7 +121,7 @@ describe('fusion on /v1/messages (#2305)', () => {
     db.prepare('DELETE FROM api_keys').run();
     db.prepare('DELETE FROM requests').run();
     db.prepare("DELETE FROM settings WHERE key = 'fusion_config'").run();
-    for (const platform of ['groq', 'cerebras', 'openrouter']) {
+    for (const platform of ['qiniu', 'siliconflowcn', 'siliconflow']) {
       const r = await request(app, 'POST', '/api/keys', { platform, key: `k_${platform}_afusion`, label: 'anthropic-fusion-test' });
       expect(r.status).toBe(201);
     }
@@ -131,9 +131,9 @@ describe('fusion on /v1/messages (#2305)', () => {
 
   it('answers a non-streaming request with the judge synthesis in the Anthropic shape', async () => {
     mockUpstreams({
-      'api.groq.com': 'groq says alpha',
-      'api.cerebras.ai': 'cerebras says beta',
-      'openrouter.ai': 'JUDGE FINAL ANSWER',
+      'api.qnaigc.com': 'groq says alpha',
+      'api.siliconflow.cn': 'cerebras says beta',
+      'api.siliconflow.com': 'JUDGE FINAL ANSWER',
     });
     const { status, body, headers } = await request(app, 'POST', '/v1/messages', {
       model: 'fusion',
@@ -153,11 +153,11 @@ describe('fusion on /v1/messages (#2305)', () => {
     expect(body.usage).toEqual({ input_tokens: 15, output_tokens: 21 });
     // No OpenAI-only fields leak onto the Anthropic body.
     expect(body.choices).toBeUndefined();
-    expect(headers.get('x-routed-via')).toContain('openrouter');
+    expect(headers.get('x-routed-via')).toContain('siliconflow');
   });
 
   it('also serves the claude/fusion discovery form', async () => {
-    mockUpstreams({ 'api.groq.com': 'only answer' }, ['api.cerebras.ai']);
+    mockUpstreams({ 'api.qnaigc.com': 'only answer' }, ['api.siliconflow.cn']);
     const { status, body } = await request(app, 'POST', '/v1/messages', {
       model: 'claude/fusion',
       max_tokens: 64,
@@ -171,9 +171,9 @@ describe('fusion on /v1/messages (#2305)', () => {
 
   it('streams the judge synthesis as Anthropic SSE events', async () => {
     mockUpstreams(
-      { 'api.groq.com': 'panel answer A', 'api.cerebras.ai': 'panel answer B' },
+      { 'api.qnaigc.com': 'panel answer A', 'api.siliconflow.cn': 'panel answer B' },
       [],
-      { 'openrouter.ai': 'STREAMED SYNTHESIS' },
+      { 'api.siliconflow.com': 'STREAMED SYNTHESIS' },
     );
     const { status, text, headers } = await request(app, 'POST', '/v1/messages', {
       model: 'fusion',
@@ -199,7 +199,7 @@ describe('fusion on /v1/messages (#2305)', () => {
   });
 
   it('streams a lone survivor answer when no judge runs', async () => {
-    mockUpstreams({ 'api.groq.com': 'only groq survived' }, ['api.cerebras.ai']);
+    mockUpstreams({ 'api.qnaigc.com': 'only groq survived' }, ['api.siliconflow.cn']);
     const { status, text } = await request(app, 'POST', '/v1/messages', {
       model: 'fusion',
       max_tokens: 64,
@@ -216,9 +216,9 @@ describe('fusion on /v1/messages (#2305)', () => {
 
   it('returns a structured panel tool call as a tool_use block', async () => {
     mockUpstreams({
-      'api.groq.com': { content: null, tool_calls: weatherCall },
-      'api.cerebras.ai': 'text answer loses to structured tool call',
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': { content: null, tool_calls: weatherCall },
+      'api.siliconflow.cn': 'text answer loses to structured tool call',
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
     const { status, body } = await request(app, 'POST', '/v1/messages', {
       model: 'fusion',
@@ -236,9 +236,9 @@ describe('fusion on /v1/messages (#2305)', () => {
 
   it('streams a structured panel tool call as a tool_use block', async () => {
     mockUpstreams({
-      'api.groq.com': { content: null, tool_calls: weatherCall },
-      'api.cerebras.ai': 'text answer loses to structured tool call',
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': { content: null, tool_calls: weatherCall },
+      'api.siliconflow.cn': 'text answer loses to structured tool call',
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
     const { status, text } = await request(app, 'POST', '/v1/messages', {
       model: 'fusion',
@@ -262,7 +262,7 @@ describe('fusion on /v1/messages (#2305)', () => {
   });
 
   it('maps a failed panel to an Anthropic rate_limit_error', async () => {
-    mockUpstreams({}, ['api.groq.com', 'api.cerebras.ai']);
+    mockUpstreams({}, ['api.qnaigc.com', 'api.siliconflow.cn']);
     const { status, body } = await request(app, 'POST', '/v1/messages', {
       model: 'fusion',
       max_tokens: 64,

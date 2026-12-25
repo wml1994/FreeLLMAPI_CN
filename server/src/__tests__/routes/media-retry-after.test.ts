@@ -28,9 +28,9 @@ function addMedia(platform: string, modelId: string, priority: number) {
 beforeEach(async () => {
   process.env.ENCRYPTION_KEY = '0'.repeat(64);
   initDb(':memory:');
-  addMedia('nvidia', 'black-forest-labs/flux.1-schnell', 1);
+  addMedia('modelscope', 'black-forest-labs/flux.1-schnell', 1);
   addMedia('siliconflow', 'black-forest-labs/FLUX.1-schnell', 2);
-  addKey('nvidia');
+  addKey('modelscope');
   addKey('siliconflow');
   token = getUnifiedApiKey();
   server = createApp().listen(0, '127.0.0.1');

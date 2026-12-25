@@ -1,6 +1,3 @@
-import { specialistKeyError } from '../providers/cloudinary-nyckel.js';
-import { speechFlowCredentials } from '../providers/speechflow.js';
-import { jamaiHeaders } from '../providers/jamai.js';
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
@@ -37,7 +34,7 @@ import {
   triggerBuiltinModelDiscovery,
 } from '../services/builtin-model-discovery.js';
 import type { Db } from '../db/types.js';
-import type { Platform } from '@freellmapi/shared/types.js';
+import type { Platform } from '@myfreeapi/shared/types.js';
 import { parseModelScope } from '../lib/model-scope.js';
 import { KEY_PROXY_URL_ERROR, KEY_PROXY_URL_MAX, decryptProxyUrl, encryptProxyUrl, isValidKeyProxyUrl, maskProxyUrl, type EncryptedProxyColumns } from '../lib/key-proxy.js';
 import { availableKeylessProviders, dismissAvailableKeylessProviders, enableAvailableKeylessProviders } from '../services/keyless-defaults.js';
@@ -49,77 +46,19 @@ export const keysRouter = Router();
 // and catalog models so existing keys continue working. The setup
 // checklist stops suggesting them to anyone who has no key yet; the dashboard
 // pickers hide them through `hidden` in client/src/components/keys/shared.tsx.
-// ACLIDE: its dashboard has returned 500 since mid-October, so new users
-// cannot create a key (#1565, #1768). The API still serves existing keys.
-// Waterfall: users report being unable to create new keys (#1768). A working
-// public site/models endpoint does not establish that key creation works.
-// AINative Studio: no free tier — its pricing page lists paid plans only
-// (#2019). Existing keys keep working.
-const UNLISTED_PLATFORMS = new Set<string>(['aclide', 'waterfall', 'ainative']);
+// Empty on this install: the foreign platforms that used entries here
+// (aclide, waterfall, ainative) were removed together with the rest of the
+// foreign provider roster.
+const UNLISTED_PLATFORMS = new Set<string>([]);
 
 // Active providers — must match providers/index.ts registrations + shared/types.ts Platform.
-// Moonshot and MiniMax direct integrations were dropped in V4. HuggingFace
-// was dropped in V4 and re-added in V13 via the router.huggingface.co route.
-// SambaNova was dropped in V23 (free tier permanently retired). GitHub Models
-// was dropped after its retirement on 30 July 2026 (#1557). Auray was removed
-// at the provider's request after it started charging for API access (#1583).
+// Foreign (non-Chinese) providers were removed from this install; only
+// Chinese domestic platforms, Ollama Cloud, the muse helper route and the
+// user-configured 'custom' platform remain.
 const PLATFORMS = [
-  'aclide',
-  'speka',
-  'kenari',
-  'kiosapi',
-  'typhoon',
-  'plugsky',
-  'inferbase',
-  'simplellm',
-  'llmtr',
-  'gizmo',
-  'blockrun',
-  'moondream',
-  'jamai',
-  'nabh',
-  'zro',
-  'novai',
-  'apify',
-  'hfspaces',
-  'varosity',
-  'speechflow',
-  'cloudinary',
-  'nyckel',
-  'sttai',
-  'meldport',
-  '60db',
-  'rime',
-  'typecast',
-  'cartesia',
-  'silvr',
-  'freetts',
-  'replicavox',
-  'freeinference',
-  'meganova',
-  'munito',
-  'kado',
-  'voidai',
-  'roboflow',
-  'freemodel',
-  'beatapi',
-  'apinex',
-  'onomeo',
-  'iteracompute',
-  'serpsearch',
-  'brave',
-  'outcrawl',
-  'tinyfish',
-  'halx',
-  'aisense',
-  'classifierdev',
-  'nutrient', 'tanod',
-  'freeai',
-  'google', 'groq', 'cerebras', 'sail', 'electronhub', 'experiential', 'router9', 'septor', 'clod', 'speechify', 'blaze', 'lucidity', 'airforce', 'dreamprompting', 'waterfall', 'logfare', 'bai', 'radeon', 'nvidia', 'mistral',
-  'openrouter', 'cohere', 'tavily', 'exa', 'firecrawl', 'linkup', 'parallel', 'keenable', 'cloudflare', 'zhipu', 'ollama',
-  'kilo', 'pollinations', 'llm7', 'huggingface', 'opencode', 'ovh', 'agnes', 'reka', 'siliconflow',
-  'routeway', 'bazaarlink', 'ainative', 'aion', 'anyapi', 'powertokens', 'cheapllm', 'llmkiwi', 'tokenreply', 'puter', 'requesty', 'navy', 'nara', 'sealion', 'orcarouter', 'unorouter', 'xkiro', 'modelscope',
-  'qianfan', 'volcengine', 'longcat', 'xfyun', 'qiniu', 'antdigital', 'teleai', 'scnet', 'xfmaas', 'tokenhub', 'siliconflowcn', 'aihorde', 'muse', 'custom',
+  'zhipu', 'modelscope', 'siliconflow', 'siliconflowcn',
+  'qianfan', 'volcengine', 'longcat', 'xfyun', 'qiniu', 'antdigital', 'teleai', 'scnet', 'xfmaas', 'tokenhub', 'bailian',
+  'ollama', 'muse', 'custom',
 ] as const;
 
 const ALLOWED_IMPORT_EXTENSIONS = new Set(['.env', '.json', '.jsonc', '.md', '.txt', '.csv']);
@@ -715,7 +654,7 @@ keysRouter.get('/export', (req: Request, res: Response) => {
     });
     const content = lines.join('\n\n') + '\n';
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="freellmapi-keys.env"');
+    res.setHeader('Content-Disposition', 'attachment; filename="myfreeapi-keys.env"');
     res.send(content);
     return;
   }
@@ -742,7 +681,7 @@ keysRouter.get('/export', (req: Request, res: Response) => {
     );
     const content = [header, ...lines].join('\n') + '\n';
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="freellmapi-keys.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="myfreeapi-keys.csv"');
     res.send(content);
     return;
   }
@@ -751,11 +690,11 @@ keysRouter.get('/export', (req: Request, res: Response) => {
   const jsonExport = {
     version: 1,
     exportedAt: new Date().toISOString(),
-    source: 'freellmapi',
+    source: 'myfreeapi',
     keys: decryptedKeys,
   };
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="freellmapi-keys.json"');
+  res.setHeader('Content-Disposition', 'attachment; filename="myfreeapi-keys.json"');
   res.json(jsonExport);
 });
 
@@ -827,12 +766,6 @@ keysRouter.post('/', async (req: Request, res: Response) => {
   const isKeyless = resolveProvider(platform)?.keyless === true;
   const rawKey = parsed.data.key?.trim() ?? '';
 
-  const formatError = specialistKeyError(platform, rawKey);
-  if (formatError) { res.status(400).json({ error: { message: formatError } }); return; }
-  if (platform === 'speechflow' && !speechFlowCredentials(rawKey)) {
-    res.status(400).json({ error: { message: 'SpeechFlow requires keyId:keySecret' } });
-    return;
-  }
   if (!isKeyless && !rawKey) {
     res.status(400).json({ error: { message: 'key is required' } });
     return;
@@ -1966,24 +1899,6 @@ keysRouter.patch('/platform/:platform', (req: Request, res: Response) => {
   res.json({ success: true, enabled, updatedKeys: result.changes });
 });
 
-/**
- * The JamAI credential a PATCH should store (#2384). JamAI keys are stored as
- * `proj_…:jamai_pat_…`, but the dashboard's edit dialog has one field and sends
- * only the PAT; storing that alone left a key that could no longer
- * authenticate. A bare PAT (no colon: a project id never holds one) therefore
- * keeps the stored project id. A value that still does not form a complete
- * credential is refused rather than stored broken.
- */
-function mergeJamaiKey(key: string, storedKey: string | null): string | null {
-  const complete = (value: string): boolean => {
-    try { jamaiHeaders(value); return true; } catch { return false; }
-  };
-  if (complete(key)) return key;
-  if (key.includes(':') || !storedKey || !complete(storedKey)) return null;
-  const candidate = `${storedKey.slice(0, storedKey.indexOf(':'))}:${key}`;
-  return complete(candidate) ? candidate : null;
-}
-
 // Update key (toggle enable/disable or edit label)
 keysRouter.patch('/:id', async (req: Request, res: Response) => {
   const id = parseInt(req.params.id as string, 10);
@@ -2034,20 +1949,6 @@ keysRouter.patch('/:id', async (req: Request, res: Response) => {
     // Key-optional platforms (Kilo, OVH, AI Horde) accept a real key here like
     // any other provider: it replaces the anonymous sentinel (#1331).
 
-    const formatError = specialistKeyError(stored.platform, key);
-    if (formatError) { res.status(400).json({ error: { message: formatError } }); return; }
-    if (stored.platform === 'speechflow' && !speechFlowCredentials(key)) {
-      res.status(400).json({ error: { message: 'SpeechFlow requires keyId:keySecret' } });
-      return;
-    }
-    if (stored.platform === 'cloudflare') {
-      const separator = key.indexOf(':');
-      if (separator < 1 || !key.slice(0, separator).trim() || !key.slice(separator + 1).trim()) {
-        res.status(400).json({ error: { message: 'Cloudflare key must be in format "account_id:api_token"' } });
-        return;
-      }
-    }
-
     let storedKey: string | null = null;
     try {
       storedKey = decrypt(stored.encrypted_key, stored.iv, stored.auth_tag);
@@ -2056,14 +1957,6 @@ keysRouter.patch('/:id', async (req: Request, res: Response) => {
     }
 
     finalKey = key;
-    if (stored.platform === 'jamai') {
-      const merged = mergeJamaiKey(key, storedKey);
-      if (merged === null) {
-        res.status(400).json({ error: { message: 'JamAI key must be "project_id:PAT" (proj_…:jamai_pat_…), or a PAT alone to keep the saved project ID' } });
-        return;
-      }
-      finalKey = merged;
-    }
     if (storedKey !== finalKey) changedKey = finalKey;
   }
 

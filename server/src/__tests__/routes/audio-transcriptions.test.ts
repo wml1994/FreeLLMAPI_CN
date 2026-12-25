@@ -29,14 +29,10 @@ function seedTranscriptionModels(): void {
     INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, meta_json)
     VALUES (?, ?, ?, 'transcription', ?, 1, '', ?)
   `);
-  insert.run('groq', 'whisper-large-v3-turbo', 'Whisper Large v3 Turbo (Groq)', 0,
+  insert.run('siliconflow', 'whisper-large-v3-turbo', 'Whisper Large v3 Turbo (SiliconFlow)', 0,
     JSON.stringify({ maxBytes: 25 * 1024 * 1024 }));
-  insert.run('groq', 'whisper-large-v3', 'Whisper Large v3 (Groq)', 1,
+  insert.run('siliconflow', 'whisper-large-v3', 'Whisper Large v3 (SiliconFlow)', 1,
     JSON.stringify({ maxBytes: 25 * 1024 * 1024 }));
-  insert.run('cloudflare', '@cf/openai/whisper-large-v3-turbo', 'Whisper Large v3 Turbo (Cloudflare Workers AI)', 2,
-    JSON.stringify({ subtitleFormats: ['vtt'], requestStyle: 'json' }));
-  insert.run('cloudflare', '@cf/openai/whisper', 'Whisper (Cloudflare Workers AI)', 3,
-    JSON.stringify({ subtitleFormats: ['vtt'], requestStyle: 'binary' }));
 }
 
 interface MultipartOpts {
@@ -103,7 +99,7 @@ describe('POST /v1/audio/transcriptions', () => {
     const { status, body } = await postTranscription(app, {
       file: { bytes: AUDIO, name: 'a.wav' },
       fields: { model: 'whisper-1' },
-      auth: 'freellmapi-wrong-key',
+      auth: 'myfreeapi-wrong-key',
     });
     expect(status).toBe(401);
     expect(body.error.type).toBe('authentication_error');
@@ -167,19 +163,19 @@ describe('POST /v1/audio/transcriptions', () => {
   });
 
   it('default json format returns {"text": ...} and provider headers', async () => {
-    addKey('groq');
-    globalThis.fetch = vi.fn(async () => jsonResponse({ text: 'hello from groq' })) as any;
+    addKey('siliconflow');
+    globalThis.fetch = vi.fn(async () => jsonResponse({ text: 'hello from siliconflow' })) as any;
     const { status, body, headers } = await postTranscription(app, {
       file: { bytes: AUDIO, name: 'a.wav' },
       fields: { model: 'whisper-1' },
     });
     expect(status).toBe(200);
-    expect(body).toEqual({ text: 'hello from groq' });
-    expect(headers.get('x-provider')).toBe('groq');
+    expect(body).toEqual({ text: 'hello from siliconflow' });
+    expect(headers.get('x-provider')).toBe('siliconflow');
   });
 
   it("response_format 'text' returns the plain string", async () => {
-    addKey('groq');
+    addKey('siliconflow');
     globalThis.fetch = vi.fn(async () => jsonResponse({ text: 'plain words' })) as any;
     const { status, raw, headers } = await postTranscription(app, {
       file: { bytes: AUDIO, name: 'a.wav' },
@@ -191,7 +187,7 @@ describe('POST /v1/audio/transcriptions', () => {
   });
 
   it("response_format 'verbose_json' returns the OpenAI verbose shape when segments exist", async () => {
-    addKey('groq');
+    addKey('siliconflow');
     const segments = [{ id: 0, start: 0, end: 1, text: 'hi' }];
     globalThis.fetch = vi.fn(async () =>
       jsonResponse({ text: 'hi', language: 'en', duration: 1, segments })) as any;
@@ -207,7 +203,7 @@ describe('POST /v1/audio/transcriptions', () => {
   });
 
   it("'verbose_json' falls back to the plain json shape when the provider has no segments", async () => {
-    addKey('groq');
+    addKey('siliconflow');
     globalThis.fetch = vi.fn(async () => jsonResponse({ text: 'no segments here' })) as any;
     const { status, body } = await postTranscription(app, {
       file: { bytes: AUDIO, name: 'a.wav' },
@@ -217,24 +213,32 @@ describe('POST /v1/audio/transcriptions', () => {
     expect(body).toEqual({ text: 'no segments here' });
   });
 
-  it('falls over to cloudflare when groq is rate-limited (429)', async () => {
-    addKey('groq');
-    addKey('cloudflare', 'acct123:token456');
+  it('falls over to a custom endpoint when siliconflow is rate-limited (429)', async () => {
+    addKey('siliconflow');
+    const { encrypted, iv, authTag } = encrypt('stt-secret');
+    const keyRow = getDb().prepare(`
+      INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, base_url)
+      VALUES ('custom', 'Local STT', ?, ?, ?, 'unknown', 1, 'http://127.0.0.1:9911/v1')
+    `).run(encrypted, iv, authTag);
+    getDb().prepare(`
+      INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id)
+      VALUES ('custom', 'local-whisper', 'Local Whisper', 'transcription', 99, 1, 'custom endpoint', ?)
+    `).run(Number(keyRow.lastInsertRowid));
     globalThis.fetch = vi.fn(async (url: any) => {
-      if (String(url).includes('groq.com')) return jsonResponse({ error: { message: 'slow down' } }, 429);
-      return jsonResponse({ result: { text: 'cf text' }, success: true });
+      if (String(url).includes('siliconflow.com')) return jsonResponse({ error: { message: 'slow down' } }, 429);
+      return jsonResponse({ text: 'custom text' });
     }) as any;
     const { status, body, headers } = await postTranscription(app, {
       file: { bytes: AUDIO, name: 'a.wav' },
       fields: { model: 'whisper-1' },
     });
     expect(status).toBe(200);
-    expect(body).toEqual({ text: 'cf text' });
-    expect(headers.get('x-provider')).toBe('cloudflare');
+    expect(body).toEqual({ text: 'custom text' });
+    expect(headers.get('x-provider')).toBe('custom');
   });
 
   it('429 rate_limit_error when every provider is rate-limited', async () => {
-    addKey('groq');
+    addKey('siliconflow');
     globalThis.fetch = vi.fn(async () => jsonResponse({ error: { message: 'slow down' } }, 429)) as any;
     const { status, body } = await postTranscription(app, {
       file: { bytes: AUDIO, name: 'a.wav' },
@@ -246,7 +250,7 @@ describe('POST /v1/audio/transcriptions', () => {
 
   it("503 with code 'no_transcription_models' when the registry has never been synced", async () => {
     getDb().prepare("DELETE FROM media_models WHERE modality = 'transcription'").run();
-    addKey('groq');
+    addKey('siliconflow');
     const fetchMock = vi.fn();
     globalThis.fetch = fetchMock as any;
     const { status, body } = await postTranscription(app, {
@@ -259,17 +263,13 @@ describe('POST /v1/audio/transcriptions', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("response_format 'vtt' streams native subtitles from cloudflare", async () => {
-    addKey('cloudflare', 'acct123:token456');
-    const vtt = 'WEBVTT\n\n00:00.000 --> 00:01.000\nhello';
-    globalThis.fetch = vi.fn(async () =>
-      jsonResponse({ result: { text: 'hello', vtt }, success: true })) as any;
-    const { status, raw, headers } = await postTranscription(app, {
+  it("response_format 'vtt' → 400 (no hosted STT row declares native subtitles)", async () => {
+    addKey('siliconflow');
+    const { status, body } = await postTranscription(app, {
       file: { bytes: AUDIO, name: 'a.wav' },
-      fields: { model: '@cf/openai/whisper', response_format: 'vtt' },
+      fields: { model: 'whisper-1', response_format: 'vtt' },
     });
-    expect(status).toBe(200);
-    expect(raw).toBe(vtt);
-    expect(headers.get('content-type')).toContain('text/vtt');
+    expect(status).toBe(400);
+    expect(body.error.type).toBe('invalid_request_error');
   });
 });

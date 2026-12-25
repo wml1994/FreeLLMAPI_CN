@@ -3,7 +3,7 @@ import type { Express } from 'express';
 import { createApp } from '../../app.js';
 import { initDb, getDb, getUnifiedApiKey, setSetting } from '../../db/index.js';
 import { GRACEFUL_MIDSTREAM_CLOSE_SETTING } from '../../lib/graceful-midstream.js';
-import { getStickyModel, setStickyModel } from '../../routes/proxy.js';
+import { getStickyModel, setStickyModel } from '../../lib/sticky-model.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
 // Stream turn-integrity (#231 audit): the proxy must deliver agent-usable
@@ -58,7 +58,7 @@ function mockUpstream(script: Array<{ body: string; status?: number }>) {
     const urlStr = typeof url === 'string' ? url : url.toString();
     // Only intercept provider upstreams; the test's own localhost request
     // and anything else goes through.
-    if (!/api\.groq\.com|openrouter\.ai|api\.cohere|generativelanguage|integrate\.api\.nvidia|api\.cerebras|api\.b\.ai|developer\.amd\.com\.cn|api\.mistral|router\.huggingface|api\.cloudflare|models\.github|open\.bigmodel|api\.llm7|api\.kilo|gen\.pollinations|ollama\.com|opencode\.ai|api\.aionlabs\.ai|router\.requesty\.ai|api\.navy|router\.bynara\.id/.test(urlStr)) {
+    if (!/api\.qnaigc\.com|api\.groq\.com|openrouter\.ai|api\.cohere|generativelanguage|integrate\.api\.nvidia|api\.cerebras|api\.b\.ai|developer\.amd\.com\.cn|api\.mistral|router\.huggingface|api\.cloudflare|models\.github|open\.bigmodel|api\.llm7|api\.kilo|gen\.pollinations|ollama\.com|opencode\.ai|api\.aionlabs\.ai|router\.requesty\.ai|api\.navy|router\.bynara\.id/.test(urlStr)) {
       return origFetch(url as any, init);
     }
     const reqBody = JSON.parse(String((init as RequestInit).body));
@@ -92,7 +92,7 @@ describe('proxy stream turn-integrity', () => {
     // One groq key: the seeded chain has several tool-capable groq models, so
     // failover hops between groq models while staying on this mock.
     const { status } = await request(app, '/api/keys',
-      { platform: 'groq', key: 'gsk_stream_integrity', label: 't' },
+      { platform: 'qiniu', key: 'gsk_stream_integrity', label: 't' },
       { Authorization: `Bearer ${dashToken}` });
     expect(status).toBe(201);
   });
@@ -204,8 +204,8 @@ describe('proxy stream turn-integrity', () => {
   });
 
   it('gracefully closes text-only mid-stream failures when explicitly enabled', async () => {
-    const previous = process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE;
-    process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE = '1';
+    const previous = process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE;
+    process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE = '1';
     try {
       mockUpstream([{ body: sse(roleChunk, textChunk('Partial answer retained.')) }]);
       const r = await request(app, '/v1/chat/completions', {
@@ -219,14 +219,14 @@ describe('proxy stream turn-integrity', () => {
       const rows = getDb().prepare("SELECT status FROM requests ORDER BY id").all() as any[];
       expect(rows[0].status).toBe('error');
     } finally {
-      if (previous === undefined) delete process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE;
-      else process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE = previous;
+      if (previous === undefined) delete process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE;
+      else process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE = previous;
     }
   });
 
   it('preserves stream_error by default when graceful close is not enabled', async () => {
-    const previous = process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE;
-    delete process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE;
+    const previous = process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE;
+    delete process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE;
     try {
       mockUpstream([{ body: sse(roleChunk, textChunk('Partial answer.')) }]);
       const r = await request(app, '/v1/chat/completions', {
@@ -236,12 +236,12 @@ describe('proxy stream turn-integrity', () => {
       expect(fs.some(f => f.error?.type === 'stream_error')).toBe(true);
       expect(fs.some(f => f.choices?.[0]?.finish_reason === 'length')).toBe(false);
     } finally {
-      if (previous !== undefined) process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE = previous;
+      if (previous !== undefined) process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE = previous;
     }
   });
 
   describe('graceful mid-stream close switch (#2370)', () => {
-    const ENV = 'FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE';
+    const ENV = 'MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE';
     let previousEnv: string | undefined;
     beforeEach(() => { previousEnv = process.env[ENV]; delete process.env[ENV]; });
     afterEach(() => {
@@ -548,7 +548,7 @@ describe('proxy stream turn-integrity', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (!urlStr.includes('api.groq.com')) return origFetch(url as any, init);
+      if (!urlStr.includes('api.qnaigc.com')) return origFetch(url as any, init);
       return new Response(JSON.stringify({
         id: 'r1', object: 'chat.completion', created: 1, model: 'm',
         choices: [{ index: 0, message: { role: 'assistant', content: '<function=Read{"file_path": "/tmp/a"}</function>' }, finish_reason: 'stop' }],
@@ -579,7 +579,7 @@ describe('proxy stream turn-integrity', () => {
     const enc = new TextEncoder();
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (!urlStr.includes('api.groq.com')) return origFetch(url as any, init);
+      if (!urlStr.includes('api.qnaigc.com')) return origFetch(url as any, init);
       const stream = new ReadableStream({
         async start(controller) {
           controller.enqueue(enc.encode(sse(

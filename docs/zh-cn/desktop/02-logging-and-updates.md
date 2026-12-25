@@ -27,11 +27,11 @@ installFileLogger(); // 在 createApp / 服务端启动之前
 
 ### Electron-builder 发布
 
-`desktop/electron-builder.yml` `publish: { provider: github, owner: tashfeenahmed, repo: freellmapi }` —— 产物（`dmg`、`nsis`、`zip`、`AppImage`、`deb`、`tar.xz`、`rpm`）在 `desktop-release.yml` 上上传（`*.rpm` 通配自 d8fae97）。按渠道生成 `latest.yml` / `latest-mac.yml`。
+`desktop/electron-builder.yml` `publish: { provider: github, owner: tashfeenahmed, repo: myfreeapi }` —— 产物（`dmg`、`nsis`、`zip`、`AppImage`、`deb`、`tar.xz`、`rpm`）在 `desktop-release.yml` 上上传（`*.rpm` 通配自 d8fae97）。按渠道生成 `latest.yml` / `latest-mac.yml`。
 
 ### 构建标识
 
-`scripts/bundle-server.mjs` `define: { 'process.env.FREELLMAPI_COMMIT_SHA': JSON.stringify(GITHUB_SHA), 'process.env.FREELLMAPI_INSTALL_METHOD': '"desktop"' }` —— 构建时戳记的 40 位十六进制 SHA，在 `server-host.ts` 中镜像进运行时的 `process.env`，以便 `server/src/routes/update.ts` 解析运行中提交 vs `GET /api/update` 可用版本。`FREEAPI_VERSION` 取自 `app.getVersion()`（`0.16.62`）。当 `GITHUB_SHA` 不是 40 位十六进制 SHA 时（本地构建），两个 `define` 值都是空字符串。
+`scripts/bundle-server.mjs` `define: { 'process.env.MYFREEAPI_COMMIT_SHA': JSON.stringify(GITHUB_SHA), 'process.env.MYFREEAPI_INSTALL_METHOD': '"desktop"' }` —— 构建时戳记的 40 位十六进制 SHA，在 `server-host.ts` 中镜像进运行时的 `process.env`，以便 `server/src/routes/update.ts` 解析运行中提交 vs `GET /api/update` 可用版本。`FREEAPI_VERSION` 取自 `app.getVersion()`（`0.16.62`）。当 `GITHUB_SHA` 不是 40 位十六进制 SHA 时（本地构建），两个 `define` 值都是空字符串。
 
 ### 仪表盘内检查器
 

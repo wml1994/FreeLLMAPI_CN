@@ -45,10 +45,10 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', encrypted, iv, authTag, 'healthy', 1);
+    `).run('qiniu', 'test', encrypted, iv, authTag, 'healthy', 1);
 
     const result = routeRequest();
-    expect(result.platform).toBe('groq');
+    expect(result.platform).toBe('qiniu');
     expect(result.apiKey).toBe('test-groq-key');
   });
 
@@ -59,19 +59,19 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('google', 'test', googleKey.encrypted, googleKey.iv, googleKey.authTag, 'healthy', 1);
+    `).run('zhipu', 'test', googleKey.encrypted, googleKey.iv, googleKey.authTag, 'healthy', 1);
 
     const groqKey = encrypt('test-groq-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    `).run('qiniu', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
 
     // Post-V6: Google's gemini-3.1-pro-preview (rank 1, free-tier-eligible per
     // probe on 2026-04-25) outranks Groq's best free-tier model openai/gpt-oss-120b
     // (rank 6). With keys for both platforms, Google wins.
     const result = routeRequest();
-    expect(result.platform).toBe('google');
+    expect(result.platform).toBe('zhipu');
   });
 
   it('should skip disabled keys', () => {
@@ -81,16 +81,16 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('google', 'disabled', googleKey.encrypted, googleKey.iv, googleKey.authTag, 'healthy', 0);
+    `).run('zhipu', 'disabled', googleKey.encrypted, googleKey.iv, googleKey.authTag, 'healthy', 0);
 
     const groqKey = encrypt('test-groq-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    `).run('qiniu', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
 
     const result = routeRequest();
-    expect(result.platform).toBe('groq');
+    expect(result.platform).toBe('qiniu');
   });
 
   it('should skip invalid keys', () => {
@@ -100,16 +100,16 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('google', 'invalid', invalidKey.encrypted, invalidKey.iv, invalidKey.authTag, 'invalid', 1);
+    `).run('zhipu', 'invalid', invalidKey.encrypted, invalidKey.iv, invalidKey.authTag, 'invalid', 1);
 
     const groqKey = encrypt('test-groq-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    `).run('qiniu', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
 
     const result = routeRequest();
-    expect(result.platform).toBe('groq');
+    expect(result.platform).toBe('qiniu');
   });
 
   it('skips a model whose context window cannot hold the request (#167)', () => {
@@ -118,11 +118,11 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    `).run('qiniu', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
 
     // Remove token rate-limit interference so we isolate the context-window
     // behavior (canUseTokens would otherwise also skip on a large estimate).
-    db.prepare("UPDATE models SET tpm_limit = NULL, tpd_limit = NULL WHERE platform = 'groq'").run();
+    db.prepare("UPDATE models SET tpm_limit = NULL, tpd_limit = NULL WHERE platform = 'qiniu'").run();
 
     // Whatever model a small request lands on, give it a tiny context window.
     const baseline = routeRequest(5);
@@ -142,11 +142,11 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'groq', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    `).run('qiniu', 'qiniu', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
 
     const groq = db.prepare(`
       SELECT id FROM models
-       WHERE platform = 'groq' AND context_window = 131072
+       WHERE platform = 'qiniu' AND context_window = 131072
        LIMIT 1
     `).get() as { id: number };
 
@@ -163,10 +163,10 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('google', 'google', googleKey.encrypted, googleKey.iv, googleKey.authTag, 'healthy', 1);
+    `).run('zhipu', 'zhipu', googleKey.encrypted, googleKey.iv, googleKey.authTag, 'healthy', 1);
     const google = db.prepare(`
       SELECT id FROM models
-       WHERE platform = 'google' AND context_window >= 132500 AND enabled = 1
+       WHERE platform = 'zhipu' AND context_window >= 132500 AND enabled = 1
        ORDER BY intelligence_rank ASC
        LIMIT 1
     `).get() as { id: number };
@@ -184,7 +184,7 @@ describe('Router', () => {
 
     // When nothing fits WITH the margin anywhere, the raw advertised window is
     // still honored — one attempt rather than an empty pool.
-    db.prepare("DELETE FROM api_keys WHERE platform = 'google'").run();
+    db.prepare("DELETE FROM api_keys WHERE platform = 'zhipu'").run();
     expect(routeRequest(106000).modelDbId).toBe(groq.id);
   });
 
@@ -194,10 +194,10 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
-    db.prepare("UPDATE models SET tpm_limit = NULL, tpd_limit = NULL WHERE platform = 'groq'").run();
+    `).run('qiniu', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    db.prepare("UPDATE models SET tpm_limit = NULL, tpd_limit = NULL WHERE platform = 'qiniu'").run();
     // A null context_window means "unknown" — never filtered out, even for a huge request.
-    db.prepare("UPDATE models SET context_window = NULL WHERE platform = 'groq'").run();
+    db.prepare("UPDATE models SET context_window = NULL WHERE platform = 'qiniu'").run();
     expect(() => routeRequest(500000)).not.toThrow();
   });
 
@@ -207,18 +207,18 @@ describe('Router', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('google', 'corrupt', 'not-hex', 'not-hex', 'not-hex', 'healthy', 1);
+    `).run('zhipu', 'corrupt', 'not-hex', 'not-hex', 'not-hex', 'healthy', 1);
 
     const groqKey = encrypt('test-groq-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    `).run('qiniu', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
 
     const result = routeRequest();
     const corruptKey = db.prepare("SELECT status FROM api_keys WHERE label = 'corrupt'").get() as { status: string };
 
-    expect(result.platform).toBe('groq');
+    expect(result.platform).toBe('qiniu');
     expect(result.apiKey).toBe('test-groq-key');
     expect(corruptKey.status).toBe('error');
   });
@@ -262,17 +262,17 @@ describe('Router explicit pin vs upstream retirement (#1394)', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', encrypted, iv, authTag, 'healthy', 1);
+    `).run('qiniu', 'test', encrypted, iv, authTag, 'healthy', 1);
 
     // Retire a groq model upstream: chain off + tombstone, row stays enabled=1
     // (the documented retirement contract).
     const target = db.prepare(
-      "SELECT id, model_id FROM models WHERE platform = 'groq' AND enabled = 1 ORDER BY intelligence_rank ASC LIMIT 1",
+      "SELECT id, model_id FROM models WHERE platform = 'qiniu' AND enabled = 1 ORDER BY intelligence_rank ASC LIMIT 1",
     ).get() as { id: number; model_id: string };
     db.prepare('UPDATE fallback_config SET enabled = 0 WHERE model_db_id = ?').run(target.id);
     db.prepare(`
       INSERT INTO catalog_model_tombstones (kind, platform, model_id, source, reason, created_at)
-      VALUES ('chat', 'groq', ?, 'upstream_eol', 'HTTP 410 end of life', datetime('now'))
+      VALUES ('chat', 'qiniu', ?, 'upstream_eol', 'HTTP 410 end of life', datetime('now'))
     `).run(target.model_id);
 
     // The pin must not re-add it: the request routes to some OTHER groq model,
@@ -287,15 +287,15 @@ describe('Router explicit pin vs upstream retirement (#1394)', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', encrypted, iv, authTag, 'healthy', 1);
+    `).run('qiniu', 'test', encrypted, iv, authTag, 'healthy', 1);
 
     const target = db.prepare(
-      "SELECT id, model_id FROM models WHERE platform = 'groq' AND enabled = 1 ORDER BY intelligence_rank DESC LIMIT 1",
+      "SELECT id, model_id FROM models WHERE platform = 'qiniu' AND enabled = 1 ORDER BY intelligence_rank DESC LIMIT 1",
     ).get() as { id: number; model_id: string };
     db.prepare('UPDATE fallback_config SET enabled = 0 WHERE model_db_id = ?').run(target.id);
     db.prepare(`
       INSERT INTO catalog_model_tombstones (kind, platform, model_id, source, reason, created_at)
-      VALUES ('chat', 'groq', ?, 'user', 'removed in dashboard', datetime('now'))
+      VALUES ('chat', 'qiniu', ?, 'user', 'removed in dashboard', datetime('now'))
     `).run(target.model_id);
 
     const result = routeRequest(1000, undefined, target.id);
@@ -342,13 +342,13 @@ describe('Router exhaustion diagnostics (issue _1)', () => {
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run('groq', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
+    `).run('qiniu', 'test', groqKey.encrypted, groqKey.iv, groqKey.authTag, 'healthy', 1);
 
     // Bench every groq model on this key, so the only configured provider is
     // fully cooled down and the pool empties with a key present (not absent).
-    const keyId = (db.prepare("SELECT id FROM api_keys WHERE platform='groq'").get() as { id: number }).id;
-    const groqModels = db.prepare("SELECT model_id FROM models WHERE platform='groq' AND enabled=1").all() as { model_id: string }[];
-    for (const m of groqModels) setCooldown('groq', m.model_id, keyId, 5 * 60 * 1000);
+    const keyId = (db.prepare("SELECT id FROM api_keys WHERE platform='qiniu'").get() as { id: number }).id;
+    const groqModels = db.prepare("SELECT model_id FROM models WHERE platform='qiniu' AND enabled=1").all() as { model_id: string }[];
+    for (const m of groqModels) setCooldown('qiniu', m.model_id, keyId, 5 * 60 * 1000);
 
     let caught: any;
     try { routeRequest(); } catch (e) { caught = e; }

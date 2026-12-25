@@ -7,13 +7,13 @@ import type {
   ChatToolCall,
   ChatToolDefinition,
   ChatToolChoice,
-  Platform,
-} from '@freellmapi/shared/types.js';
+} from '@myfreeapi/shared/types.js';
 import { routeRequest, hasEnabledToolsModel, resolveStickyPreference, routingReserveTokens, resolveModelGroupCandidates, resolveRoutingChain, failureAttributionFor, type RouteResult, type ResolvedChain, type ChainRow } from '../services/router.js';
 import { getDb } from '../db/index.js';
 import { retiredUpstreamSwitchedOffSql } from '../services/model-state.js';
 import { getActiveProfileId } from '../services/profile-models.js';
-import { resolveAuth, prependSystemPrompt, invalidApiKeyMessage } from '../lib/system-prompt.js';
+import { extractApiToken, resolveAuth, prependSystemPrompt, invalidApiKeyMessage } from '../lib/system-prompt.js';
+import { isAutoModel } from '../lib/auto-model.js';
 import { maybeInjectSystemDate } from '../lib/system-date.js';
 import { isUnifyEnabled, getModelGroups, resolveRequestedIdForDispatch } from '../services/model-groups.js';
 import { contentToString, estimateInputTokens, messageHasImage } from '../lib/content.js';
@@ -24,17 +24,10 @@ import { normalizeMessageImages } from '../lib/image-normalize.js';
 import { repairToolArguments, toolSchemaMap } from '../lib/tool-args.js';
 import { invalidToolArgumentsError, invalidToolCallReasons, isToolArgumentValidationEnabled } from '../lib/tool-validate.js';
 import { rescueInlineToolCalls, startsWithDialectMarker, couldBecomeDialectMarker, containsDialectMarker } from '../lib/tool-call-rescue.js';
-import {
-  extractApiToken,
-  getRequestGroupId,
-  getStickyModel,
-  setStickyModel,
-  sessionIdentityMessages,
-  streamReasoningText,
-  completionReasoningText,
-  traceRouteEvent,
-  logRequest,
-} from './proxy.js';
+import { logRequest } from '../lib/request-log.js';
+import { getRequestGroupId, traceRouteEvent } from '../lib/request-context.js';
+import { getStickyModel, setStickyModel, sessionIdentityMessages } from '../lib/sticky-model.js';
+import { streamReasoningText, completionReasoningText } from '../lib/content.js';
 import { runFallbackLoop, newFallbackState, fallbackRoutingTokens, recordUpstreamSuccess, setFallbackHeaders, exhaustionErrorPayload, setExhaustionHeaders, type AttemptRecord } from '../lib/fallback-loop.js';
 import { routedViaValue, safeHeaderValue } from '../lib/header-value.js';
 import { startStreamKeepalive, streamKeepaliveMs } from '../lib/stream-keepalive.js';
@@ -43,9 +36,21 @@ import { samplingParamSchemaFields, pickSamplingParams, type ResponseFormat } fr
 import { enforceJsonContent } from '../lib/structured-output.js';
 import { midStreamErrorMessage, sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
 import { isClientAbortError, newClientAbortError, newHedgeAbortError, isUpstreamClassificationOutput } from '../lib/error-classify.js';
-import { inferQuotaPoolKey, type QuotaObservationContext } from '../services/provider-quota.js';
+import { quotaContextForRoute } from '../services/provider-quota.js';
 import { compressRequest, formatCompressionHeader } from '../services/compression/pipeline.js';
-import { maybeServeResponsesWebSearch, webSearchCallToText } from '../lib/responses-web-search.js';
+// Replayed web_search_call items from earlier conversations are rendered as
+// text. The web search feature itself was removed with the foreign search
+// providers, so no new items are ever produced here.
+function webSearchCallToText(item: { action?: { query?: unknown; sources?: Array<{ url?: unknown }> } }): string {
+  const query = typeof item?.action?.query === 'string' ? item.action.query : '';
+  if (!query) return '';
+  const sources = Array.isArray(item?.action?.sources)
+    ? item.action.sources.map(s2 => s2?.url).filter((u): u is string => typeof u === 'string')
+    : [];
+  return sources.length > 0
+    ? `[Searched the web for: ${query}. Sources: ${sources.slice(0, 10).join(', ')}]`
+    : `[Searched the web for: ${query}]`;
+}
 import {
   FUSION_MODEL_ID,
   FusionError,
@@ -59,14 +64,6 @@ import { resolveListedClaudeAlias } from '../services/anthropic-map.js';
 import { ToolCallAccumulator, type ToolCallAcc } from '../lib/tool-call-accumulator.js';
 
 export const responsesRouter = Router();
-
-const AUTO_MODEL_ID = 'auto';
-
-function isAutoModel(modelId: string | undefined): boolean {
-  if (!modelId) return true;
-  const lower = modelId.toLowerCase();
-  return lower === AUTO_MODEL_ID || lower.startsWith(`${AUTO_MODEL_ID}:`);
-}
 
 // ─────────────────────────────────────────────────────────────────────────
 // OpenAI Responses API shim (POST /v1/responses).
@@ -669,22 +666,10 @@ function enforceFusionResponseFormat(result: FusionResult, responseFormat: Respo
   if (enforced.healed) message.content = enforced.content;
 }
 
-function quotaContextForRoute(route: RouteResult, endpoint: string): QuotaObservationContext {
-  return {
-    platform: route.platform as Platform,
-    keyId: route.keyId,
-    modelId: route.modelId,
-    quotaPoolKey: inferQuotaPoolKey(route.platform as Platform, route.modelId),
-    endpoint,
-    origin: 'responses',
-  };
-}
-
 // A `web_search` tool is served through the search loop
 // (lib/responses-web-search.ts) when a search key exists; it re-enters
 // handleResponses once per model turn. Everything else goes straight through.
 responsesRouter.post('/responses', async (req: Request, res: Response) => {
-  if (await maybeServeResponsesWebSearch(handleResponses, req, res)) return;
   await handleResponses(req, res);
 });
 
@@ -779,12 +764,12 @@ export async function handleResponses(req: Request, res: Response): Promise<void
   // Session identity before compression can rewrite the first user turn (#1889).
   const sessionMessages = sessionIdentityMessages(messages);
   const compressionResult = compressRequest(messages, {
-    header: req.headers['x-freellm-compress'],
+    header: req.headers['x-myfree-compress'],
     tools,
     cacheControlPrefixLength: hasCacheControl ? messages.length : 0,
   });
   messages = compressionResult.messages;
-  res.setHeader('X-FreeLLM-Compress', formatCompressionHeader(compressionResult));
+  res.setHeader('X-MyFree-Compress', formatCompressionHeader(compressionResult));
 
   // Opt-in system date (#1931): injected after compression and behind any
   // client-profile enforced prompt.
@@ -1285,7 +1270,7 @@ export async function handleResponses(req: Request, res: Response): Promise<void
   // this turn routes with. Skipped when the client pinned a model or the
   // conversation is sticky to one. Any doubt routes as Balanced.
   const routingPick = await applyDecisionRouting(messages, { pinned: !isAutoModel(routedModel) || preferredModel != null, preset: resolvedChain?.strategyOverride, signal: clientAbort.signal });
-  if (routingPick && !res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', routingStrategyHeader(routingPick));
+  if (routingPick && !res.headersSent) res.setHeader('X-MyFree-Routing-Strategy', routingStrategyHeader(routingPick));
 
   await runFallbackLoop({
     maxRetries: MAX_RETRIES,
@@ -1421,7 +1406,7 @@ export async function handleResponses(req: Request, res: Response): Promise<void
             messages,
             route.modelId,
             routeOpts,
-            quotaContextForRoute(route, 'responses'),
+            quotaContextForRoute(route, 'responses', 'responses'),
           );
 
           for await (const chunk of gen) {
@@ -1681,7 +1666,7 @@ export async function handleResponses(req: Request, res: Response): Promise<void
         messages,
         route.modelId,
         routeOpts,
-        quotaContextForRoute(route, 'responses'),
+        quotaContextForRoute(route, 'responses', 'responses'),
       );
 
       const msg = result.choices[0]?.message;

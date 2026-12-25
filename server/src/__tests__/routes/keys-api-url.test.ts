@@ -43,27 +43,26 @@ describe('GET /api/keys apiUrl (#2020)', () => {
     getDb().prepare('DELETE FROM api_keys').run();
   });
 
-  it('exposes the upstream API request URL for built-in and custom keys without leaking Cloudflare account IDs', async () => {
-    insertKey('groq', 'gsk_test_groq_key');
-    insertKey('google', 'AIza_test_google_key');
+  it('exposes the upstream API request URL for built-in and custom keys', async () => {
+    insertKey('qiniu', 'qn_test_key');
+    insertKey('zhipu', 'zp_test_key');
     insertKey('custom', 'sk-custom-key', 'http://127.0.0.1:8080/v1');
-    insertKey('cloudflare', 'secret-account-id:secret-cf-token');
+    insertKey('scnet', 'scnet_test_key');
 
     const { status, body } = await listKeys();
     expect(status).toBe(200);
 
     const byPlatform = new Map(body.map(k => [k.platform, k]));
-    expect(byPlatform.get('groq')?.apiUrl).toBe('https://api.groq.com/openai/v1');
-    expect(byPlatform.get('groq')?.baseUrl).toBeNull();
+    expect(byPlatform.get('qiniu')?.apiUrl).toBe('https://api.qnaigc.com/v1');
+    expect(byPlatform.get('qiniu')?.baseUrl).toBeNull();
 
-    expect(byPlatform.get('google')?.apiUrl).toBe('https://generativelanguage.googleapis.com/v1beta');
-    expect(byPlatform.get('google')?.baseUrl).toBeNull();
+    expect(byPlatform.get('zhipu')?.apiUrl).toBe('https://open.bigmodel.cn/api/paas/v4');
+    expect(byPlatform.get('zhipu')?.baseUrl).toBeNull();
 
     expect(byPlatform.get('custom')?.apiUrl).toBe('http://127.0.0.1:8080/v1');
     expect(byPlatform.get('custom')?.baseUrl).toBe('http://127.0.0.1:8080/v1');
 
-    // Cloudflare embeds accountId in its URL path — never expose it in the un-reauthed key list.
-    expect(byPlatform.get('cloudflare')?.apiUrl).toBeNull();
+    expect(byPlatform.get('scnet')?.apiUrl).toBe('https://api.scnet.cn/api/llm/v1');
   });
 });
 
@@ -85,7 +84,8 @@ describe('provider.getApiBaseUrl (#2020)', () => {
         withUrl.add(provider.platform);
       }
     }
-    expect(withUrl.size).toBeGreaterThan(50);
-    expect(getAllProviders().find(p => p.platform === 'cloudflare')?.getApiBaseUrl(sentinel)).toBeNull();
+    expect(withUrl.size).toBeGreaterThan(10);
+    // The per-key Zhipu override resolves the domestic console for an unknown key.
+    expect(getAllProviders().find(p => p.platform === 'zhipu')?.getApiBaseUrl(sentinel)).toBe('https://open.bigmodel.cn/api/paas/v4');
   });
 });

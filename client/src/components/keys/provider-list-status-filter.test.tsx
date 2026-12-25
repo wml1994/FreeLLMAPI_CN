@@ -15,19 +15,19 @@ import type { ApiKey } from '../../../../shared/types'
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 
 const apiKey = (over: Partial<ApiKey>): ApiKey => ({
-  id: 1, platform: 'groq', label: 'Prod key', maskedKey: 'gsk_…1234', baseUrl: null,
+  id: 1, platform: 'zhipu', label: 'Prod key', maskedKey: 'gsk_…1234', baseUrl: null,
   status: 'healthy', enabled: true, keyless: false, exportable: true,
   createdAt: '2026-10-01 00:00:00', lastCheckedAt: null, lastHealthError: null, ...over,
 })
 
-// Custom holds one green and one red key. Groq mixes a green key, a red key,
+// Custom holds one green and one red key. Zhipu mixes a green key, a red key,
 // and a disabled green key, so "healthy" cannot mean "the group has no issues".
 const keys: ApiKey[] = [
   apiKey({ id: 1, platform: 'custom', label: 'Green custom', maskedKey: 'cust…ok', baseUrl: 'https://green.example/v1' }),
   apiKey({ id: 2, platform: 'custom', label: 'Red custom', maskedKey: 'cust…bad', baseUrl: 'https://red.example/v1', status: 'error' }),
-  apiKey({ id: 3, platform: 'groq', label: 'Green groq', maskedKey: 'gsk_…ok' }),
-  apiKey({ id: 4, platform: 'groq', label: 'Red groq', maskedKey: 'gsk_…bad', status: 'invalid' }),
-  apiKey({ id: 5, platform: 'groq', label: 'Off groq', maskedKey: 'gsk_…off', enabled: false }),
+  apiKey({ id: 3, platform: 'zhipu', label: 'Green key', maskedKey: 'gsk_…ok' }),
+  apiKey({ id: 4, platform: 'zhipu', label: 'Red key', maskedKey: 'gsk_…bad', status: 'invalid' }),
+  apiKey({ id: 5, platform: 'zhipu', label: 'Off key', maskedKey: 'gsk_…off', enabled: false }),
 ]
 
 let root: Root
@@ -84,7 +84,7 @@ it('lists every key while the status filter is all', async () => {
   expect(shownCount('Custom (OpenAI-compatible)')).toBe('2')
   expect(header('Custom (OpenAI-compatible)')).toContain('1 healthy')
   expect(header('Custom (OpenAI-compatible)')).toContain('1 issue')
-  expect(shownCount('Groq')).toBe('3')
+  expect(shownCount('智谱 (Z.ai)')).toBe('3')
 })
 
 it('lists only keys with issues under the issues filter', async () => {
@@ -95,12 +95,12 @@ it('lists only keys with issues under the issues filter', async () => {
   expect(container.textContent).not.toContain('cust…ok')
   expect(container.textContent).not.toContain('gsk_…ok')
   expect(container.textContent).not.toContain('gsk_…off')
-  expect(providers()).toEqual(['Groq', 'Custom (OpenAI-compatible)'])
+  expect(providers()).toEqual(['智谱 (Z.ai)', 'Custom (OpenAI-compatible)'])
   expect(shownCount('Custom (OpenAI-compatible)')).toBe('1')
   expect(header('Custom (OpenAI-compatible)')).toContain('1 issue')
   expect(header('Custom (OpenAI-compatible)')).not.toContain('healthy')
-  expect(shownCount('Groq')).toBe('1')
-  expect(header('Groq')).not.toContain('healthy')
+  expect(shownCount('智谱 (Z.ai)')).toBe('1')
+  expect(header('智谱 (Z.ai)')).not.toContain('healthy')
 })
 
 it('lists only healthy enabled keys under the healthy filter', async () => {
@@ -114,8 +114,8 @@ it('lists only healthy enabled keys under the healthy filter', async () => {
   expect(shownCount('Custom (OpenAI-compatible)')).toBe('1')
   expect(header('Custom (OpenAI-compatible)')).toContain('1 healthy')
   expect(header('Custom (OpenAI-compatible)')).not.toContain('issue')
-  expect(shownCount('Groq')).toBe('1')
-  expect(header('Groq')).not.toContain('issue')
+  expect(shownCount('智谱 (Z.ai)')).toBe('1')
+  expect(header('智谱 (Z.ai)')).not.toContain('issue')
 })
 
 it('lists only disabled keys under the disabled filter', async () => {
@@ -126,6 +126,6 @@ it('lists only disabled keys under the disabled filter', async () => {
   expect(container.textContent).not.toContain('cust…bad')
   expect(container.textContent).not.toContain('gsk_…ok')
   expect(container.textContent).not.toContain('gsk_…bad')
-  expect(providers()).toEqual(['Groq'])
-  expect(shownCount('Groq')).toBe('1')
+  expect(providers()).toEqual(['智谱 (Z.ai)'])
+  expect(shownCount('智谱 (Z.ai)')).toBe('1')
 })

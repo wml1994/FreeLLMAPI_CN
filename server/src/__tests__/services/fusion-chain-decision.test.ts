@@ -27,7 +27,7 @@ function addModel(modelId: string, sizeLabel: string, speedRank: number): void {
   const id = Number(db.prepare(`
     INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
                         monthly_token_budget, context_window, enabled, supports_vision, supports_tools)
-    VALUES ('groq', ?, ?, 1, ?, ?, '~1M', 128000, 1, 0, 1)
+    VALUES ('qiniu', ?, ?, 1, ?, ?, '~1M', 128000, 1, 0, 1)
   `).run(modelId, modelId, speedRank, sizeLabel).lastInsertRowid);
   db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, ?, 1)').run(id, id);
   const profile = db.prepare("SELECT value FROM settings WHERE key = 'active_profile_id'").get() as { value: string } | undefined;
@@ -39,7 +39,7 @@ function addModel(modelId: string, sizeLabel: string, speedRank: number): void {
 function seedHistory(modelId: string, latencyMs: number, ttfbMs: number): void {
   const insert = getDb().prepare(`
     INSERT INTO requests (platform, model_id, status, input_tokens, output_tokens, latency_ms, ttfb_ms)
-    VALUES ('groq', ?, 'success', 50, 300, ?, ?)
+    VALUES ('qiniu', ?, 'success', 50, 300, ?, ?)
   `);
   for (let i = 0; i < 20; i++) insert.run(modelId, latencyMs, ttfbMs);
 }
@@ -66,7 +66,7 @@ describe('fusion panel chain under decision routing (#1354)', () => {
     seedHistory('small-fast', 400, 100);
     refreshStatsCache(getDb(), true);
     seedDecisionModels();
-    addKey('groq', 'gsk-fusion-decision');
+    addKey('qiniu', 'gsk-fusion-decision');
     clearAllCooldowns(Number.MAX_SAFE_INTEGER);
     setRoutingStrategy('decision');
   });

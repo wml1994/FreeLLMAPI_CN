@@ -15,6 +15,6 @@
 | **In-flight window** | Concurrent request deduplication window — **not** deduplicated for idempotency (`95bc46f`, `services/idempotency.ts:16-20`) — a concurrent retry with the same `Idempotency-Key` may race. |
 | **TRUST_PROXY** | Env var (`.env.example:446-455`, `lib/config.ts:117-135`) forwarded to Express `trust proxy` so analytics/rate limiting see real client IP via `X-Forwarded-For`/`Proto`. Default `false` (no spoof). |
 | **`FREEAPI_SHOT`** | Desktop capture mode flag in `desktop/src/main.ts` for screenshots. |
-| **`freellmapi-…`** | Prefix of the unified API key (`db/index.ts`) that clients send as `Authorization: Bearer` on `/v1` routes. |
+| **`myfreeapi-…`** | Prefix of the unified API key (`db/index.ts`) that clients send as `Authorization: Bearer` on `/v1` routes. |
 
 See also: [Architecture](../architecture/OVERVIEW.md), [Routing & bandit scoring](../architecture/01-routing-and-bandit-scoring.md), [Quota & cooldown](../architecture/02-quota-and-cooldown-engine.md).

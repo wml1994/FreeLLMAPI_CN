@@ -22,9 +22,9 @@ const post = async (path: string, body?: object) => {
 beforeEach(async () => {
   process.env.ENCRYPTION_KEY='0'.repeat(64); initDb(':memory:'); const db=getDb();
   const {encrypted,iv,authTag}=encrypt('synthetic-test-key');
-  keyId=Number(db.prepare("INSERT INTO api_keys(platform,label,encrypted_key,iv,auth_tag,status,enabled,monthly_request_cap) VALUES ('groq','test',?,?,?,'healthy',1,1)").run(encrypted,iv,authTag).lastInsertRowid);
+  keyId=Number(db.prepare("INSERT INTO api_keys(platform,label,encrypted_key,iv,auth_tag,status,enabled,monthly_request_cap) VALUES ('qiniu','test',?,?,?,'healthy',1,1)").run(encrypted,iv,authTag).lastInsertRowid);
   ids = [++sequence,++sequence];
-  for(const id of ids) db.prepare("INSERT INTO models(id,platform,model_id,display_name,intelligence_rank,speed_rank,size_label,enabled) VALUES (?,'groq',?,'Test',1,1,'Small',1)").run(id,'test-'+id);
+  for(const id of ids) db.prepare("INSERT INTO models(id,platform,model_id,display_name,intelligence_rank,speed_rank,size_label,enabled) VALUES (?,'qiniu',?,'Test',1,1,'Small',1)").run(id,'test-'+id);
   server=createApp().listen(0,'127.0.0.1');
   if(!server.listening) await new Promise<void>(r=>server.once('listening',r));
   token=mintDashboardToken();
@@ -32,13 +32,13 @@ beforeEach(async () => {
 afterEach(()=>{server.close(); vi.restoreAllMocks();});
 it('does not dispatch with an exhausted monthly request budget', async () => {
   getDb().prepare('INSERT INTO key_monthly_usage(key_id,month,requests,tokens) VALUES (?,?,1,10)').run(keyId,new Date().toISOString().slice(0,7));
-  const call=vi.spyOn(getProvider('groq')!,'chatCompletion').mockResolvedValue(answer);
+  const call=vi.spyOn(getProvider('qiniu')!,'chatCompletion').mockResolvedValue(answer);
   expect((await post('/api/models/'+ids[0]+'/test')).body.success).toBe(false);
   expect(call).not.toHaveBeenCalled();
   expect(getMonthlyUsage(keyId)).toEqual({requests:1,tokens:10});
 });
 it('records successful test usage in monthly accounting and request history', async () => {
-  vi.spyOn(getProvider('groq')!,'chatCompletion').mockResolvedValue(answer);
+  vi.spyOn(getProvider('qiniu')!,'chatCompletion').mockResolvedValue(answer);
   expect((await post('/api/models/'+ids[0]+'/test')).body.success).toBe(true);
   expect(getMonthlyUsage(keyId)).toEqual({requests:1,tokens:5});
   const logged=getDb().prepare("SELECT caller,input_tokens,output_tokens FROM requests WHERE key_id=?").get(keyId);
@@ -46,7 +46,7 @@ it('records successful test usage in monthly accounting and request history', as
   expect(checkMonthlyBudget(keyId,0).allowed).toBe(false);
 });
 it('does not report an empty completion as a successful model test', async () => {
-  vi.spyOn(getProvider('groq')!,'chatCompletion').mockResolvedValue({
+  vi.spyOn(getProvider('qiniu')!,'chatCompletion').mockResolvedValue({
     ...answer, choices:[{...answer.choices[0],message:{role:'assistant',content:''},finish_reason:'length'}],
   });
   const result=await post('/api/models/'+ids[0]+'/test');
@@ -57,7 +57,7 @@ it('does not report an empty completion as a successful model test', async () =>
     .toEqual({status:'error',input_tokens:3,output_tokens:2});
 });
 it('counts reasoning tokens when a reasoning-only reply omits usage', async () => {
-  vi.spyOn(getProvider('groq')!,'chatCompletion').mockResolvedValue({
+  vi.spyOn(getProvider('qiniu')!,'chatCompletion').mockResolvedValue({
     ...answer, usage:undefined,
     choices:[{...answer.choices[0],message:{role:'assistant',content:null,reasoning_content:'x'.repeat(32)}}],
   });
@@ -73,7 +73,7 @@ it('rolls back empty-completion monthly usage when request history cannot be wri
     WHEN NEW.caller='model-test' AND NEW.input_tokens > 0
     BEGIN SELECT RAISE(ABORT, 'synthetic history failure'); END`);
   vi.spyOn(console,'error').mockImplementation(()=>{});
-  vi.spyOn(getProvider('groq')!,'chatCompletion').mockResolvedValue({
+  vi.spyOn(getProvider('qiniu')!,'chatCompletion').mockResolvedValue({
     ...answer, choices:[{...answer.choices[0],message:{role:'assistant',content:''}}],
   });
   const result=await post('/api/models/'+ids[0]+'/test');
@@ -90,7 +90,7 @@ it('reserves capacity across models while a test is in flight and releases it af
   let reject!: (error: Error)=>void;
   let started!: ()=>void;
   const began=new Promise<void>(resolve=>{started=resolve;});
-  const call=vi.spyOn(getProvider('groq')!,'chatCompletion').mockImplementationOnce(()=>{started();return new Promise((_resolve,r)=>{reject=r;});});
+  const call=vi.spyOn(getProvider('qiniu')!,'chatCompletion').mockImplementationOnce(()=>{started();return new Promise((_resolve,r)=>{reject=r;});});
   const first=post('/api/models/'+ids[0]+'/test'); await began;
   expect(checkMonthlyBudget(keyId,0).allowed).toBe(false);
   expect((await post('/api/models/'+ids[1]+'/test')).body.success).toBe(false);
@@ -102,7 +102,7 @@ it('reserves capacity across models while a test is in flight and releases it af
 });
 it('rejects a test whose input/output reservation would exceed the token cap', async () => {
   getDb().prepare('UPDATE api_keys SET monthly_token_cap=10 WHERE id=?').run(keyId);
-  const call=vi.spyOn(getProvider('groq')!,'chatCompletion').mockResolvedValue(answer);
+  const call=vi.spyOn(getProvider('qiniu')!,'chatCompletion').mockResolvedValue(answer);
   expect((await post('/api/models/'+ids[0]+'/test')).body.success).toBe(false);
   expect(call).not.toHaveBeenCalled();
 });
@@ -110,7 +110,7 @@ it('requires an existing custom key and rejects mismatched endpoints or native k
   const payload={platform:'custom',modelId:'new-model'};
   expect((await post('/api/models',payload)).status).toBe(400);
   expect((await post('/api/models',{...payload,keyId})).status).toBe(400);
-  expect((await post('/api/models',{platform:'groq',modelId:'native-bound',keyId})).status).toBe(400);
+  expect((await post('/api/models',{platform:'qiniu',modelId:'native-bound',keyId})).status).toBe(400);
   getDb().prepare("UPDATE api_keys SET platform='custom',base_url='https://relay-a.example/v1' WHERE id=?").run(keyId);
   expect((await post('/api/models',{...payload,keyId,endpointScope:'https://relay-b.example/v1'})).status).toBe(400);
   const added=await post('/api/models',{...payload,keyId});

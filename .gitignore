@@ -31,3 +31,7 @@ monetization/
 
 # Python bytecode
 __pycache__/
+
+# WorkBuddy session data & local test cache
+.workbuddy/
+server/.vitest/

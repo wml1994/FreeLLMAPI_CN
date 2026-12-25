@@ -1,6 +1,6 @@
 # Docker Guide
 
-Docker Compose is the recommended way to run FreeLLMAPI for personal use. The container serves the Express API and the built React dashboard from one process on port 3001, with SQLite persisted in a named volume.
+Docker Compose is the recommended way to run MyFreeAPI for personal use. The container serves the Express API and the built React dashboard from one process on port 3001, with SQLite persisted in a named volume.
 
 ## Prerequisites
 
@@ -23,19 +23,19 @@ Start the app:
 docker compose up -d
 ```
 
-With this compose file the port is published only on this machine (`127.0.0.1`, the `HOST_BIND` default), so a browser on this machine creates the first dashboard account with no code. With `HOST_BIND=0.0.0.0`, plain `docker run`, or a reverse proxy in front, you need the one-time setup code from the log (`docker compose logs freellmapi`, line `First-run setup code: ...`). Enter it in the **Setup code** field that the sign-up form shows after the first try, or create the account with the `admin` config entry below. A `docker-compose.yml` from before this change does not pass `FREELLMAPI_HOST_BIND`, so it asks for the code until you update it.
+With this compose file the port is published only on this machine (`127.0.0.1`, the `HOST_BIND` default), so a browser on this machine creates the first dashboard account with no code. With `HOST_BIND=0.0.0.0`, plain `docker run`, or a reverse proxy in front, you need the one-time setup code from the log (`docker compose logs myfreeapi`, line `First-run setup code: ...`). Enter it in the **Setup code** field that the sign-up form shows after the first try, or create the account with the `admin` config entry below. A `docker-compose.yml` from before this change does not pass `MYFREEAPI_HOST_BIND`, so it asks for the code until you update it.
 
-Open http://localhost:3001, add provider keys on the **Keys** page, then use the generated `freellmapi-...` key with any OpenAI-compatible client.
+Open http://localhost:3001, add provider keys on the **Keys** page, then use the generated `myfreeapi-...` key with any OpenAI-compatible client.
 
 ## Example API Call
 
 ```bash
 curl http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "auto",
-    "messages": [{"role": "user", "content": "Say hello from FreeLLMAPI."}]
+    "messages": [{"role": "user", "content": "Say hello from MyFreeAPI."}]
   }'
 ```
 
@@ -50,7 +50,7 @@ docker compose ps
 Tail logs:
 
 ```bash
-docker compose logs -f freellmapi
+docker compose logs -f myfreeapi
 ```
 
 Stop the app:
@@ -86,7 +86,7 @@ docker compose up -d --build
 | `FREEAPI_CONFIG_PATH` | No | None | JSON config file applied idempotently after migrations on every boot. |
 | `FREEAPI_CONFIG_JSON` | No | None | Inline JSON config. Takes precedence over `FREEAPI_CONFIG_PATH`. |
 
-The `freellmapi-data` volume stores SQLite data at `/app/server/data`. Keep the same volume and `ENCRYPTION_KEY` when upgrading, otherwise existing encrypted provider keys cannot be decrypted.
+The `myfreeapi-data` volume stores SQLite data at `/app/server/data`. Keep the same volume and `ENCRYPTION_KEY` when upgrading, otherwise existing encrypted provider keys cannot be decrypted.
 
 The server runs as the unprivileged `node` user (UID/GID 1000). The container
 starts as root only so the entrypoint can make a best-effort ownership repair of
@@ -104,12 +104,12 @@ use a compatible Node Alpine image. The build uses BuildKit features
 (`RUN --network=none`), so build with BuildKit enabled (the default in current
 Docker and in `docker compose`).
 
-Example `freellmapi.config.json`:
+Example `myfreeapi.config.json`:
 
 ```json
 {
   "admin": { "email": "ops@example.com", "password": "change-me-min-8-chars" },
-  "license": "premium license key from freellmapi.co",
+  "license": "premium license key from myfreeapi.co",
   "keys": [
     { "platform": "groq", "key": "gsk_...", "label": "main" }
   ],
@@ -137,7 +137,7 @@ secrets, so protect it like `ENCRYPTION_KEY`.
 Images are published to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/tashfeenahmed/freellmapi:latest
+docker pull ghcr.io/tashfeenahmed/myfreeapi:latest
 ```
 
 The Docker workflow builds pull requests without pushing. After this repository receives the workflow on `main`, pushes to `main` and version tags publish images to GHCR automatically.

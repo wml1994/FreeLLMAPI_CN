@@ -39,7 +39,7 @@ describe('GET /api/keys monthly budget usage', () => {
 
   it('exposes caps, current-month usage and the reset timestamp per key', async () => {
     const created = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_usage_test_key_123456',
     });
     expect(created.status).toBe(201);
@@ -54,7 +54,7 @@ describe('GET /api/keys monthly budget usage', () => {
     // must show up alongside the caps.
     getDb().prepare(
       `INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms)
-       VALUES ('groq', 'llama-3.3-70b', ?, 'success', 120, 80, 42)`,
+       VALUES ('qiniu', 'llama-3.3-70b', ?, 'success', 120, 80, 42)`,
     ).run(keyId);
 
     const { status, body } = await request(app, 'GET', '/api/keys');
@@ -75,7 +75,7 @@ describe('GET /api/keys monthly budget usage', () => {
 
   it('reports zero usage for a key with no traffic and unlimited caps', async () => {
     const created = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_usage_test_key_654321',
     });
     const { body } = await request(app, 'GET', '/api/keys');
@@ -88,12 +88,12 @@ describe('GET /api/keys monthly budget usage', () => {
 
   it('ignores failed requests in the usage counters', async () => {
     const created = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_usage_test_key_failed',
     });
     getDb().prepare(
       `INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms)
-       VALUES ('groq', 'llama-3.3-70b', ?, 'error', 0, 0, 10)`,
+       VALUES ('qiniu', 'llama-3.3-70b', ?, 'error', 0, 0, 10)`,
     ).run(created.body.id);
     const { body } = await request(app, 'GET', '/api/keys');
     const row = body.find((k: { id: number }) => k.id === created.body.id);

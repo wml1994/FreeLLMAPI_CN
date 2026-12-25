@@ -622,26 +622,14 @@ export function modelWindowUsedFraction(
 // Defaults below; override per provider with an env var, e.g.
 //   PROVIDER_DAILY_REQUEST_CAP_OPENROUTER=50   (set 0 to disable the cap)
 const DEFAULT_PROVIDER_DAILY_REQUEST_CAPS: Record<string, number> = {
-  openrouter: 1000,
   // ModelScope's free tier moved to magic-grain (魔粒) metering in 2026-08:
   // ~250 魔粒/day account-wide at ~2 魔粒 per request (observed 2026-08-14)
   // ≈ 125 requests/day. 100 leaves margin for validation probes and for drift
   // between our ledger and the provider's own daily boundary (#581).
   modelscope: 100,
-  // Requesty's free tier is 200 requests/day per account, shared by every free
-  // model (requesty.ai/free-models, no card). The catalog rows each carry
-  // rpd 200, so without this gate the router could spend 200 per model. 180
-  // leaves the same margin as ModelScope for cooldown probes and drift from
-  // Requesty's own daily reset.
-  requesty: 180,
 };
 
-const DEFAULT_PROVIDER_DAILY_TOKEN_CAPS: Record<string, number> = {
-  // NavyAI's free plan is one shared 150K-token/day pool per key. Individual
-  // models carry token_multiplier values, so the provider-visible drain can be
-  // higher than the OpenAI usage.total_tokens returned by /chat/completions.
-  navy: 150_000,
-};
+const DEFAULT_PROVIDER_DAILY_TOKEN_CAPS: Record<string, number> = {};
 
 // Per-minute caps that apply to the whole provider account rather than one model.
 // The per-model rpm_limit cannot express these: NVIDIA NIM meters ~40 requests a
@@ -649,12 +637,7 @@ const DEFAULT_PROVIDER_DAILY_TOKEN_CAPS: Record<string, number> = {
 // from one bucket. Without an account-level gate the router sees each model's own
 // rpm as unspent — and a model row whose rpm_limit is NULL escapes pre-throttling
 // entirely — so it keeps dispatching and eats real 429s.
-const DEFAULT_PROVIDER_MINUTE_REQUEST_CAPS: Record<string, number> = {
-  nvidia: 40,
-  // APINex Free: 5 requests/minute per key shared across every model
-  // (apinex.bond/api/public/rate-limits `rpmFree`), not 5 per model.
-  apinex: 5,
-};
+const DEFAULT_PROVIDER_MINUTE_REQUEST_CAPS: Record<string, number> = {};
 
 export function getProviderDailyRequestCap(platform: string): number | null {
   const raw = process.env[`PROVIDER_DAILY_REQUEST_CAP_${platform.toUpperCase()}`];

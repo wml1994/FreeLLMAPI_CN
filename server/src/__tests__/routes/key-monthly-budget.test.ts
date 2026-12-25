@@ -16,10 +16,10 @@ beforeAll(async () => {
   const db = getDb();
   const secret = encrypt('synthetic-budget-test-key');
   const keyId = Number(db.prepare(`INSERT INTO api_keys (platform, encrypted_key, iv, auth_tag, enabled, status, monthly_request_cap)
-    VALUES ('groq', ?, ?, ?, 1, 'healthy', 1)`).run(secret.encrypted, secret.iv, secret.authTag).lastInsertRowid);
-  model = (db.prepare("SELECT model_id FROM models WHERE platform = 'groq' LIMIT 1").get() as { model_id: string }).model_id;
+    VALUES ('qiniu', ?, ?, ?, 1, 'healthy', 1)`).run(secret.encrypted, secret.iv, secret.authTag).lastInsertRowid);
+  model = (db.prepare("SELECT model_id FROM models WHERE platform = 'qiniu' LIMIT 1").get() as { model_id: string }).model_id;
   db.prepare(`INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms)
-    VALUES ('groq', ?, ?, 'success', 10, 5, 1)`).run(model, keyId);
+    VALUES ('qiniu', ?, ?, 'success', 10, 5, 1)`).run(model, keyId);
   db.prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label, key_id)
     VALUES ('budget-embedding', 'custom', 'budget-embedding', 'Budget embedding', 2, 1, 1, '', ?)`).run(keyId);
   for (const modality of ['image', 'video', 'audio', 'transcription']) {

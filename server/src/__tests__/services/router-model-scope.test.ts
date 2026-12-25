@@ -39,51 +39,51 @@ describe('Router model scope (#657)', () => {
   function googleModels(): { id: number; model_id: string }[] {
     return getDb().prepare(
       'SELECT id, model_id FROM models WHERE platform = ? AND enabled = 1 ORDER BY intelligence_rank ASC',
-    ).all('google') as { id: number; model_id: string }[];
+    ).all('zhipu') as { id: number; model_id: string }[];
   }
 
   it('a NULL scope serves every model of the platform (regression)', () => {
-    insertKey('google', 'unscoped-key', null);
+    insertKey('zhipu', 'unscoped-key', null);
     const result = routeRequest();
-    expect(result.platform).toBe('google');
+    expect(result.platform).toBe('zhipu');
     expect(result.apiKey).toBe('unscoped-key');
     expect(result.modelId).toBe(googleModels()[0]!.model_id);
   });
 
   it('excludes a model whose only key is scoped to other models', () => {
-    insertKey('google', 'scoped-away', ['some-model-this-platform-does-not-have']);
-    insertKey('groq', 'groq-key', null);
+    insertKey('zhipu', 'scoped-away', ['some-model-this-platform-does-not-have']);
+    insertKey('qiniu', 'groq-key', null);
     // Google outranks Groq in the manual order, but its only key cannot serve
     // any Google model — the router must fall through instead of burning an
     // attempt on a guaranteed 403.
     const result = routeRequest();
-    expect(result.platform).toBe('groq');
+    expect(result.platform).toBe('qiniu');
   });
 
   it('routes a scoped key only to the model in its scope', () => {
     const [top, second] = googleModels();
     expect(second).toBeDefined();
-    insertKey('google', 'scoped-key', [second!.model_id]);
+    insertKey('zhipu', 'scoped-key', [second!.model_id]);
     const result = routeRequest();
-    expect(result.platform).toBe('google');
+    expect(result.platform).toBe('zhipu');
     expect(result.modelId).toBe(second!.model_id);
     expect(result.modelId).not.toBe(top!.model_id);
   });
 
   it('treats an empty or corrupt stored scope as unscoped', () => {
-    insertKey('google', 'empty-scope', '[]');
+    insertKey('zhipu', 'empty-scope', '[]');
     expect(routeRequest().modelId).toBe(googleModels()[0]!.model_id);
 
     getDb().prepare('DELETE FROM api_keys').run();
-    insertKey('google', 'corrupt-scope', 'not json');
+    insertKey('zhipu', 'corrupt-scope', 'not json');
     expect(routeRequest().modelId).toBe(googleModels()[0]!.model_id);
   });
 
   describe('hasOtherUsableKey', () => {
     it('does not count a sibling scoped away from the model', () => {
       const top = googleModels()[0]!;
-      const failedKeyId = insertKey('google', 'failed-key', null);
-      insertKey('google', 'scoped-sibling', ['some-other-model']);
+      const failedKeyId = insertKey('zhipu', 'failed-key', null);
+      insertKey('zhipu', 'scoped-sibling', ['some-other-model']);
       // The only sibling can never serve this model, so the model IS exhausted
       // and the model-level penalty must not be suppressed (#454 gate).
       expect(hasOtherUsableKey(top.id, failedKeyId)).toBe(false);
@@ -91,15 +91,15 @@ describe('Router model scope (#657)', () => {
 
     it('counts a sibling whose scope includes the model', () => {
       const top = googleModels()[0]!;
-      const failedKeyId = insertKey('google', 'failed-key', null);
-      insertKey('google', 'in-scope-sibling', [top.model_id]);
+      const failedKeyId = insertKey('zhipu', 'failed-key', null);
+      insertKey('zhipu', 'in-scope-sibling', [top.model_id]);
       expect(hasOtherUsableKey(top.id, failedKeyId)).toBe(true);
     });
 
     it('counts an unscoped sibling (regression)', () => {
       const top = googleModels()[0]!;
-      const failedKeyId = insertKey('google', 'failed-key', null);
-      insertKey('google', 'unscoped-sibling', null);
+      const failedKeyId = insertKey('zhipu', 'failed-key', null);
+      insertKey('zhipu', 'unscoped-sibling', null);
       expect(hasOtherUsableKey(top.id, failedKeyId)).toBe(true);
     });
   });

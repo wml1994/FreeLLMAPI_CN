@@ -73,8 +73,8 @@ function snapshot(): string[] {
 
 function seed() {
   getDb().prepare('DELETE FROM api_keys').run();
-  addKey('google', 'goog-secret-1', 'first google');
-  addKey('google', 'goog-secret-2', 'second google');
+  addKey('zhipu', 'goog-secret-1', 'first google');
+  addKey('zhipu', 'goog-secret-2', 'second google');
   addKey('custom', 'lmstudio-secret', 'LM Studio', 'http://192.168.1.5:1234/v1');
   addKey('custom', 'vllm-secret', 'vLLM box', 'http://10.0.0.9:8000/v1');
   addKey('custom', 'no-key', 'Local no-auth', 'http://127.0.0.1:8080/v1');
@@ -109,7 +109,7 @@ describe('#687 custom endpoints survive an export/import round trip', () => {
     const text = await exportText(app, 'csv');
     expect(text.split('\n')[0]).toBe('platform,key,label,base_url');
     expect(text).toContain('"custom","lmstudio-secret","LM Studio","http://192.168.1.5:1234/v1"');
-    expect(text).toContain('"google","goog-secret-1","first google",""');
+    expect(text).toContain('"zhipu","goog-secret-1","first google",""');
   });
 
   it.each(['env', 'csv', 'json'])('a %s export re-imports into the same set of keys', async (format) => {
@@ -128,10 +128,10 @@ describe('#687 custom endpoints survive an export/import round trip', () => {
     // '=' in a label used to split the stored rawKey in the wrong place,
     // truncating the label and prepending its tail to the secret. The export's
     // formula guard also writes =/+/-/@ labels with a leading quote.
-    addKey('groq', 'gsk-eq', 'team=alpha');
-    addKey('groq', 'gsk-formula', '=HYPERLINK("x")');
-    addKey('google', 'goog-comma', 'work, "primary"');
-    addKey('google', 'goog-dash', '-backup');
+    addKey('qiniu', 'gsk-eq', 'team=alpha');
+    addKey('qiniu', 'gsk-formula', '=HYPERLINK("x")');
+    addKey('zhipu', 'goog-comma', 'work, "primary"');
+    addKey('zhipu', 'goog-dash', '-backup');
     const labelled = () => (getDb().prepare('SELECT platform, label, encrypted_key, iv, auth_tag FROM api_keys').all() as any[])
       .map(r => `${r.platform}|${r.label}|${decrypt(r.encrypted_key, r.iv, r.auth_tag)}`)
       .sort();

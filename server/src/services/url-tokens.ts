@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
-import { timingSafeStringEqual } from '../routes/proxy.js';
+import { timingSafeStringEqual } from '../lib/system-prompt.js';
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');

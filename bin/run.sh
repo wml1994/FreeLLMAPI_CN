@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Muse local gateway: freellmapi server on 127.0.0.1:31415 only.
+# Muse local gateway: myfreeapi server on 127.0.0.1:31415 only.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="$ROOT/data"

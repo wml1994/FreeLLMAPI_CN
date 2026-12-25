@@ -90,10 +90,10 @@ describe('Model unification (group the same model across providers)', () => {
     setUnifyEnabled(true);
     setUnifyOverrides({ merges: [], splits: [] });
     setRoutingStrategy('priority');
-    addModel('groq', 'tum-groq', 'Test Unify Model', 1);
-    addModel('cerebras', 'tum-cerebras', 'Test Unify Model', 2);
-    addKey('groq');
-    addKey('cerebras');
+    addModel('qiniu', 'tum-groq', 'Test Unify Model', 1);
+    addModel('siliconflowcn', 'tum-cerebras', 'Test Unify Model', 2);
+    addKey('qiniu');
+    addKey('siliconflowcn');
   });
 
   afterEach(() => {
@@ -118,7 +118,7 @@ describe('Model unification (group the same model across providers)', () => {
     const ours = body.data.filter((m: any) => m.name === 'Test Unify Model');
     expect(ours).toHaveLength(1);
     expect(ours[0].id).toBe('test-unify-model');     // canonical slug
-    expect(ours[0].owned_by).toBe('freellmapi');
+    expect(ours[0].owned_by).toBe('myfreeapi');
     // The raw per-provider ids are NOT advertised when unify is on.
     expect(body.data.some((m: any) => m.id === 'tum-groq' || m.id === 'tum-cerebras')).toBe(false);
   });
@@ -127,8 +127,8 @@ describe('Model unification (group the same model across providers)', () => {
     const orig = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = String(url);
-      if (u.includes('api.groq.com')) return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 });
-      if (u.includes('api.cerebras.ai')) return completion('tum-cerebras', 'answer from cerebras');
+      if (u.includes('api.qnaigc.com')) return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 });
+      if (u.includes('api.siliconflow.cn')) return completion('tum-cerebras', 'answer from cerebras');
       return orig(url, init);
     });
 
@@ -138,8 +138,8 @@ describe('Model unification (group the same model across providers)', () => {
     }, authHeaders());
 
     expect(status).toBe(200);
-    expect(body.choices[0].message.content).toContain('cerebras');
-    expect(headers.get('x-routed-via')).toContain('cerebras');
+    expect(body.choices[0].message.content).toContain('siliconflowcn');
+    expect(headers.get('x-routed-via')).toContain('siliconflowcn');
   });
 
   it('a group-pinned non-streaming session sticks to the last successful provider next turn (#341 sticky-key)', async () => {
@@ -154,8 +154,8 @@ describe('Model unification (group the same model across providers)', () => {
     // route between turns is stickiness — never a cooldown.
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = String(url);
-      if (u.includes('api.groq.com')) return completion('tum-groq', 'from groq');
-      if (u.includes('api.cerebras.ai')) return completion('tum-cerebras', 'from cerebras');
+      if (u.includes('api.qnaigc.com')) return completion('tum-groq', 'from groq');
+      if (u.includes('api.siliconflow.cn')) return completion('tum-cerebras', 'from cerebras');
       return realFetch(url, init);
     });
 
@@ -167,7 +167,7 @@ describe('Model unification (group the same model across providers)', () => {
       model: 'test-unify-model', messages: [{ role: 'user', content: 'first' }],
     }, sess);
     expect(turn1.status).toBe(200);
-    expect(turn1.headers.get('x-routed-via')).toContain('cerebras');
+    expect(turn1.headers.get('x-routed-via')).toContain('siliconflowcn');
 
     // Flip priority so plain routing would now prefer Groq — sticky must override.
     setPriority(groqId.id, 1);
@@ -188,7 +188,7 @@ describe('Model unification (group the same model across providers)', () => {
       ],
     }, sess);
     expect(turn2.status).toBe(200);
-    expect(turn2.headers.get('x-routed-via')).toContain('cerebras');
+    expect(turn2.headers.get('x-routed-via')).toContain('siliconflowcn');
   });
 
   it.each([undefined, 'compression-session-header'])(
@@ -204,9 +204,9 @@ describe('Model unification (group the same model across providers)', () => {
       const upstreamBodies: any[] = [];
       vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
         const u = String(url);
-        if (u.includes('api.groq.com') || u.includes('api.cerebras.ai')) {
+        if (u.includes('api.qnaigc.com') || u.includes('api.siliconflow.cn')) {
           upstreamBodies.push(JSON.parse(init.body));
-          return completion(u.includes('api.groq.com') ? 'tum-groq' : 'tum-cerebras', 'answer');
+          return completion(u.includes('api.qnaigc.com') ? 'tum-groq' : 'tum-cerebras', 'answer');
         }
         return originalFetch(url, init);
       });
@@ -218,7 +218,7 @@ describe('Model unification (group the same model across providers)', () => {
         model: 'test-unify-model', messages: [{ role: 'user', content: first }],
       }, headers);
       expect(start.status).toBe(200);
-      expect(start.headers.get('x-routed-via')).toContain('cerebras');
+      expect(start.headers.get('x-routed-via')).toContain('siliconflowcn');
 
       setPriority(groq.id, 1);
       setPriority(cerebras.id, 2);
@@ -231,7 +231,7 @@ describe('Model unification (group the same model across providers)', () => {
       }, headers);
       expect(next.status).toBe(200);
       expect(upstreamBodies.at(-1).messages[0].content).toContain('[compressed older turn]');
-      expect(next.headers.get('x-routed-via')).toContain('cerebras');
+      expect(next.headers.get('x-routed-via')).toContain('siliconflowcn');
     },
   );
 
@@ -250,10 +250,10 @@ describe('Model unification (group the same model across providers)', () => {
     const served: string[] = [];
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = String(url);
-      if (u.includes('api.groq.com') || u.includes('api.cerebras.ai')) {
+      if (u.includes('api.qnaigc.com') || u.includes('api.siliconflow.cn')) {
         upstreamBodies.push(JSON.parse(init.body));
-        served.push(u.includes('api.groq.com') ? 'groq' : 'cerebras');
-        return completion(u.includes('api.groq.com') ? 'tum-groq' : 'tum-cerebras', 'answer');
+        served.push(u.includes('api.qnaigc.com') ? 'qiniu' : 'siliconflowcn');
+        return completion(u.includes('api.qnaigc.com') ? 'tum-groq' : 'tum-cerebras', 'answer');
       }
       return originalFetch(url, init);
     });
@@ -265,9 +265,9 @@ describe('Model unification (group the same model across providers)', () => {
     // Whichever member served the opener is the sticky one; now make the other
     // member the preferred route so only stickiness can keep the session put.
     const stuck = served.at(-1)!;
-    expect(['groq', 'cerebras']).toContain(stuck);
-    setPriority(stuck === 'groq' ? cerebras.id : groq.id, -100);
-    setPriority(stuck === 'groq' ? groq.id : cerebras.id, 100);
+    expect(['qiniu', 'siliconflowcn']).toContain(stuck);
+    setPriority(stuck === 'qiniu' ? cerebras.id : groq.id, -100);
+    setPriority(stuck === 'qiniu' ? groq.id : cerebras.id, 100);
     const conversation = [{ role: 'user', content: first }];
     for (let i = 0; i < 8; i += 1) {
       conversation.push({ role: 'assistant', content: 'answer' }, { role: 'user', content: 'continue' });
@@ -279,7 +279,7 @@ describe('Model unification (group the same model across providers)', () => {
   });
 
   it('retains the handoff when compression changes the first user turn and the model switches', async () => {
-    vi.stubEnv('FREELLMAPI_CONTEXT_HANDOFF', 'on_model_switch');
+    vi.stubEnv('MYFREEAPI_CONTEXT_HANDOFF', 'on_model_switch');
     setCompressionConfig({ mode: 'aggressive' });
     const db = getDb();
     const cerebras = db.prepare("SELECT id FROM models WHERE model_id = 'tum-cerebras'").get() as { id: number };
@@ -297,12 +297,12 @@ describe('Model unification (group the same model across providers)', () => {
     let fallbackBody: any;
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = String(url);
-      if (u.includes('api.cerebras.ai')) {
+      if (u.includes('api.siliconflow.cn')) {
         return secondTurn
           ? new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 })
           : completion('tum-cerebras', 'answer');
       }
-      if (u.includes('api.groq.com')) {
+      if (u.includes('api.qnaigc.com')) {
         fallbackBody = JSON.parse(init.body);
         return completion('tum-groq', 'fallback answer');
       }
@@ -313,7 +313,7 @@ describe('Model unification (group the same model across providers)', () => {
       model: 'auto', messages: [{ role: 'user', content: first }],
     }, authHeaders());
     expect(start.status).toBe(200);
-    expect(start.headers.get('x-routed-via')).toContain('cerebras');
+    expect(start.headers.get('x-routed-via')).toContain('siliconflowcn');
 
     const conversation = [{ role: 'user', content: first }];
     for (let i = 0; i < 8; i += 1) {
@@ -324,11 +324,11 @@ describe('Model unification (group the same model across providers)', () => {
       model: 'auto', messages: conversation,
     }, authHeaders());
     expect(next.status).toBe(200);
-    expect(next.headers.get('x-routed-via')).toContain('groq');
+    expect(next.headers.get('x-routed-via')).toContain('qiniu');
     expect(fallbackBody.messages.some((message: any) =>
       message.role === 'user' && message.content.startsWith('[compressed older turn]'))).toBe(true);
     expect(fallbackBody.messages.some((message: any) =>
-      message.role === 'system' && message.content.startsWith('FreeLLMAPI context handoff:'))).toBe(true);
+      message.role === 'system' && message.content.startsWith('MyFreeAPI context handoff:'))).toBe(true);
   });
 
   it('restores remembered reasoning after compression ages the session opener', async () => {
@@ -340,7 +340,7 @@ describe('Model unification (group the same model across providers)', () => {
     let turn = 0;
     let nextBody: any;
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
-      if (String(url).includes('opencode.ai')) {
+      if (String(url).includes('api.siliconflow.com')) {
         turn += 1;
         if (turn === 2) nextBody = JSON.parse(init.body);
         return new Response(JSON.stringify({
@@ -373,8 +373,8 @@ describe('Model unification (group the same model across providers)', () => {
     const orig = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = String(url);
-      if (u.includes('api.groq.com')) return new Response('{}', { status: 429 });
-      if (u.includes('api.cerebras.ai')) return completion('tum-cerebras', 'answer from cerebras');
+      if (u.includes('api.qnaigc.com')) return new Response('{}', { status: 429 });
+      if (u.includes('api.siliconflow.cn')) return completion('tum-cerebras', 'answer from cerebras');
       return orig(url, init);
     });
 
@@ -385,14 +385,14 @@ describe('Model unification (group the same model across providers)', () => {
     }, authHeaders());
 
     expect(status).toBe(200);
-    expect(headers.get('x-routed-via')).toContain('cerebras');
+    expect(headers.get('x-routed-via')).toContain('siliconflowcn');
   });
 
   it('returns 429 (never a different model) when all of the group\'s providers are down', async () => {
     const orig = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = String(url);
-      if (u.includes('api.groq.com') || u.includes('api.cerebras.ai')) {
+      if (u.includes('api.qnaigc.com') || u.includes('api.siliconflow.cn')) {
         return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 });
       }
       return orig(url, init);
@@ -411,8 +411,8 @@ describe('Model unification (group the same model across providers)', () => {
     const orig = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
       const u = String(url);
-      if (u.includes('api.groq.com')) return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 });
-      if (u.includes('api.cerebras.ai')) return completion('tum-cerebras', 'from cerebras');
+      if (u.includes('api.qnaigc.com')) return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 });
+      if (u.includes('api.siliconflow.cn')) return completion('tum-cerebras', 'from cerebras');
       return orig(url, init);
     });
 
@@ -423,7 +423,7 @@ describe('Model unification (group the same model across providers)', () => {
       messages: [{ role: 'user', content: 'hi' }],
     }, authHeaders());
     expect(pinned.status).toBe(200);
-    expect(pinned.headers.get('x-routed-via')).toContain('cerebras');
+    expect(pinned.headers.get('x-routed-via')).toContain('siliconflowcn');
 
     // And when the pinned provider is down, the request FAILS instead of
     // silently serving from a sibling provider.
@@ -432,7 +432,7 @@ describe('Model unification (group the same model across providers)', () => {
       messages: [{ role: 'user', content: 'hi' }],
     }, authHeaders());
     expect(down.status).toBe(429);
-    expect(down.headers.get('x-routed-via') ?? '').not.toContain('cerebras');
+    expect(down.headers.get('x-routed-via') ?? '').not.toContain('siliconflowcn');
 
     // An unknown platform:model_id keeps the not-found behavior.
     const unknown = await request(app, 'POST', '/v1/chat/completions', {
@@ -470,7 +470,7 @@ describe('Model unification (group the same model across providers)', () => {
     const ours = body.data.filter((m: any) => m.name === 'Test Unify Model');
     expect(ours).toHaveLength(1);
     expect(ours[0].id).toBe('test-unify-model');
-    expect(ours[0].owned_by).toBe('freellmapi');
+    expect(ours[0].owned_by).toBe('myfreeapi');
     // The raw per-provider ids are never advertised anymore.
     expect(body.data.some((m: any) => m.id === 'tum-groq' || m.id === 'tum-cerebras')).toBe(false);
   });

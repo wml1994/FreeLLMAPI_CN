@@ -79,6 +79,17 @@ function rows(platform: string) {
   ).all(platform) as Array<{ id: number; model_id: string; source: string; display_name: string; enabled: number; key_id: number | null }>;
 }
 
+/** The bundled baseline seeds catalog-owned chat/embedding/media rows for
+ *  every retained platform, and eligibility treats those as catalog-managed.
+ *  Tests that exercise the discovery machinery clear them first. */
+function clearBaselineRows(platform: string): void {
+  const db = getDb();
+  db.prepare(`DELETE FROM fallback_config WHERE model_db_id IN (SELECT id FROM models WHERE platform = ? AND key_id IS NULL)`).run(platform);
+  db.prepare(`DELETE FROM models WHERE platform = ? AND key_id IS NULL`).run(platform);
+  db.prepare(`DELETE FROM embedding_models WHERE platform = ?`).run(platform);
+  db.prepare(`DELETE FROM media_models WHERE platform = ?`).run(platform);
+}
+
 describe('built-in model discovery (#1348)', () => {
   beforeEach(() => {
     process.env.ENCRYPTION_KEY = '0'.repeat(64);
@@ -105,13 +116,15 @@ describe('built-in model discovery (#1348)', () => {
   });
 
   describe('eligibility', () => {
-    it('allows only the allowlisted platforms the catalog does not carry', () => {
+    it('allowlisted platforms are catalog-managed by the baseline; everything else is not allowlisted', () => {
       const db = getDb();
-      expect(builtinDiscoveryEligibility(db, 'siliconflow').eligible).toBe(true);
-      expect(builtinDiscoveryEligibility(db, 'longcat').eligible).toBe(true);
+      // The bundled baseline seeds catalog rows for both allowlisted platforms,
+      // so out of the box discovery can never fire.
+      expect(builtinDiscoveryEligibility(db, 'siliconflow')).toMatchObject({ eligible: false, reason: 'catalog_managed' });
+      expect(builtinDiscoveryEligibility(db, 'longcat')).toMatchObject({ eligible: false, reason: 'catalog_managed' });
       // Catalog-managed providers are never discoverable, whatever their state.
-      expect(builtinDiscoveryEligibility(db, 'groq')).toMatchObject({ eligible: false, reason: 'not_allowlisted' });
-      expect(builtinDiscoveryEligibility(db, 'custom').eligible).toBe(false);
+      expect(builtinDiscoveryEligibility(db, 'qiniu')).toMatchObject({ eligible: false, reason: 'not_allowlisted' });
+      expect(builtinDiscoveryEligibility(db, 'custom')).toMatchObject({ eligible: false, reason: 'not_allowlisted' });
     });
 
     it('keeps Premium-window and audited-off providers out of the allowlist', () => {
@@ -128,7 +141,7 @@ describe('built-in model discovery (#1348)', () => {
     it('is off limits once the applied catalog lists the platform, even with a disabled row', () => {
       cacheAppliedCatalog(catalogOf([catalogModel('siliconflow', 'Qwen/Qwen3-8B', false)]));
       expect(builtinDiscoveryEligibility(getDb(), 'siliconflow')).toMatchObject({ eligible: false, reason: 'catalog_managed' });
-      expect(builtinDiscoveryEligibility(getDb(), 'longcat').eligible).toBe(true);
+      expect(builtinDiscoveryEligibility(getDb(), 'longcat')).toMatchObject({ eligible: false, reason: 'catalog_managed' });
     });
 
     it('honors a names-only managedPlatforms entry (Premium window, no rows in this tier)', () => {
@@ -144,6 +157,7 @@ describe('built-in model discovery (#1348)', () => {
 
   describe('registration precedence', () => {
     it('writes discovered rows that route like catalog rows but are marked discovered', () => {
+      clearBaselineRows('siliconflow');
       const result = registerDiscoveredModels(getDb(), 'siliconflow', [{ modelId: 'deepseek-ai/DeepSeek-V3', contextWindow: 65536 }], { explicit: false });
       expect(result.created).toEqual(['deepseek-ai/DeepSeek-V3']);
       const [row] = rows('siliconflow');
@@ -165,6 +179,7 @@ describe('built-in model discovery (#1348)', () => {
 
     it('keeps a deleted model deleted on automatic passes; an explicit pick lifts it', () => {
       const db = getDb();
+      clearBaselineRows('siliconflow');
       recordCatalogModelTombstone(db, 'chat', 'siliconflow', 'gone');
       expect(registerDiscoveredModels(db, 'siliconflow', [{ modelId: 'gone' }], { explicit: false }).tombstoned).toEqual(['gone']);
       expect(rows('siliconflow')).toEqual([]);
@@ -195,6 +210,7 @@ describe('built-in model discovery (#1348)', () => {
 
   describe('runBuiltinModelDiscovery', () => {
     it('fetches the registered base URL with the stored key and registers new chat models', async () => {
+      clearBaselineRows('siliconflow');
       addKey('siliconflow', 'sk-silicon');
       const mock = stubModels(['deepseek-ai/DeepSeek-V3', 'BAAI/bge-m3-embedding', 'Qwen/Qwen3-8B']);
 
@@ -227,6 +243,7 @@ describe('built-in model discovery (#1348)', () => {
     });
 
     it('records upstream failures without throwing', async () => {
+      clearBaselineRows('longcat');
       addKey('longcat');
       globalThis.fetch = vi.fn(async () => new Response('{"error":{"message":"bad key"}}', { status: 401 })) as any;
       const result = await runBuiltinModelDiscovery(getDb());
@@ -234,6 +251,7 @@ describe('built-in model discovery (#1348)', () => {
     });
 
     it('the healthy-check trigger runs once for an empty platform and then stays quiet', async () => {
+      clearBaselineRows('longcat');
       addKey('longcat');
       const mock = stubModels(['LongCat-Flash-Chat']);
       await triggerBuiltinModelDiscovery(getDb(), 'longcat', 'healthy');
@@ -252,6 +270,8 @@ describe('built-in model discovery (#1348)', () => {
 
     it('adopts a discovered row the catalog lists and retires the rest of that platform', () => {
       const db = getDb();
+      clearBaselineRows('siliconflow');
+      clearBaselineRows('longcat');
       registerDiscoveredModels(db, 'siliconflow', [{ modelId: 'listed' }, { modelId: 'unlisted' }], { explicit: false });
       registerDiscoveredModels(db, 'longcat', [{ modelId: 'untouched' }], { explicit: false });
       const listedId = rows('siliconflow').find(r => r.model_id === 'listed')!.id;
@@ -268,6 +288,7 @@ describe('built-in model discovery (#1348)', () => {
 
     it('retires discovered rows when the catalog manages the platform by name only', () => {
       const db = getDb();
+      clearBaselineRows('longcat');
       registerDiscoveredModels(db, 'longcat', [{ modelId: 'a' }], { explicit: false });
       applyCatalog(db, catalogOf(stripCatalogRows(), { managedPlatforms: ['longcat'] }));
       expect(rows('longcat')).toEqual([]);

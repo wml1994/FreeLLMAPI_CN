@@ -17,7 +17,7 @@ import {
 
 const temporary: string[] = [];
 function tempHome(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-doctor-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-doctor-'));
   temporary.push(dir);
   return dir;
 }
@@ -183,12 +183,12 @@ describe('codex precedence', () => {
     // base_url would report a provider the user is not selecting.
     const home = tempHome();
     writeCodexConfig(home, [
-      'model_provider = "freellmapi"',
+      'model_provider = "myfreeapi"',
       '',
       '[model_providers.other]',
       'base_url = "http://not-this-one:9999/v1"',
       '',
-      '[model_providers.freellmapi]',
+      '[model_providers.myfreeapi]',
       'base_url = "http://localhost:3000/v1"',
     ].join('\n'));
 
@@ -201,8 +201,8 @@ describe('codex precedence', () => {
   it('reads the dotted-key spelling too', () => {
     const home = tempHome();
     writeCodexConfig(home, [
-      'model_provider = "freellmapi"',
-      'model_providers.freellmapi.base_url = "http://localhost:3000/v1"',
+      'model_provider = "myfreeapi"',
+      'model_providers.myfreeapi.base_url = "http://localhost:3000/v1"',
     ].join('\n'));
     expect(codexLayers({}, home)[0]?.value).toBe('http://localhost:3000/v1');
   });
@@ -222,12 +222,12 @@ describe('codex precedence', () => {
     // profile table, so nothing selects the gateway.
     const home = tempHome();
     writeCodexConfig(home, [
-      '[model_providers.freellmapi]',
+      '[model_providers.myfreeapi]',
       'base_url = "http://localhost:3000/v1"',
       '',
       '[profiles.work]',
       'model = "some-model"',
-      'model_provider = "freellmapi"',
+      'model_provider = "myfreeapi"',
     ].join('\n'));
     expect(codexLayers({}, home)).toEqual([]);
   });
@@ -240,11 +240,11 @@ describe('codex precedence', () => {
       '[model_providers.other]',
       'base_url = "http://other:9999/v1"',
       '',
-      '[model_providers.freellmapi]',
+      '[model_providers.myfreeapi]',
       'base_url = "http://localhost:3000/v1"',
       '',
       '[profiles.work]',
-      'model_provider = "freellmapi"',
+      'model_provider = "myfreeapi"',
     ].join('\n'));
     expect(codexLayers({}, home)[0]).toMatchObject({
       value: 'http://other:9999/v1',
@@ -258,7 +258,7 @@ describe('codex precedence', () => {
       '[model_providers.other]',
       'base_url = "http://other:9999/v1"',
       '',
-      '[model_providers.freellmapi]',
+      '[model_providers.myfreeapi]',
       'base_url = "http://localhost:3000/v1"',
     ];
     writeCodexConfig(home, [
@@ -268,7 +268,7 @@ describe('codex precedence', () => {
       ...providers,
       '',
       '[profiles.work]',
-      'model_provider = "freellmapi"',
+      'model_provider = "myfreeapi"',
     ].join('\n'));
     expect(codexLayers({}, home)[0]).toMatchObject({
       value: 'http://localhost:3000/v1',
@@ -278,7 +278,7 @@ describe('codex precedence', () => {
     // The dotted spelling, and a quoted table name for a profile with a dot.
     writeCodexConfig(home, [
       'profile = "work"',
-      'profiles.work.model_provider = "freellmapi"',
+      'profiles.work.model_provider = "myfreeapi"',
       '',
       ...providers,
     ].join('\n'));
@@ -291,7 +291,7 @@ describe('codex precedence', () => {
       ...providers,
       '',
       '[profiles."team.work"]',
-      'model_provider = "freellmapi"',
+      'model_provider = "myfreeapi"',
     ].join('\n'));
     expect(codexLayers({}, home)[0]?.value).toBe('http://localhost:3000/v1');
   });
@@ -300,9 +300,9 @@ describe('codex precedence', () => {
     const home = tempHome();
     writeCodexConfig(home, [
       'profile = "work"',
-      'model_provider = "freellmapi"',
+      'model_provider = "myfreeapi"',
       '',
-      '[model_providers.freellmapi]',
+      '[model_providers.myfreeapi]',
       'base_url = "http://localhost:3000/v1"',
       '',
       '[profiles.work]',
@@ -313,7 +313,7 @@ describe('codex precedence', () => {
 
   it('records a selected provider that names no base_url instead of skipping it', () => {
     const home = tempHome();
-    writeCodexConfig(home, 'model_provider = "freellmapi"\n');
+    writeCodexConfig(home, 'model_provider = "myfreeapi"\n');
     const layer = codexLayers({}, home)[0];
     expect(layer.effective).toBe(true);
     expect(layer.value).toBeUndefined();

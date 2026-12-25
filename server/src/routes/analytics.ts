@@ -4,7 +4,6 @@ import { getDb, getSetting, setSetting } from '../db/index.js';
 import { FALLBACK_INPUT_PER_M, FALLBACK_OUTPUT_PER_M } from '../db/model-pricing.js';
 import { providerIdFor, providerDisplayName } from '../lib/provider-identity.js';
 import { normalizeBaseUrl } from '../lib/endpoint-scope.js';
-import { searchAnalytics, type SearchAnalyticsRange } from '../services/search.js';
 
 import { randomUUID } from 'node:crypto';
 import { getAppVersion } from '../lib/app-version.js';
@@ -133,16 +132,6 @@ function readLifetimeTotals() {
 }
 
 // Summary stats
-// Web searches (#1174) live in their own log (search_requests), so they never
-// show up in the chat totals above; the dashboard's search cards read this.
-const SEARCH_RANGES: readonly SearchAnalyticsRange[] = ['24h', '7d', '30d', '90d', 'all'];
-
-analyticsRouter.get('/search', (req: Request, res: Response) => {
-  const raw = typeof req.query.range === 'string' ? req.query.range : '7d';
-  const range = (SEARCH_RANGES as readonly string[]).includes(raw) ? raw as SearchAnalyticsRange : '7d';
-  res.json(searchAnalytics(range));
-});
-
 analyticsRouter.get('/summary', (req: Request, res: Response) => {
   const range = (req.query.range as string) ?? '7d';
   const since = getSinceTimestamp(range);
@@ -915,7 +904,7 @@ function storedWrappedVideo(): StoredWrappedVideo | null {
 
 function wrappedInstallPlatform(): 'desktop' | 'docker' | 'server' {
   if (process.env.FREEAPI_DESKTOP === '1') return 'desktop';
-  if (process.env.FREELLMAPI_INSTALL_METHOD === 'docker') return 'docker';
+  if (process.env.MYFREEAPI_INSTALL_METHOD === 'docker') return 'docker';
   return 'server';
 }
 
@@ -1017,7 +1006,7 @@ analyticsRouter.post('/wrapped/video', async (req: Request, res: Response) => {
   try {
     upstream = await fetch(`${wrappedServiceBase()}/v1/wrapped`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': `FreeLLMAPI/${payload.appVersion ?? 'dev'}` },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': `MyFreeAPI/${payload.appVersion ?? 'dev'}` },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(20_000),
     });

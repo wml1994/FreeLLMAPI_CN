@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { X, Sparkles, Loader2 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
-import { invalidateSearchQueries } from '@/lib/search'
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,7 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { FieldError } from '@/components/ui/field-error'
 import { useI18n } from '@/i18n'
 import { toast } from '@/lib/toast'
-import type { ApiKey } from '@freellmapi/shared/types'
+import type { ApiKey } from '@myfreeapi/shared/types'
 import { LISTED_PLATFORMS, CUSTOM_GROUP } from '@/components/keys/shared'
 
 export interface AddModelDialogProps {
@@ -81,7 +80,6 @@ function AddModelForm({ open, onOpenChange, initialPlatform, initialKeyId }: Add
       queryClient.invalidateQueries({ queryKey: ['models'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
       queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
       toast.success(t('keys.modelAddedSuccess'))
       onOpenChange(false)
     },

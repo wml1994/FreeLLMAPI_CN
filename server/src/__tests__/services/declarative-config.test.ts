@@ -32,12 +32,12 @@ describe('declarative config import', () => {
   it('applies keys, custom providers, model overrides, fallback order and routing', () => {
     const target = getDb().prepare(`
       SELECT platform, model_id FROM models
-       WHERE platform = 'groq' AND key_id IS NULL
+       WHERE platform = 'qiniu' AND key_id IS NULL
        ORDER BY id LIMIT 1
     `).get() as { platform: string; model_id: string };
 
     const result = applyDeclarativeConfig({
-      keys: [{ platform: 'groq', key: 'gsk_config_key', label: 'config' }],
+      keys: [{ platform: 'qiniu', key: 'gsk_config_key', label: 'config' }],
       customProviders: [{
         baseUrl: 'http://127.0.0.1:9123/v1',
         apiKey: 'local-key',
@@ -56,7 +56,7 @@ describe('declarative config import', () => {
     });
 
     expect(result).toMatchObject({ applied: true, keys: 1, customModels: 1, models: 1, fallback: 1, routing: true });
-    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'groq'").get() as { n: number }).n).toBe(1);
+    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'qiniu'").get() as { n: number }).n).toBe(1);
     expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'custom'").get() as { n: number }).n).toBe(1);
     expect(getDb().prepare(`
       SELECT display_name, supports_tools, context_window FROM models
@@ -99,12 +99,12 @@ describe('declarative config import', () => {
 
   it('applies inline JSON from FREEAPI_CONFIG_JSON idempotently', () => {
     process.env.FREEAPI_CONFIG_JSON = JSON.stringify({
-      keys: [{ platform: 'groq', key: 'gsk_config_key', label: 'config' }],
+      keys: [{ platform: 'qiniu', key: 'gsk_config_key', label: 'config' }],
     });
 
     expect(applyDeclarativeConfigFromEnv().applied).toBe(true);
     expect(applyDeclarativeConfigFromEnv().applied).toBe(true);
-    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'groq' AND label = 'config'").get() as { n: number }).n).toBe(1);
+    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'qiniu' AND label = 'config'").get() as { n: number }).n).toBe(1);
   });
 
   // #600: pollinations lost `keyless: true` in #573, so a legacy declarative
@@ -116,19 +116,19 @@ describe('declarative config import', () => {
     try {
       const result = applyDeclarativeConfig({
         keys: [
-          { platform: 'pollinations' },
-          { platform: 'groq', key: 'gsk_config_key', label: 'config' },
+          { platform: 'teleai' },
+          { platform: 'qiniu', key: 'gsk_config_key', label: 'config' },
         ],
       });
       expect(result.applied).toBe(true);
       expect(result.keys).toBe(1);
       expect(result.warnings).toHaveLength(1);
-      expect(result.warnings[0]).toContain('pollinations');
+      expect(result.warnings[0]).toContain('teleai');
       expect(result.warnings[0]).toContain('enter.pollinations.ai');
       expect(result.warnings[0]).toContain('entry skipped');
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('pollinations'));
-      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'pollinations'").get() as { n: number }).n).toBe(0);
-      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'groq'").get() as { n: number }).n).toBe(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('teleai'));
+      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'teleai'").get() as { n: number }).n).toBe(0);
+      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'qiniu'").get() as { n: number }).n).toBe(1);
     } finally {
       warn.mockRestore();
     }
@@ -139,13 +139,13 @@ describe('declarative config import', () => {
     try {
       process.env.FREEAPI_CONFIG_JSON = JSON.stringify({
         keys: [
-          { platform: 'pollinations', label: 'legacy' },
-          { platform: 'groq', key: 'gsk_config_key', label: 'config' },
+          { platform: 'teleai', label: 'legacy' },
+          { platform: 'qiniu', key: 'gsk_config_key', label: 'config' },
         ],
       });
       expect(() => applyDeclarativeConfigFromEnv()).not.toThrow();
-      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'groq'").get() as { n: number }).n).toBe(1);
-      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'pollinations'").get() as { n: number }).n).toBe(0);
+      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'qiniu'").get() as { n: number }).n).toBe(1);
+      expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'teleai'").get() as { n: number }).n).toBe(0);
     } finally {
       warn.mockRestore();
     }
@@ -153,22 +153,22 @@ describe('declarative config import', () => {
 
   it('still applies a pollinations entry that has a key', () => {
     const result = applyDeclarativeConfig({
-      keys: [{ platform: 'pollinations', key: 'pk_live_abc', label: 'config' }],
+      keys: [{ platform: 'teleai', key: 'pk_live_abc', label: 'config' }],
     });
     expect(result.keys).toBe(1);
     expect(result.warnings).toHaveLength(0);
-    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'pollinations'").get() as { n: number }).n).toBe(1);
+    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'teleai'").get() as { n: number }).n).toBe(1);
   });
 
   it('generic missing-key skip covers any non-keyless platform, with a platform-named warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const result = applyDeclarativeConfig({
-        keys: [{ platform: 'groq' }],
+        keys: [{ platform: 'qiniu' }],
       });
       expect(result.keys).toBe(0);
       expect(result.warnings).toHaveLength(1);
-      expect(result.warnings[0]).toContain('groq');
+      expect(result.warnings[0]).toContain('qiniu');
       expect(result.warnings[0]).toContain('entry skipped');
     } finally {
       warn.mockRestore();
@@ -177,15 +177,15 @@ describe('declarative config import', () => {
 
   it('a keyless platform entry without a key still applies its sentinel row', () => {
     const result = applyDeclarativeConfig({
-      keys: [{ platform: 'kilo', label: 'config' }],
+      keys: [{ platform: 'longcat', label: 'config' }],
     });
     expect(result.keys).toBe(1);
     expect(result.warnings).toHaveLength(0);
-    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'kilo'").get() as { n: number }).n).toBe(1);
+    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'longcat'").get() as { n: number }).n).toBe(1);
   });
 
   it('genuinely malformed config still fails loudly', () => {
-    expect(() => applyDeclarativeConfig({ keys: [{ platform: 'groq' }], nonsense: true }))
+    expect(() => applyDeclarativeConfig({ keys: [{ platform: 'qiniu' }], nonsense: true }))
       .toThrow(/invalid declarative config/);
     // An unknown platform is no longer fatal (#2271): a provider can leave the
     // catalog in a later release, so it is skipped with a warning instead.

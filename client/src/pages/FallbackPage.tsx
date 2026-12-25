@@ -53,7 +53,6 @@ import { PenaltyInspector } from '@/components/penalty-inspector'
 import { PeakHoursControls } from '@/components/peak-hours-controls'
 import { ReliabilityFloorControl } from '@/components/reliability-floor-control'
 import { ProviderMomentControl } from '@/components/provider-moment-control'
-import { DecisionRoutingPopover, DecisionSetupGuide } from '@/components/decision-routing-popover'
 import { ChainManager } from '@/components/chain-manager'
 
 // `tKey` is the i18n suffix under `strategies.*` (label) and `strategies.*Blurb`.
@@ -65,7 +64,6 @@ const STRATEGIES: { key: RoutingStrategy; tKey: string }[] = [
   { key: 'fastest', tKey: 'fastest' },
   { key: 'reliable', tKey: 'reliable' },
   { key: 'custom', tKey: 'custom' },
-  { key: 'decision', tKey: 'decision' },
 ]
 
 // Minimum-context filter buckets for the Models page toolbar. `key` is the token
@@ -87,7 +85,7 @@ const RENDER_CHUNK = 50
 // alone. Collapse state is remembered per browser, the same way the chain
 // manager and the penalty inspector below remember theirs; a fresh install
 // (no stored value) starts collapsed.
-const OPTIONS_COLLAPSED_KEY = 'freellmapi.routingMoreOptions.collapsed'
+const OPTIONS_COLLAPSED_KEY = 'myfreeapi.routingMoreOptions.collapsed'
 
 function readOptionsCollapsed(): boolean {
   try {
@@ -245,7 +243,6 @@ export default function FallbackPage() {
       strategy: RoutingStrategy; weights?: RoutingWeights; exploreEnabled?: boolean
       peakHoursAdjust?: boolean; peakStartHour?: number; peakEndHour?: number; peakTimezone?: string
       keySelectionStrategy?: KeySelectionStrategy; cooldownCeilingMs?: number | null
-      decisionModel?: string; decisionMinProbability?: number
     }) =>
       apiFetch('/api/fallback/routing', { method: 'PUT', body: JSON.stringify(payload) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fallback', 'routing'] }),
@@ -500,19 +497,6 @@ export default function FallbackPage() {
                     ? 'bg-foreground text-background font-medium'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                 }`
-                // Decision with nothing able to decide (#1354): the pill opens a
-                // setup guide instead of switching to a strategy that would
-                // route everything as Balanced.
-                const needsSetup = s.key === 'decision' && strategy !== 'decision' && routing?.decision && !routing.decision.ready
-                // The guide explains itself, so it skips the hover blurb, which
-                // would otherwise sit on top of the guide's buttons.
-                if (needsSetup && routing?.decision) {
-                  return (
-                    <DecisionSetupGuide key={s.key} status={routing.decision} className={pillClass}>
-                      {t(`strategies.${s.tKey}`)}
-                    </DecisionSetupGuide>
-                  )
-                }
                 return (
                   <Tooltip key={s.key} text={t(`strategies.${s.tKey}Blurb`)}>
                     <button
@@ -530,13 +514,6 @@ export default function FallbackPage() {
                   saved={routing.customWeights}
                   saving={strategyMutation.isPending}
                   onSave={w => strategyMutation.mutate({ strategy: 'custom', weights: w })}
-                />
-              )}
-              {strategy === 'decision' && routing?.decision && (
-                <DecisionRoutingPopover
-                  status={routing.decision}
-                  saving={strategyMutation.isPending}
-                  onSave={settings => strategyMutation.mutate({ strategy: 'decision', ...settings })}
                 />
               )}
             </div>

@@ -25,7 +25,7 @@ const usage = { prompt_tokens: 1234, completion_tokens: 56, total_tokens: 1290 }
 function mockGroqStream(sse: string): void {
   const originalFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-    if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+    if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
       return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
     return originalFetch(url, init);
@@ -62,7 +62,7 @@ describe('streamed Gemini/Ollama turns report the upstream token usage', () => {
     const key = encrypt('gsk_inbound_usage_test');
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'usage-test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'usage-test', ?, ?, ?, 'healthy', 1)
     `).run(key.encrypted, key.iv, key.authTag);
     setSetting('ollama_emulation', 'open-loopback');
   });

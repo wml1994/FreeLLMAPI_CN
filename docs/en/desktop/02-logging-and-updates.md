@@ -27,11 +27,11 @@ The tray menu exposes both folders; `openBackupsFolder` resolves to `<userData>/
 
 ### Electron-builder publish
 
-`desktop/electron-builder.yml` `publish: { provider: github, owner: tashfeenahmed, repo: freellmapi }` — artifacts (`dmg`, `nsis`, `zip`, `AppImage`, `deb`, `tar.xz`, `rpm`) upload on `desktop-release.yml` (`*.rpm` glob since d8fae97). `latest.yml` / `latest-mac.yml` generated per channel.
+`desktop/electron-builder.yml` `publish: { provider: github, owner: tashfeenahmed, repo: myfreeapi }` — artifacts (`dmg`, `nsis`, `zip`, `AppImage`, `deb`, `tar.xz`, `rpm`) upload on `desktop-release.yml` (`*.rpm` glob since d8fae97). `latest.yml` / `latest-mac.yml` generated per channel.
 
 ### Build identity
 
-`scripts/bundle-server.mjs` `define: { 'process.env.FREELLMAPI_COMMIT_SHA': JSON.stringify(GITHUB_SHA), 'process.env.FREELLMAPI_INSTALL_METHOD': '"desktop"' }` — 40-hex SHA stamped at build, mirrored into live `process.env` in `server-host.ts` so `server/src/routes/update.ts` resolves the running commit vs `GET /api/update` available. `FREEAPI_VERSION` from `app.getVersion()` (`0.16.62`). Both `define` values are empty strings when `GITHUB_SHA` is not a 40-hex SHA (local builds).
+`scripts/bundle-server.mjs` `define: { 'process.env.MYFREEAPI_COMMIT_SHA': JSON.stringify(GITHUB_SHA), 'process.env.MYFREEAPI_INSTALL_METHOD': '"desktop"' }` — 40-hex SHA stamped at build, mirrored into live `process.env` in `server-host.ts` so `server/src/routes/update.ts` resolves the running commit vs `GET /api/update` available. `FREEAPI_VERSION` from `app.getVersion()` (`0.16.62`). Both `define` values are empty strings when `GITHUB_SHA` is not a 40-hex SHA (local builds).
 
 ### In-dashboard checker
 

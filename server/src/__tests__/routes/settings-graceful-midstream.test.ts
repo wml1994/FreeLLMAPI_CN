@@ -24,7 +24,7 @@ async function request(app: Express, method: string, path: string, body: any, to
 describe('/api/settings/graceful-midstream-close (#2370)', () => {
   let app: Express;
   let token: string;
-  const ENV = 'FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE';
+  const ENV = 'MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE';
 
   beforeAll(() => {
     process.env.ENCRYPTION_KEY = '0'.repeat(64);

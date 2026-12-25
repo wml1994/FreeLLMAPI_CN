@@ -24,7 +24,7 @@ describe('connectDb - synchronous pragma', () => {
   });
 
   it('uses synchronous=NORMAL with WAL for a file-backed database', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-sync-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-sync-'));
     dirs.push(dir);
     const db = connectDb(path.join(dir, 'test.db'));
     dbs.push(db);

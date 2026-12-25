@@ -33,7 +33,7 @@ function seedGroq(): void {
   const key = encrypt('gsk_gemini_surface_test');
   getDb().prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-    VALUES ('groq', 'gemini-test', ?, ?, ?, 'healthy', 1)
+    VALUES ('qiniu', 'gemini-test', ?, ?, ?, 'healthy', 1)
   `).run(key.encrypted, key.iv, key.authTag);
 }
 
@@ -91,7 +91,7 @@ describe('native Gemini /v1beta surface', () => {
     let upstreamBody: any;
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         upstreamBody = JSON.parse(String(init?.body));
         return {
           ok: true,
@@ -125,13 +125,13 @@ describe('native Gemini /v1beta surface', () => {
     expect(upstreamBody.tools[0].function.name).toBe('read_file');
     expect(response.body.candidates[0].content.parts).toEqual([{ text: 'hello from Gemini wire' }]);
     expect(response.body.usageMetadata.totalTokenCount).toBe(11);
-    expect(response.headers.get('x-routed-via')).toContain('groq/');
+    expect(response.headers.get('x-routed-via')).toContain('qiniu/');
   });
 
   it('returns native Gemini function calls for a tool-using turn', async () => {
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         return {
           ok: true,
           headers: new Headers(),
@@ -190,7 +190,7 @@ describe('native Gemini /v1beta surface', () => {
   it('streams SSE for Gemini CLI and exposes countTokens', async () => {
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         return new Response(
           'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":{"content":"hel"},"finish_reason":null}]}\n\n'
           + 'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":{"content":"lo"},"finish_reason":null}]}\n\n'

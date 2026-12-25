@@ -58,12 +58,12 @@ function seedModel(db: Database.Database, platform: string, modelId: string) {
 }
 
 describe('legacy baseline re-run against a post-rename DB (#1603)', () => {
-  it('survives a re-run when the rename target already exists (cerebras qwen3-235b)', () => {
+  it('survives a re-run when the rename target already exists (siliconflowcn qwen3-235b)', () => {
     const db = freshLegacyDb();
     // The state that crashed: the newer id already present (catalog-sync or a
     // previous partial run carried it) AND the old id still around.
-    seedModel(db, 'cerebras', 'qwen3-235b');
-    seedModel(db, 'cerebras', 'qwen-3-235b-a22b-instruct-2507');
+    seedModel(db, 'siliconflowcn', 'qwen3-235b');
+    seedModel(db, 'siliconflowcn', 'qwen-3-235b-a22b-instruct-2507');
 
     expect(() => legacyBaseline(db)).not.toThrow();
 
@@ -74,7 +74,7 @@ describe('legacy baseline re-run against a post-rename DB (#1603)', () => {
 
   it('still renames when the target does NOT exist (old behaviour preserved)', () => {
     const db = freshLegacyDb();
-    seedModel(db, 'cerebras', 'qwen3-235b');
+    seedModel(db, 'siliconflowcn', 'qwen3-235b');
 
     expect(() => legacyBaseline(db)).not.toThrow();
     expect(db.prepare("SELECT COUNT(*) AS n FROM models WHERE model_id = 'qwen3-235b'").get()).toEqual({ n: 0 });

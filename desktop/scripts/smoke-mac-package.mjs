@@ -20,7 +20,7 @@ for (const binary of [process.execPath, sqliteBinary]) {
   assert.equal(execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim(), nativeArch);
 }
 
-const directory = mkdtempSync(join(tmpdir(), 'freellmapi-package-smoke-'));
+const directory = mkdtempSync(join(tmpdir(), 'myfreeapi-package-smoke-'));
 // Never load repository .env settings or start catalog downloads in this test.
 process.chdir(directory);
 process.env.FREEAPI_ENV_PATH = join(directory, '.env');

@@ -17,7 +17,7 @@ vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const apiKey = (over: Partial<ApiKey>): ApiKey => ({
-  id: 1, platform: 'groq', label: 'Prod key', maskedKey: 'gsk_…1234',
+  id: 1, platform: 'zhipu', label: 'Prod key', maskedKey: 'gsk_…1234',
   baseUrl: null, apiUrl: 'https://api.groq.com/openai/v1',
   status: 'healthy', enabled: true, keyless: false, exportable: true,
   createdAt: '2026-10-01 00:00:00', lastCheckedAt: null, lastHealthError: null, ...over,
@@ -72,7 +72,7 @@ async function mount(keys: ApiKey[]) {
 }
 
 it('renders the copy-URL button immediately next to Copy full key and copies the provider API URL', async () => {
-  await mount([apiKey({ id: 1, platform: 'groq', apiUrl: 'https://api.groq.com/openai/v1' })])
+  await mount([apiKey({ id: 1, platform: 'zhipu', apiUrl: 'https://api.groq.com/openai/v1' })])
 
   const copyKeyBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Copy full key"]')
   const copyUrlBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Copy base URL"]')
@@ -120,7 +120,7 @@ it('copies the configured host and port URL for custom endpoints', async () => {
 
 it('reports a copy failure without switching into the copied state', async () => {
   vi.mocked(copyText).mockResolvedValue(false)
-  await mount([apiKey({ id: 3, apiUrl: 'https://openrouter.ai/api/v1', platform: 'openrouter' })])
+  await mount([apiKey({ id: 3, apiUrl: 'https://openrouter.ai/api/v1', platform: 'siliconflow' })])
 
   const copyUrlBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Copy base URL"]')!
   await act(async () => {
@@ -150,7 +150,7 @@ it('keeps Copy full key opening the reveal dialog unchanged', async () => {
 })
 
 it('omits the copy-URL button when neither apiUrl nor baseUrl is available', async () => {
-  await mount([apiKey({ id: 5, platform: 'cloudflare', baseUrl: null, apiUrl: null })])
+  await mount([apiKey({ id: 5, platform: 'volcengine', baseUrl: null, apiUrl: null })])
 
   expect(container.querySelector('button[aria-label="Copy full key"]')).not.toBeNull()
   expect(container.querySelector('button[aria-label="Copy base URL"]')).toBeNull()

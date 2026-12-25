@@ -18,14 +18,14 @@ function sha256(text: string): string {
 describe('release-checksums.mjs', () => {
   it('selects downloadable installers/archives and skips updater metadata', () => {
     for (const include of [
-      'FreeLLMAPI-Setup-0.16.57.exe',
-      'FreeLLMAPI-0.16.57-win.zip',
-      'FreeLLMAPI-0.16.57-macos-arm64.dmg',
-      'FreeLLMAPI-0.16.57-macos-x64.zip',
-      'FreeLLMAPI-0.16.57.AppImage',
-      'FreeLLMAPI-0.16.57.tar.xz',
-      'freellmapi_0.16.57_amd64.deb',
-      'freellmapi-0.16.57.x86_64.rpm',
+      'MyFreeAPI-Setup-0.16.57.exe',
+      'MyFreeAPI-0.16.57-win.zip',
+      'MyFreeAPI-0.16.57-macos-arm64.dmg',
+      'MyFreeAPI-0.16.57-macos-x64.zip',
+      'MyFreeAPI-0.16.57.AppImage',
+      'MyFreeAPI-0.16.57.tar.xz',
+      'myfreeapi_0.16.57_amd64.deb',
+      'myfreeapi-0.16.57.x86_64.rpm',
     ]) {
       expect(isReleaseChecksumAsset(include), include).toBe(true);
     }
@@ -34,7 +34,7 @@ describe('release-checksums.mjs', () => {
       'latest.yml',
       'latest-mac.yml',
       'latest-linux.yml',
-      'FreeLLMAPI-Setup-0.16.57.exe.blockmap',
+      'MyFreeAPI-Setup-0.16.57.exe.blockmap',
       'SHA256SUMS.txt',
     ]) {
       expect(isReleaseChecksumAsset(exclude), exclude).toBe(false);
@@ -46,23 +46,23 @@ describe('release-checksums.mjs', () => {
     try {
       mkdirSync(join(dir, 'windows-installer'), { recursive: true });
       mkdirSync(join(dir, 'macos-installer-arm64'), { recursive: true });
-      writeFileSync(join(dir, 'windows-installer/FreeLLMAPI-Setup-1.0.0.exe'), 'win-setup');
+      writeFileSync(join(dir, 'windows-installer/MyFreeAPI-Setup-1.0.0.exe'), 'win-setup');
       writeFileSync(join(dir, 'windows-installer/latest.yml'), 'version: 1.0.0\n');
-      writeFileSync(join(dir, 'macos-installer-arm64/FreeLLMAPI-1.0.0-macos-arm64.dmg'), 'mac-dmg');
+      writeFileSync(join(dir, 'macos-installer-arm64/MyFreeAPI-1.0.0-macos-arm64.dmg'), 'mac-dmg');
 
       const entries = computeChecksums(dir);
       expect(entries).toEqual([
-        { fileName: 'FreeLLMAPI-1.0.0-macos-arm64.dmg', sha256: sha256('mac-dmg') },
-        { fileName: 'FreeLLMAPI-Setup-1.0.0.exe', sha256: sha256('win-setup') },
+        { fileName: 'MyFreeAPI-1.0.0-macos-arm64.dmg', sha256: sha256('mac-dmg') },
+        { fileName: 'MyFreeAPI-Setup-1.0.0.exe', sha256: sha256('win-setup') },
       ]);
       expect(formatSha256Sums(entries)).toBe(
-        `${sha256('mac-dmg')}  FreeLLMAPI-1.0.0-macos-arm64.dmg\n` +
-        `${sha256('win-setup')}  FreeLLMAPI-Setup-1.0.0.exe\n`,
+        `${sha256('mac-dmg')}  MyFreeAPI-1.0.0-macos-arm64.dmg\n` +
+        `${sha256('win-setup')}  MyFreeAPI-Setup-1.0.0.exe\n`,
       );
 
       // Duplicate filename with different content must throw instead of picking one silently.
       mkdirSync(join(dir, 'conflict'), { recursive: true });
-      writeFileSync(join(dir, 'conflict/FreeLLMAPI-Setup-1.0.0.exe'), 'tampered');
+      writeFileSync(join(dir, 'conflict/MyFreeAPI-Setup-1.0.0.exe'), 'tampered');
       expect(() => computeChecksums(dir)).toThrow(/conflicting SHA-256/i);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -70,19 +70,19 @@ describe('release-checksums.mjs', () => {
   });
 
   it('merges checksums into release notes idempotently', () => {
-    const entries = [{ fileName: 'FreeLLMAPI-Setup-1.0.0.exe', sha256: sha256('v1') }];
+    const entries = [{ fileName: 'MyFreeAPI-Setup-1.0.0.exe', sha256: sha256('v1') }];
     const section1 = formatReleaseNotesSection(entries);
     const first = mergeReleaseNotes('## Highlights\n\n- Fixed a bug.', section1);
     expect(first).toContain('## Highlights\n\n- Fixed a bug.');
     expect(first).toContain('## SHA-256 checksums');
-    expect(first).toContain(`${sha256('v1')}  FreeLLMAPI-Setup-1.0.0.exe`);
+    expect(first).toContain(`${sha256('v1')}  MyFreeAPI-Setup-1.0.0.exe`);
     expect(first).toContain('Get-FileHash');
     expect(first).not.toContain('—');
 
-    const updated = [{ fileName: 'FreeLLMAPI-Setup-1.0.0.exe', sha256: sha256('v2') }];
+    const updated = [{ fileName: 'MyFreeAPI-Setup-1.0.0.exe', sha256: sha256('v2') }];
     const second = mergeReleaseNotes(first, formatReleaseNotesSection(updated));
     expect(second).toContain('## Highlights\n\n- Fixed a bug.');
-    expect(second).toContain(`${sha256('v2')}  FreeLLMAPI-Setup-1.0.0.exe`);
+    expect(second).toContain(`${sha256('v2')}  MyFreeAPI-Setup-1.0.0.exe`);
     expect(second).not.toContain(sha256('v1'));
     expect(second.match(/## SHA-256 checksums/g)).toHaveLength(1);
   });
@@ -92,7 +92,7 @@ describe('release-checksums.mjs', () => {
     try {
       const artifacts = join(dir, 'artifacts');
       mkdirSync(artifacts, { recursive: true });
-      writeFileSync(join(artifacts, 'FreeLLMAPI-Setup-2.0.0.exe'), 'exe-bytes');
+      writeFileSync(join(artifacts, 'MyFreeAPI-Setup-2.0.0.exe'), 'exe-bytes');
       const notesIn = join(dir, 'notes-in.md');
       const notesOut = join(dir, 'notes-out.md');
       const sumsOut = join(dir, 'SHA256SUMS.txt');
@@ -104,10 +104,10 @@ describe('release-checksums.mjs', () => {
         { encoding: 'utf8' },
       );
       expect(res.status, res.stderr).toBe(0);
-      expect(readFileSync(sumsOut, 'utf8')).toBe(`${sha256('exe-bytes')}  FreeLLMAPI-Setup-2.0.0.exe\n`);
+      expect(readFileSync(sumsOut, 'utf8')).toBe(`${sha256('exe-bytes')}  MyFreeAPI-Setup-2.0.0.exe\n`);
       const merged = readFileSync(notesOut, 'utf8');
       expect(merged).toContain('Release 2.0.0');
-      expect(merged).toContain(`${sha256('exe-bytes')}  FreeLLMAPI-Setup-2.0.0.exe`);
+      expect(merged).toContain(`${sha256('exe-bytes')}  MyFreeAPI-Setup-2.0.0.exe`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

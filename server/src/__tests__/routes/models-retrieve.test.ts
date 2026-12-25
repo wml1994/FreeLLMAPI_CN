@@ -56,7 +56,7 @@ describe('GET /v1/models/:id (models.retrieve)', () => {
     db.prepare('DELETE FROM fallback_config').run();
     db.prepare('DELETE FROM models').run();
     const addKey = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_retrieve_test',
       label: 'retrieve',
     });
@@ -67,7 +67,7 @@ describe('GET /v1/models/:id (models.retrieve)', () => {
         rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget,
         context_window, enabled, supports_vision, supports_tools
       )
-      VALUES ('groq', 'groq/retrieve-test-model', 'Retrieve Test', 1, 1, 'Small',
+      VALUES ('qiniu', 'groq/retrieve-test-model', 'Retrieve Test', 1, 1, 'Small',
               NULL, NULL, NULL, NULL, '~1M', 4096, 1, 0, 1)
     `).run();
     expect(addModel.changes).toBe(1);
@@ -99,7 +99,7 @@ describe('GET /v1/models/:id (models.retrieve)', () => {
   it('resolves the virtual router entries too', async () => {
     const auto = await request(app, 'GET', '/v1/models/auto', undefined, authHeaders());
     expect(auto.status).toBe(200);
-    expect(auto.body).toMatchObject({ id: 'auto', object: 'model', owned_by: 'freellmapi' });
+    expect(auto.body).toMatchObject({ id: 'auto', object: 'model', owned_by: 'myfreeapi' });
 
     const fusion = await request(app, 'GET', '/v1/models/fusion', undefined, authHeaders());
     expect(fusion.status).toBe(200);

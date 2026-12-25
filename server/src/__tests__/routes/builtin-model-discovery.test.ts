@@ -52,6 +52,17 @@ function modelRows(platform: string) {
     Array<{ model_id: string; source: string }>;
 }
 
+/** The bundled baseline seeds catalog-owned rows for every retained platform;
+ *  discovery eligibility treats those as catalog-managed. Tests that exercise
+ *  the discovery endpoints clear them first. */
+function clearBaselineRows(platform: string): void {
+  const db = getDb();
+  db.prepare(`DELETE FROM fallback_config WHERE model_db_id IN (SELECT id FROM models WHERE platform = ? AND key_id IS NULL)`).run(platform);
+  db.prepare(`DELETE FROM models WHERE platform = ? AND key_id IS NULL`).run(platform);
+  db.prepare(`DELETE FROM embedding_models WHERE platform = ?`).run(platform);
+  db.prepare(`DELETE FROM media_models WHERE platform = ?`).run(platform);
+}
+
 describe('built-in provider model discovery routes (#1348)', () => {
   let app: Express;
 
@@ -74,6 +85,7 @@ describe('built-in provider model discovery routes (#1348)', () => {
   });
 
   it('lists an eligible built-in provider\'s models through its registered base URL', async () => {
+    clearBaselineRows('siliconflow');
     const key = await addKey(app, 'siliconflow', 'sk-silicon');
     getDb().prepare(`INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, source)
                      VALUES ('siliconflow', 'already', 'already', 50, 50, 'Medium', 'discovered')`).run();
@@ -95,7 +107,7 @@ describe('built-in provider model discovery routes (#1348)', () => {
   });
 
   it('refuses a catalog-managed built-in provider without calling it', async () => {
-    const key = await addKey(app, 'groq');
+    const key = await addKey(app, 'qiniu');
     const mock = stubProvider(['llama']);
     const { status, body } = await post(app, DISCOVER, { keyId: key.id });
     expect(status).toBe(400);
@@ -103,15 +115,8 @@ describe('built-in provider model discovery routes (#1348)', () => {
     expect(mock).not.toHaveBeenCalled();
   });
 
-  it('refuses a Premium-gated provider (catalog rows not yet free) without calling it', async () => {
-    const key = await addKey(app, 'radeon');
-    const mock = stubProvider(['x']);
-    const { status } = await post(app, DISCOVER, { keyId: key.id });
-    expect(status).toBe(400);
-    expect(mock).not.toHaveBeenCalled();
-  });
-
   it('registers picked chat models as discovered rows and reports non-chat ids', async () => {
+    clearBaselineRows('longcat');
     const key = await addKey(app, 'longcat');
     const { status, body } = await post(app, REGISTER, {
       keyId: key.id,
@@ -127,26 +132,28 @@ describe('built-in provider model discovery routes (#1348)', () => {
   });
 
   it('refuses registration for ineligible and custom keys', async () => {
-    const groq = await addKey(app, 'groq');
+    const groq = await addKey(app, 'qiniu');
     expect((await post(app, REGISTER, { keyId: groq.id, models: ['x'] })).status).toBe(400);
     const custom = getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, base_url)
       VALUES ('custom', '', 'e', 'i', 't', 'healthy', 1, 'http://127.0.0.1:9/v1')
     `).run();
     expect((await post(app, REGISTER, { keyId: Number(custom.lastInsertRowid), models: ['x'] })).status).toBe(400);
-    expect(modelRows('groq').some(r => r.model_id === 'x')).toBe(false);
+    expect(modelRows('qiniu').some(r => r.model_id === 'x')).toBe(false);
   });
 
   it('flags discoverable key rows for the dashboard', async () => {
+    clearBaselineRows('siliconflow');
     await addKey(app, 'siliconflow');
-    await addKey(app, 'groq');
+    await addKey(app, 'qiniu');
     const { body } = await request(app, 'GET', '/api/keys');
     const byPlatform = Object.fromEntries(body.map((k: any) => [k.platform, k.modelDiscovery]));
-    expect(byPlatform).toMatchObject({ siliconflow: true, groq: false });
+    expect(byPlatform).toMatchObject({ siliconflow: true, qiniu: false });
   });
 
   it('on key save, explains the discovery instead of the Premium advice and fetches in the background', async () => {
     process.env.BUILTIN_MODEL_DISCOVERY = 'auto';
+    clearBaselineRows('longcat');
     const mock = stubProvider(['LongCat-Flash-Chat']);
     const key = await addKey(app, 'longcat');
     expect(key.notice).toMatch(/being fetched from longcat's own model list/);
@@ -156,7 +163,9 @@ describe('built-in provider model discovery routes (#1348)', () => {
   });
 
   it('keeps the catalog notice for providers discovery does not cover', async () => {
-    const key = await addKey(app, 'routeway');
+    clearBaselineRows('qiniu');
+    const key = await addKey(app, 'qiniu');
+    await addKey(app, 'qiniu');
     expect(key.notice).toMatch(/catalog/);
     expect(key.notice).not.toMatch(/being fetched/);
   });

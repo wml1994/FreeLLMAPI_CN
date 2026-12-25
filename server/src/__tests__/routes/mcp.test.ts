@@ -55,7 +55,7 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
     expect(status).toBe(200);
     expect(body.result.protocolVersion).toBe('2025-06-18');
     expect(body.result.capabilities.tools).toBeDefined();
-    expect(body.result.serverInfo.name).toBe('freellmapi');
+    expect(body.result.serverInfo.name).toBe('myfreeapi');
 
     const unknown = await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '1999-01-01' } });
     expect(unknown.body.result.protocolVersion).toBe('2025-06-18');
@@ -113,7 +113,7 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
     const boundaryDayRow = new Date(Date.now() - 23 * 3600_000);
     const sqlite = (d: Date) => d.toISOString().slice(0, 19).replace('T', ' ');
     db.prepare(`INSERT INTO requests (platform, model_id, status, input_tokens, output_tokens, created_at)
-                VALUES ('groq', 'test-model', 'success', 100, 50, ?)`).run(sqlite(boundaryDayRow));
+                VALUES ('qiniu', 'test-model', 'success', 100, 50, ?)`).run(sqlite(boundaryDayRow));
     const hour = sqlite(boundaryDayRow).slice(0, 13) + ':00:00';
     db.prepare(`INSERT INTO request_hourly (hour, total_requests, success_count, input_tokens, output_tokens)
                 VALUES (?, 1, 1, 100, 50)
@@ -132,7 +132,7 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
     const { body } = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const names = body.result.tools.map((t: any) => t.name).sort();
     expect(names).toEqual([
-      'ask_freellmapi',
+      'ask_myfreeapi',
       'cache_stats',
       'clear_cache',
       'compression_stats',
@@ -157,7 +157,7 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
       expect(typeof tool.annotations.readOnlyHint).toBe('boolean');
       expect(typeof tool.annotations.openWorldHint).toBe('boolean');
     }
-    const ask = body.result.tools.find((tool: any) => tool.name === 'ask_freellmapi');
+    const ask = body.result.tools.find((tool: any) => tool.name === 'ask_myfreeapi');
     expect(ask.inputSchema.required).toEqual(['prompt']);
     expect(ask.outputSchema.required).toContain('usage');
     expect(ask.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: true });
@@ -212,43 +212,43 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
     expect(health.search).toEqual({ status: 'needs_configuration', engines: [], missing_from_catalog: [] });
   });
 
-  it('validates ask_freellmapi arguments as a tool-level error', async () => {
+  it('validates ask_myfreeapi arguments as a tool-level error', async () => {
     const { body } = await rpc({
       jsonrpc: '2.0', id: 70, method: 'tools/call',
-      params: { name: 'ask_freellmapi', arguments: { prompt: '', timeout_ms: 10 } },
+      params: { name: 'ask_myfreeapi', arguments: { prompt: '', timeout_ms: 10 } },
     });
     expect(body.error).toBeUndefined();
     expect(body.result.isError).toBe(true);
-    expect(body.result.content[0].text).toContain('Invalid ask_freellmapi arguments');
+    expect(body.result.content[0].text).toContain('Invalid ask_myfreeapi arguments');
   });
 
   it('returns model errors as sanitized tool-level failures', async () => {
     const { body } = await rpc({
       jsonrpc: '2.0', id: 72, method: 'tools/call',
       params: {
-        name: 'ask_freellmapi',
+        name: 'ask_myfreeapi',
         arguments: { prompt: 'This request must not reach a provider.', model: 'definitely-not-a-real-model' },
       },
     });
     expect(body.error).toBeUndefined();
     expect(body.result.isError).toBe(true);
-    expect(body.result.content[0].text).toContain('FreeLLMAPI inference failed (404)');
+    expect(body.result.content[0].text).toContain('MyFreeAPI inference failed (404)');
     expect(body.result.content[0].text).toContain('definitely-not-a-real-model');
     expect(body.result.content[0].text).toContain('is not in the catalog');
   });
 
-  it('runs ask_freellmapi through the OpenAI-compatible route and returns routing/token metadata', async () => {
+  it('runs ask_myfreeapi through the OpenAI-compatible route and returns routing/token metadata', async () => {
     const db = getDb();
     const encrypted = encrypt('test-provider-key');
     const inserted = db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'mcp-chatgpt-test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'mcp-chatgpt-test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted.encrypted, encrypted.iv, encrypted.authTag);
 
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (url.includes('api.qnaigc.com/v1/chat/completions')) {
         return new Response(JSON.stringify({
           id: 'chatcmpl-mcp-test',
           object: 'chat.completion',
@@ -256,7 +256,7 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
           model: 'openai/gpt-oss-120b',
           choices: [{
             index: 0,
-            message: { role: 'assistant', content: 'FreeLLMAPI answered from ChatGPT.' },
+            message: { role: 'assistant', content: 'MyFreeAPI answered from ChatGPT.' },
             finish_reason: 'stop',
           }],
           usage: { prompt_tokens: 9, completion_tokens: 6, total_tokens: 15 },
@@ -269,8 +269,8 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
       const { body } = await rpc({
         jsonrpc: '2.0', id: 71, method: 'tools/call',
         params: {
-          name: 'ask_freellmapi',
-          arguments: { prompt: 'Answer this through FreeLLMAPI.', temperature: 0, max_tokens: 64 },
+          name: 'ask_myfreeapi',
+          arguments: { prompt: 'Answer this through MyFreeAPI.', temperature: 0, max_tokens: 64 },
         },
       });
 
@@ -278,14 +278,14 @@ describe('MCP server (/mcp, stateless Streamable HTTP)', () => {
       const data = toolResultJson(body);
       expect(body.result.structuredContent).toEqual(data);
       expect(data).toMatchObject({
-        answer: 'FreeLLMAPI answered from ChatGPT.',
+        answer: 'MyFreeAPI answered from ChatGPT.',
         requested_model: 'auto',
         finish_reason: 'stop',
         usage: { prompt_tokens: 9, completion_tokens: 6, total_tokens: 15 },
         cache: 'OFF',
       });
       expect(data.model).toBeTruthy();
-      expect(data.routed_via).toContain('groq');
+      expect(data.routed_via).toContain('qiniu');
       expect(data.execution_id).toBeTruthy();
     } finally {
       vi.restoreAllMocks();

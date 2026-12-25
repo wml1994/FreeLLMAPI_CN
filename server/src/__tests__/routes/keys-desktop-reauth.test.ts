@@ -47,7 +47,7 @@ async function addKey(): Promise<number> {
   const res = await fetch(`http://127.0.0.1:${addr.port}/api/keys`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ platform: 'groq', key: 'gsk_the_real_secret' }),
+    body: JSON.stringify({ platform: 'qiniu', key: 'gsk_the_real_secret' }),
   });
   const body = await res.json() as { id: number };
   server.close();

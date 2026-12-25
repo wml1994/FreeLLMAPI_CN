@@ -58,7 +58,7 @@ function addModel(modelId: string, priority: number): number {
       rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget,
       context_window, enabled, supports_vision, supports_tools
     )
-    VALUES ('groq', ?, ?, ?, ?, 'Small', NULL, NULL, NULL, NULL, '~1M', 128000, 1, 0, 1)
+    VALUES ('qiniu', ?, ?, ?, ?, 'Small', NULL, NULL, NULL, NULL, '~1M', 128000, 1, 0, 1)
   `).run(modelId, `Disabled Routing ${modelId}`, priority, priority);
   const id = Number(inserted.lastInsertRowid);
   db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, ?, 1)').run(id, priority);
@@ -74,7 +74,7 @@ function mockUpstream() {
   const origFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const u = typeof url === 'string' ? url : url.toString();
-    if (u.includes('api.groq.com')) {
+    if (u.includes('api.qnaigc.com')) {
       return {
         ok: true,
         status: 200,
@@ -116,7 +116,7 @@ beforeEach(() => {
   db.prepare('DELETE FROM profile_models').run();
   db.prepare('DELETE FROM fallback_config').run();
   db.prepare('DELETE FROM models').run();
-  addKey('groq');
+  addKey('qiniu');
   alphaId = addModel('alpha-model', 1);
   addModel('beta-model', 2);
   mockUpstream();

@@ -21,7 +21,7 @@
 // droplist entry is one line to add.
 
 import { z } from 'zod';
-import type { Platform } from '@freellmapi/shared/types.js';
+import type { Platform } from '@myfreeapi/shared/types.js';
 import { getSetting } from '../db/index.js';
 
 // OpenAI's request-side reasoning knob. Wire values as of the current OpenAI
@@ -250,87 +250,11 @@ export interface PlatformParamPolicy {
 // silently no-op'ing the policy; the string-typed accessors below cast at the
 // boundary since routes carry platform ids as plain strings.
 export const PLATFORM_PARAM_POLICIES: Partial<Record<Platform, PlatformParamPolicy>> = {
-  jamai: { drop: ['top_k', 'min_p', 'seed', 'repetition_penalty', 'logprobs', 'top_logprobs', 'response_format'] },
-  // Inferbase Free managed inference rejects output budgets above 1,024.
-  // Match the documented upstream ceiling, not a new application quota.
-  inferbase: { defaultMaxTokens: 1024, maxTokensCap: 1024 },
-  // Gizmo rejects all unlisted fields; reflect its text-only API in discovery
-  // as well as the adapter. This is the upstream ceiling, not a new quota.
-  gizmo: { drop: [...EXTENDED_SAMPLING_KEYS], defaultMaxTokens: 1024, maxTokensCap: 32768 },
-  // Moondream maps reasoning effort to a boolean and max_tokens to
-  // max_completion_tokens. 4096 is the documented upstream output ceiling.
-  moondream: {
-    drop: ['top_k', 'min_p', 'seed', 'presence_penalty', 'frequency_penalty', 'repetition_penalty', 'logit_bias', 'logprobs', 'top_logprobs', 'response_format'],
-    maxTokensCap: 4096,
-  },
-  // ACLIDE uses Responses; these Chat Completions parameters have no mapping.
-  aclide: {
-    drop: ['top_k', 'min_p', 'seed', 'presence_penalty', 'frequency_penalty', 'repetition_penalty', 'logit_bias', 'logprobs', 'top_logprobs'],
-  },
-  // Sail's stable Responses API accepts temperature/top_p, JSON Schema output,
-  // tools and reasoning effort. The remaining Chat Completions knobs are not
-  // supported and are intentionally omitted by the dedicated adapter.
-  sail: {
-    drop: ['top_k', 'min_p', 'seed', 'presence_penalty', 'frequency_penalty', 'repetition_penalty', 'logit_bias', 'logprobs', 'top_logprobs'],
-    jsonObjectToSchema: true,
-  },
-  // Mistral's API is strict (422 on unknown body keys) and names its seed
-  // `random_seed`. It has no top_k/min_p/logit_bias/logprobs equivalents, and
-  // no reasoning_effort (Magistral's reasoning has no request-side knob).
-  mistral: {
-    drop: ['top_k', 'min_p', 'repetition_penalty', 'logit_bias', 'logprobs', 'top_logprobs', 'reasoning_effort'],
-    rename: { seed: 'random_seed' },
-  },
-  // Groq documents logprobs / top_logprobs / logit_bias as unsupported and
-  // rejects requests that include them. Its reasoning_effort enum is the plain
-  // low/medium/high one: 'none' and 'minimal' are rejected with a 400
-  // ("must be one of low, medium, or high", observed on openai/gpt-oss-120b),
-  // which cost the request a fallback hop onto another platform's copy of the
-  // same model. Clamped rather than dropped so the knob still arrives, at the
-  // weakest setting Groq accepts.
-  groq: {
-    drop: ['logprobs', 'top_logprobs', 'logit_bias'],
-    reasoningEfforts: ['low', 'medium', 'high'],
-  },
-  // Gemini's generationConfig has no equivalents for these; the adapter
-  // translates the rest natively (topK, seed, penalties, responseSchema, and
-  // reasoning_effort → thinkingConfig — see toGeminiExtendedConfig).
-  google: { drop: ['min_p', 'repetition_penalty', 'logit_bias', 'logprobs', 'top_logprobs'] },
-  // Cohere's OpenAI-compat endpoint covers seed/penalties/response_format;
-  // the rest (incl. reasoning_effort — Cohere's own knob is a non-OpenAI
-  // `thinking` object) have no mapping there.
-  cohere: { drop: ['top_k', 'min_p', 'repetition_penalty', 'logit_bias', 'logprobs', 'top_logprobs', 'reasoning_effort'] },
-  // Workers AI's OpenAI-compat endpoint parses a known subset; send only what
-  // it understands. It also applies a small server-side max_tokens default
-  // when the request omits one, so an SDK client that never sets max_tokens
-  // (the common case) sees answers stop a couple of seconds in — reported on
-  // @cf/openai/gpt-oss-120b, where the model's own reasoning trace eats the
-  // default before any visible text lands (#553). 8192 is the floor we send
-  // instead: generous for a chat turn plus reasoning, and small enough to fit
-  // inside the smallest context window in the Workers AI catalog (24K on
-  // @cf/meta/llama-3.3-70b-instruct-fp8-fast) with room left for the prompt.
-  cloudflare: {
-    drop: ['min_p', 'logit_bias', 'logprobs', 'top_logprobs', 'reasoning_effort'],
-    defaultMaxTokens: 8192,
-  },
-  // Radeon Cloud silently drops these fields. Keep reasoning_effort within the
-  // common subset of its current shared roster (Qwen: low/medium; DeepSeek is
-  // broader) so either model receives a supported value.
-  radeon: {
-    drop: ['top_k', 'min_p', 'seed', 'repetition_penalty', 'logit_bias', 'logprobs', 'top_logprobs'],
-    reasoningEfforts: ['low', 'medium'],
-    jsonSchemaToObject: true,
-  },
-  // AI Horde builds its own payload format; none of the extended set maps.
-  aihorde: { drop: [...EXTENDED_SAMPLING_KEYS] },
-  // Kilo's anonymous gateway 400s ("Provider returned error") whenever
-  // response_format is present — observed live 2026-07-11; seed passes fine.
-  // Dropping it also makes structured-output routing skip kilo entirely.
-  kilo: { drop: ['response_format'] },
-  // Reka supports json_schema but rejects json_object (live 2026-07-11);
-  // upgraded on the wire instead of dropped.
-  reka: { jsonObjectToSchema: true },
+  // Empty: the per-platform sampling policies belonged to foreign platforms
+  // that were removed with the foreign provider roster. Domestic platforms
+  // accept the standard OpenAI-compatible parameter set.
 };
+
 
 // The permissive schema a json_object request is upgraded to on platforms
 // that only accept json_schema (any JSON object satisfies it). The empty
@@ -452,8 +376,6 @@ export function platformDropsResponseFormat(platform: string): boolean {
  *  every surface supports, plus tools when the model does, minus the
  *  platform's droplist. */
 export function supportedParametersFor(platform: string, caps: { tools?: boolean } = {}): string[] {
-  // Unlike the generic base set, Moondream has neither stop nor tools.
-  if (platform === 'moondream') return ['temperature', 'top_p', 'max_tokens', 'max_completion_tokens', 'stream', 'reasoning_effort'];
   const policy = PLATFORM_PARAM_POLICIES[platform as Platform];
   const dropped = new Set<string>(policy?.drop ?? []);
   const params = [
@@ -462,7 +384,7 @@ export function supportedParametersFor(platform: string, caps: { tools?: boolean
   ];
   if (caps.tools) {
     params.push('tools', 'tool_choice');
-    if (platform !== 'jamai') params.push('parallel_tool_calls');
+    params.push('parallel_tool_calls');
   }
   return params;
 }
@@ -475,4 +397,10 @@ export function supportedParametersForPlatforms(platforms: string[], caps: { too
   const [first, ...rest] = platforms.map(p => supportedParametersFor(p, caps));
   const restSets = rest.map(list => new Set(list));
   return first.filter(param => restSets.every(s => s.has(param)));
+}
+
+/** Cap the number of stop sequences forwarded upstream (at most 4). */
+export function providerSafeStop(stop: string | string[] | undefined): string | string[] | undefined {
+  if (!Array.isArray(stop)) return stop;
+  return stop.slice(0, 4);
 }

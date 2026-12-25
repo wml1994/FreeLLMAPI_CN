@@ -1,9 +1,8 @@
 import { useEffect, useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react'
 import { Liquid } from 'liquid-gooey'
-import { ArrowUp, Globe, Paperclip, Plus } from 'lucide-react'
+import { ArrowUp, Paperclip, Plus } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Switch } from '@/components/ui/switch'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DictationButton, type DictationButtonProps, type DictationPhase } from './dictation-button'
 import { DictationWave } from './dictation-wave'
 import {
@@ -48,11 +47,10 @@ export interface LiquidComposerProps {
   dictation: Pick<DictationButtonProps, 'onUnavailable' | 'model' | 'apiKey' | 'onText'>
   /** The web search switch in the + menu (#1174). While it is on, the + turns
    *  blue with a small dot instead of a chip in the field, so the input stays clear. */
-  webSearch?: { enabled: boolean; available: boolean; label: string; unavailableHint: string; onToggle: (on: boolean) => void }
 }
 
 export function LiquidComposer({
-  inputRef, value, onChange, onKeyDown, onPaste, placeholder, hasContent, loading, onSend, onAttach, labels, dictation, webSearch,
+  inputRef, value, onChange, onKeyDown, onPaste, placeholder, hasContent, loading, onSend, onAttach, labels, dictation,
 }: LiquidComposerProps) {
   // Set from input events; an empty value never counts as grown, so a
   // programmatic clear (send, new chat) drops back to one line by itself.
@@ -96,48 +94,16 @@ export function LiquidComposer({
             <DropdownMenuTrigger
               className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} relative shrink-0 rounded-full text-muted-foreground hover:text-foreground data-popup-open:text-foreground ${grown ? 'mb-0.5' : ''}`}
               disabled={loading}
-              aria-label={webSearch?.enabled ? `${labels.add} · ${webSearch.label}` : labels.add}
-              title={webSearch?.enabled ? `${labels.add} · ${webSearch.label}` : labels.add}
+              aria-label={labels.add}
+              title={labels.add}
             >
-              <Plus className={`size-4 ${webSearch?.enabled ? 'text-sky-600 dark:text-sky-300' : ''}`} />
-              {webSearch?.enabled && (
-                <span
-                  data-testid="web-search-indicator"
-                  className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-sky-500"
-                />
-              )}
+              <Plus className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-56">
               <DropdownMenuItem onClick={onAttach}>
                 <Paperclip />
                 {labels.attach}
               </DropdownMenuItem>
-              {webSearch && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    closeOnClick={false}
-                    disabled={!webSearch.available}
-                    onClick={() => webSearch.onToggle(!webSearch.enabled)}
-                    title={webSearch.available ? undefined : webSearch.unavailableHint}
-                    aria-checked={webSearch.enabled}
-                    role="menuitemcheckbox"
-                  >
-                    <Globe />
-                    <span className="flex-1">{webSearch.label}</span>
-                    <Switch
-                      size="sm"
-                      checked={webSearch.enabled}
-                      tabIndex={-1}
-                      aria-hidden
-                      className="pointer-events-none"
-                    />
-                  </DropdownMenuItem>
-                  {!webSearch.available && (
-                    <p className="px-1.5 pt-0.5 pb-1 text-[11px] leading-snug text-muted-foreground">{webSearch.unavailableHint}</p>
-                  )}
-                </>
-              )}
             </DropdownMenuContent>
           </DropdownMenu>
           {/* While the mic is open the field shows the voice, not the text:

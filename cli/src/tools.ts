@@ -98,7 +98,7 @@ function claude(ctx: GenerateContext): Generation {
           ? ` Your largest tool-capable model takes ${larger}; add --context-window max to use it`
             + ` (prompts above ${window} then go only to those larger models).`
           : ''),
-      'For zero-persistence credentials, prefer: freellmapi launch',
+      'For zero-persistence credentials, prefer: myfreeapi launch',
     ],
   };
 }
@@ -109,11 +109,11 @@ function codex(ctx: GenerateContext): Generation {
   const model = primaryModel(ctx.models, ctx.requestedModelId);
   const compact = Math.max(16_000, Math.floor(contextWindow(model) * 0.9));
   const providerTable = [
-    '[model_providers.freellmapi]',
-    'name = "FreeLLMAPI"',
+    '[model_providers.myfreeapi]',
+    'name = "MyFreeAPI"',
     `base_url = ${JSON.stringify(v1Url(ctx.url))}`,
     'wire_api = "responses"',
-    'env_key = "FREELLMAPI_API_KEY"',
+    'env_key = "MYFREEAPI_API_KEY"',
     'requires_openai_auth = false',
   ];
   // Codex reads exactly one file, ~/.codex/config.toml. Named profiles are
@@ -121,25 +121,25 @@ function codex(ctx: GenerateContext): Generation {
   // `codex --profile NAME`; separate per-profile files are never read.
   const content = ctx.profile === 'default'
     ? [
-      '# freellmapi:start',
+      '# myfreeapi:start',
       `model = ${JSON.stringify(model.id)}`,
-      'model_provider = "freellmapi"',
+      'model_provider = "myfreeapi"',
       `model_context_window = ${contextWindow(model)}`,
       `model_auto_compact_token_limit = ${compact}`,
       'tool_output_token_limit = 20000',
       '',
       ...providerTable,
-      '# freellmapi:end',
+      '# myfreeapi:end',
       '',
     ]
     : [
-      '# freellmapi:start',
+      '# myfreeapi:start',
       ...providerTable,
       '',
       `[profiles.${/^[A-Za-z0-9_-]+$/.test(ctx.profile) ? ctx.profile : JSON.stringify(ctx.profile)}]`,
       `model = ${JSON.stringify(model.id)}`,
-      'model_provider = "freellmapi"',
-      '# freellmapi:end',
+      'model_provider = "myfreeapi"',
+      '# myfreeapi:end',
       '',
     ];
   return {
@@ -149,7 +149,7 @@ function codex(ctx: GenerateContext): Generation {
       content: content.join('\n'),
     },
     // `env_key` makes Codex fail with "Missing environment variable:
-    // `FREELLMAPI_API_KEY`" whenever the variable is not exported — always the
+    // `MYFREEAPI_API_KEY`" whenever the variable is not exported — always the
     // case for the ChatGPT/Codex desktop app and IDE extensions, which never see
     // shell exports. Codex loads $CODEX_HOME/.env (~/.codex/.env) at startup
     // before resolving `env_key`, so the key lives there, out of config.toml.
@@ -157,7 +157,7 @@ function codex(ctx: GenerateContext): Generation {
       path: envPath,
       format: 'env',
       sensitive: true,
-      content: `FREELLMAPI_API_KEY=${ctx.apiKey}\n`,
+      content: `MYFREEAPI_API_KEY=${ctx.apiKey}\n`,
     }],
     notes: [
       ...clientNotes(ctx.detectedClient ?? detectChatGptClient()),
@@ -211,21 +211,21 @@ function continueDev(ctx: GenerateContext): Generation {
       path: path.join(ctx.homeDir, '.continue', 'config.yaml'),
       format: 'yaml',
       content: [
-        '# freellmapi:start',
-        'name: FreeLLMAPI',
+        '# myfreeapi:start',
+        'name: MyFreeAPI',
         'version: 1.0.0',
         'schema: v1',
         'models:',
-        '  - name: FreeLLMAPI',
+        '  - name: MyFreeAPI',
         '    provider: openai',
         `    model: ${yamlString(model.id)}`,
         `    apiBase: ${yamlString(v1Url(ctx.url))}`,
-        '    apiKey: ${{ secrets.FREELLMAPI_API_KEY }}',
+        '    apiKey: ${{ secrets.MYFREEAPI_API_KEY }}',
         '    capabilities:',
         '      - tool_use',
         '    defaultCompletionOptions:',
         `      contextLength: ${contextWindow(model)}`,
-        '# freellmapi:end',
+        '# myfreeapi:end',
         '',
       ].join('\n'),
     },
@@ -238,7 +238,7 @@ function continueDev(ctx: GenerateContext): Generation {
       path: path.join(ctx.homeDir, '.continue', '.env'),
       format: 'env',
       sensitive: true,
-      content: `FREELLMAPI_API_KEY=${ctx.apiKey}\n`,
+      content: `MYFREEAPI_API_KEY=${ctx.apiKey}\n`,
     }],
     notes: [
       'The key is in ~/.continue/.env (read by the Continue CLI and the IDE extensions); config.yaml references it as a secret.',
@@ -255,11 +255,11 @@ function aider(ctx: GenerateContext): Generation {
       format: 'yaml',
       sensitive: true,
       content: [
-        '# freellmapi:start',
+        '# myfreeapi:start',
         `openai-api-base: ${yamlString(v1Url(ctx.url))}`,
         `openai-api-key: ${yamlString(ctx.apiKey)}`,
         `model: ${yamlString(`openai/${model.id}`)}`,
-        '# freellmapi:end',
+        '# myfreeapi:end',
         '',
       ].join('\n'),
     }],
@@ -278,7 +278,7 @@ function aider(ctx: GenerateContext): Generation {
 //
 // The key goes into OpenCode's own credential store, auth.json under its data
 // dir (`$XDG_DATA_HOME/opencode`, else `~/.local/share/opencode` — on Windows
-// too), keyed by the provider id. It used to travel as `{env:FREELLMAPI_API_KEY}`
+// too), keyed by the provider id. It used to travel as `{env:MYFREEAPI_API_KEY}`
 // in the config, which only works when the process making the request inherits
 // that variable: a PowerShell `$env:` lasts one window, and the OpenCode desktop
 // app never sees a shell export at all. Worse, the unset placeholder resolves to
@@ -291,17 +291,17 @@ function aider(ctx: GenerateContext): Generation {
 // OpenCode 2.4 moved its credentials into its own database and no longer reads
 // auth.json for a custom provider such as ours, so a key there alone left every
 // request on "Invalid API key" (field report, Dec 2026). The key therefore also
-// goes into provider.freellmapi.options.apiKey as a literal value: every
+// goes into provider.myfreeapi.options.apiKey as a literal value: every
 // OpenCode version reads that field, and a literal key (unlike the old env
 // placeholder) never resolves to empty. auth.json is still written for older
 // versions and for `/connect`. Because the config now holds the key, it is
 // written as a sensitive file (0600).
-// OpenCode merges several config files, and a `provider.freellmapi.options`
+// OpenCode merges several config files, and a `provider.myfreeapi.options`
 // key in any of them beats the auth.json key written below: a global
 // opencode.jsonc or config.json, or a project opencode.json in the folder
 // OpenCode starts in ("Launch in terminal" starts it in the home folder). A key
 // typed there by hand earlier (often the fla_ licence key) or an old
-// `{env:FREELLMAPI_API_KEY}` placeholder kept every request on "Invalid API
+// `{env:MYFREEAPI_API_KEY}` placeholder kept every request on "Invalid API
 // key" while Connect reported success. So Connect also clears our provider's
 // apiKey and baseURL from each of those files that sets them; a file that
 // does not exist or does not mention them is left alone.
@@ -317,7 +317,7 @@ export function staleOpencodeOverrides(configHome: string, homeDir: string): str
   return candidates.filter((file) => {
     try {
       if (!existsSync(file)) return false;
-      const options = (parseJsonc(readFileSync(file, 'utf8')) as any)?.provider?.freellmapi?.options;
+      const options = (parseJsonc(readFileSync(file, 'utf8')) as any)?.provider?.myfreeapi?.options;
       return Boolean(options) && typeof options === 'object' && ('apiKey' in options || 'baseURL' in options);
     } catch {
       return false;
@@ -343,11 +343,11 @@ function opencode(ctx: GenerateContext): Generation {
         format: 'json',
         value: {
           $schema: 'https://opencode.ai/config.json',
-          model: `freellmapi/${model.id}`,
+          model: `myfreeapi/${model.id}`,
           provider: {
-            freellmapi: {
+            myfreeapi: {
               npm: '@ai-sdk/openai-compatible',
-              name: 'FreeLLMAPI',
+              name: 'MyFreeAPI',
               options: {
                 baseURL: v1Url(ctx.url),
                 apiKey: ctx.apiKey,
@@ -363,19 +363,19 @@ function opencode(ctx: GenerateContext): Generation {
         format: 'json',
         sensitive: true,
         value: {
-          freellmapi: { type: 'api', key: ctx.apiKey },
+          myfreeapi: { type: 'api', key: ctx.apiKey },
         },
       },
       ...staleOpencodeOverrides(configHome, ctx.homeDir).map((file) => ({
         path: file,
         format: 'json' as const,
-        value: { provider: { freellmapi: { options: { apiKey: undefined, baseURL: undefined } } } },
+        value: { provider: { myfreeapi: { options: { apiKey: undefined, baseURL: undefined } } } },
       })),
     ],
     notes: [
       'The key is stored in OpenCode\'s config and auth.json, so it works with old and new OpenCode versions (CLI or desktop app) and needs no environment variable.',
-      'If you start OpenCode inside a project folder that has its own opencode.json with a freellmapi entry, remove that entry: it overrides this setup.',
-      `freellmapi/${model.id} is now the default model.`,
+      'If you start OpenCode inside a project folder that has its own opencode.json with a myfreeapi entry, remove that entry: it overrides this setup.',
+      `myfreeapi/${model.id} is now the default model.`,
     ],
   };
 }
@@ -400,15 +400,15 @@ function goose(ctx: GenerateContext): Generation {
         path: path.join(
           dir,
           'custom_providers',
-          'freellmapi.json',
+          'myfreeapi.json',
         ),
         format: 'json',
         value: {
-          name: 'freellmapi',
+          name: 'myfreeapi',
           engine: 'openai',
-          display_name: 'FreeLLMAPI',
-          description: 'FreeLLMAPI OpenAI-compatible gateway',
-          api_key_env: 'FREELLMAPI_API_KEY',
+          display_name: 'MyFreeAPI',
+          description: 'MyFreeAPI OpenAI-compatible gateway',
+          api_key_env: 'MYFREEAPI_API_KEY',
           base_url: v1Url(ctx.url),
           models,
           supports_streaming: true,
@@ -421,15 +421,15 @@ function goose(ctx: GenerateContext): Generation {
         path: path.join(dir, 'config.yaml'),
         format: 'yaml',
         content: [
-          '# freellmapi:start',
-          'GOOSE_PROVIDER: freellmapi',
+          '# myfreeapi:start',
+          'GOOSE_PROVIDER: myfreeapi',
           `GOOSE_MODEL: ${yamlString(model.id)}`,
-          '# freellmapi:end',
+          '# myfreeapi:end',
           '',
         ].join('\n'),
       },
     ],
-    notes: ['Export FREELLMAPI_API_KEY before starting Goose.'],
+    notes: ['Export MYFREEAPI_API_KEY before starting Goose.'],
   };
 }
 
@@ -444,7 +444,7 @@ function qwen(ctx: GenerateContext): Generation {
   const models = [model, ...roster.filter(entry => entry.id !== model.id)].map(entry => ({
     id: entry.id,
     name: entry.name ?? entry.id,
-    envKey: 'FREELLMAPI_API_KEY',
+    envKey: 'MYFREEAPI_API_KEY',
     baseUrl: v1Url(ctx.url),
     generationConfig: {
       contextWindowSize: contextWindow(entry),
@@ -470,7 +470,7 @@ function qwen(ctx: GenerateContext): Generation {
         path: path.join(dir, '.env'),
         format: 'env',
         sensitive: true,
-        content: `FREELLMAPI_API_KEY=${ctx.apiKey}\n`,
+        content: `MYFREEAPI_API_KEY=${ctx.apiKey}\n`,
       },
     ],
     notes: [
@@ -490,8 +490,8 @@ function qwen(ctx: GenerateContext): Generation {
 // ~/.vscode-mock/global-storage/global-state.json.
 function roo(ctx: GenerateContext): Generation {
   const model = primaryModel(ctx.models, ctx.requestedModelId);
-  const importPath = path.join(ctx.homeDir, '.roo', 'freellmapi.json');
-  const cliImportPath = path.join(ctx.homeDir, '.roo', 'freellmapi-cli.json');
+  const importPath = path.join(ctx.homeDir, '.roo', 'myfreeapi.json');
+  const cliImportPath = path.join(ctx.homeDir, '.roo', 'myfreeapi-cli.json');
   const cliProfile = {
     apiProvider: 'openrouter',
     openRouterBaseUrl: v1Url(ctx.url),
@@ -506,9 +506,9 @@ function roo(ctx: GenerateContext): Generation {
         sensitive: true,
         value: {
           providerProfiles: {
-            currentApiConfigName: 'freellmapi',
+            currentApiConfigName: 'myfreeapi',
             apiConfigs: {
-              freellmapi: {
+              myfreeapi: {
                 apiProvider: 'openai',
                 openAiBaseUrl: v1Url(ctx.url),
                 openAiApiKey: ctx.apiKey,
@@ -520,7 +520,7 @@ function roo(ctx: GenerateContext): Generation {
                   supportsPromptCache: false,
                 },
               },
-              'freellmapi-cli': cliProfile,
+              'myfreeapi-cli': cliProfile,
             },
           },
           globalSettings: {},
@@ -532,8 +532,8 @@ function roo(ctx: GenerateContext): Generation {
         sensitive: true,
         value: {
           providerProfiles: {
-            currentApiConfigName: 'freellmapi-cli',
-            apiConfigs: { 'freellmapi-cli': cliProfile },
+            currentApiConfigName: 'myfreeapi-cli',
+            apiConfigs: { 'myfreeapi-cli': cliProfile },
           },
           globalSettings: {},
         },
@@ -549,7 +549,7 @@ function roo(ctx: GenerateContext): Generation {
       },
     ],
     notes: [
-      `VS Code: add "roo-cline.autoImportSettingsPath": "${importPath}" to settings.json and reload (or Roo Settings → Import); the freellmapi profile becomes current.`,
+      `VS Code: add "roo-cline.autoImportSettingsPath": "${importPath}" to settings.json and reload (or Roo Settings → Import); the myfreeapi profile becomes current.`,
       `Roo CLI: merge {"roo-cline.autoImportSettingsPath": "${cliImportPath}"} into ~/.vscode-mock/global-storage/global-state.json (create it if missing), then:`,
       `  export OPENROUTER_API_KEY=<unified-key>   # the CLI refuses to start without it, even with the key in the profile`,
       `  roo -m ${model.id} "Say hello"            # -m is required: the CLI's built-in default model shadows cli-settings.json`,
@@ -583,7 +583,7 @@ function kilo(ctx: GenerateContext): Generation {
         provider: {
           'openai-compatible': {
             options: {
-              apiKey: '{env:FREELLMAPI_API_KEY}',
+              apiKey: '{env:MYFREEAPI_API_KEY}',
               baseURL: v1Url(ctx.url),
             },
             models,
@@ -592,7 +592,7 @@ function kilo(ctx: GenerateContext): Generation {
       },
     }],
     notes: [
-      'Export FREELLMAPI_API_KEY before starting Kilo; global config is trusted for {env:…} expansion.',
+      'Export MYFREEAPI_API_KEY before starting Kilo; global config is trusted for {env:…} expansion.',
       `One-shot check: kilo run "Say hello" — openai-compatible/${model.id} is the default model.`,
     ],
   };
@@ -626,23 +626,23 @@ function crush(ctx: GenerateContext): Generation {
       value: {
         $schema: 'https://charm.land/crush.json',
         models: {
-          large: { provider: 'freellmapi', model: model.id },
-          small: { provider: 'freellmapi', model: model.id },
+          large: { provider: 'myfreeapi', model: model.id },
+          small: { provider: 'myfreeapi', model: model.id },
         },
         providers: {
-          freellmapi: {
-            name: 'FreeLLMAPI',
+          myfreeapi: {
+            name: 'MyFreeAPI',
             type: 'openai-compat',
             base_url: v1Url(ctx.url),
-            api_key: '$FREELLMAPI_API_KEY',
+            api_key: '$MYFREEAPI_API_KEY',
             models,
           },
         },
       },
     }],
     notes: [
-      'Export FREELLMAPI_API_KEY before starting Crush.',
-      `freellmapi/${model.id} is now the large and small model.`,
+      'Export MYFREEAPI_API_KEY before starting Crush.',
+      `myfreeapi/${model.id} is now the large and small model.`,
     ],
   };
 }
@@ -666,8 +666,8 @@ function dsh(ctx: GenerateContext): Generation {
   // name it) and must be lowercase; a named profile becomes a second route
   // beside the default one rather than replacing it.
   const route = ctx.profile === 'default'
-    ? 'freellmapi'
-    : `freellmapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+    ? 'myfreeapi'
+    : `myfreeapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
   const roster = catalogModels(ctx.models);
   const entries = [model, ...roster.filter(entry => entry.id !== model.id)]
     .map(entry => ({
@@ -680,8 +680,8 @@ function dsh(ctx: GenerateContext): Generation {
     'llm-pi-ai': {
       providers: {
         [route]: {
-          displayName: ctx.profile === 'default' ? 'FreeLLMAPI' : `FreeLLMAPI (${ctx.profile})`,
-          apiKeyEnv: 'FREELLMAPI_API_KEY',
+          displayName: ctx.profile === 'default' ? 'MyFreeAPI' : `MyFreeAPI (${ctx.profile})`,
+          apiKeyEnv: 'MYFREEAPI_API_KEY',
           api: 'openai-completions',
           baseURL: v1Url(ctx.url),
           models: entries,
@@ -715,7 +715,7 @@ function dsh(ctx: GenerateContext): Generation {
         path: path.join(home, '.env'),
         format: 'env',
         sensitive: true,
-        content: `FREELLMAPI_API_KEY=${ctx.apiKey}\n`,
+        content: `MYFREEAPI_API_KEY=${ctx.apiKey}\n`,
       },
       { path: path.join(home, 'cordis.patch.yml'), format: 'yaml-entries', value: settings },
     ],
@@ -753,7 +753,7 @@ function mimo(ctx: GenerateContext): Generation {
       process.env.XDG_CONFIG_HOME?.trim() || path.join(ctx.homeDir, '.config'),
       'mimocode',
     );
-  // The default model is named as `freellmapi/<id>`, so it has to exist in the
+  // The default model is named as `myfreeapi/<id>`, so it has to exist in the
   // provider's own `models` map — `auto`, the usual default, is filtered out
   // of the plain catalog roster, so put the chosen model back at the front.
   const roster = catalogModels(ctx.models);
@@ -770,23 +770,23 @@ function mimo(ctx: GenerateContext): Generation {
       value: {
         $schema: 'https://mimo.xiaomi.com/mimocode/config.json',
         provider: {
-          freellmapi: {
+          myfreeapi: {
             npm: '@ai-sdk/openai-compatible',
-            name: 'FreeLLMAPI',
+            name: 'MyFreeAPI',
             options: {
               baseURL: v1Url(ctx.url),
-              apiKey: '{env:FREELLMAPI_API_KEY}',
+              apiKey: '{env:MYFREEAPI_API_KEY}',
             },
             models: modelEntries,
           },
         },
-        model: `freellmapi/${model.id}`,
+        model: `myfreeapi/${model.id}`,
       },
     }],
     notes: [
       'Install MiMo Code with: curl -fsSL https://mimo.xiaomi.com/install | bash',
-      'Export FREELLMAPI_API_KEY before starting MiMo Code.',
-      `Start it with \`mimo\` — freellmapi/${model.id} is the default model.`,
+      'Export MYFREEAPI_API_KEY before starting MiMo Code.',
+      `Start it with \`mimo\` — myfreeapi/${model.id} is the default model.`,
       'One-shot check: mimo run "Say hello"',
     ],
   };
@@ -800,10 +800,10 @@ function mimo(ctx: GenerateContext): Generation {
 // gateway with a per-user live catalog is. `api: openai-completions` is the
 // adapter for a /v1/chat/completions backend; OpenClaw already strips the
 // developer role and attribution headers for a custom origin, so no `compat`
-// switches are needed. The key travels as `${FREELLMAPI_API_KEY}`, OpenClaw's
+// switches are needed. The key travels as `${MYFREEAPI_API_KEY}`, OpenClaw's
 // own env substitution, and the value lands in $OPENCLAW_STATE_DIR/.env (0600),
 // the global env file OpenClaw loads on its own — so the route works with
-// nothing exported. The default model is `freellmapi/<id>` under
+// nothing exported. The default model is `myfreeapi/<id>` under
 // `agents.defaults.model.primary`; the patch keeps any `fallbacks` already
 // declared beside it.
 function openclawStateDir(homeDir: string): string {
@@ -820,8 +820,8 @@ function openclaw(ctx: GenerateContext): Generation {
   // by session state, so it is permanent; a named profile becomes a second
   // provider beside the default one rather than replacing it.
   const provider = ctx.profile === 'default'
-    ? 'freellmapi'
-    : `freellmapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+    ? 'myfreeapi'
+    : `myfreeapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
   const roster = catalogModels(ctx.models);
   const entries = [model, ...roster.filter(entry => entry.id !== model.id)]
     .map(entry => ({
@@ -846,7 +846,7 @@ function openclaw(ctx: GenerateContext): Generation {
             providers: {
               [provider]: {
                 baseUrl: v1Url(ctx.url),
-                apiKey: '${FREELLMAPI_API_KEY}',
+                apiKey: '${MYFREEAPI_API_KEY}',
                 api: 'openai-completions',
                 // OpenClaw attaches its own `openclaw/<version>` identity only
                 // to endpoints it recognises; a custom origin gets the bare
@@ -864,7 +864,7 @@ function openclaw(ctx: GenerateContext): Generation {
         path: path.join(stateDir, '.env'),
         format: 'env',
         sensitive: true,
-        content: `FREELLMAPI_API_KEY=${ctx.apiKey}\n`,
+        content: `MYFREEAPI_API_KEY=${ctx.apiKey}\n`,
       },
     ],
     notes: [
@@ -883,7 +883,7 @@ function openclaw(ctx: GenerateContext): Generation {
 // endpoint: OPENAI_BASE_URL is deliberately ignored for anything but
 // api.openai.com, and OPENAI_API_KEY is only sent to OpenAI hosts. So the
 // gateway goes into the `model` block as `provider: custom` with `base_url`,
-// and the key travels as `api_key: "${FREELLMAPI_API_KEY}"` — Hermes's own
+// and the key travels as `api_key: "${MYFREEAPI_API_KEY}"` — Hermes's own
 // substitution — with the value in $HERMES_HOME/.env (0600), the file Hermes
 // loads on its own, so nothing needs exporting. A fresh install ships
 // `model: ""` (a "not configured" sentinel); replacing it with the mapping is
@@ -896,7 +896,7 @@ function hermes(ctx: GenerateContext): Generation {
   const home = process.env.HERMES_HOME?.trim() || (process.platform === 'win32'
     ? path.join(process.env.LOCALAPPDATA || path.join(ctx.homeDir, 'AppData', 'Local'), 'hermes')
     : path.join(ctx.homeDir, '.hermes'));
-  const provider = `freellmapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+  const provider = `myfreeapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
   // Hermes only identifies itself to hosts it knows; a custom endpoint gets the
   // bare openai-python user agent. `default_headers` is its documented way to
   // override that, and it is what lets the gateway's analytics name the client.
@@ -907,7 +907,7 @@ function hermes(ctx: GenerateContext): Generation {
         provider: 'custom',
         default: model.id,
         base_url: v1Url(ctx.url),
-        api_key: '${FREELLMAPI_API_KEY}',
+        api_key: '${MYFREEAPI_API_KEY}',
         api_mode: 'chat_completions',
         context_length: contextWindow(model),
         default_headers: headers,
@@ -920,9 +920,9 @@ function hermes(ctx: GenerateContext): Generation {
     : {
       providers: {
         [provider]: {
-          name: `FreeLLMAPI (${ctx.profile})`,
+          name: `MyFreeAPI (${ctx.profile})`,
           api: v1Url(ctx.url),
-          api_key: '${FREELLMAPI_API_KEY}',
+          api_key: '${MYFREEAPI_API_KEY}',
           transport: 'chat_completions',
           default_model: model.id,
           context_length: contextWindow(model),
@@ -937,7 +937,7 @@ function hermes(ctx: GenerateContext): Generation {
         path: path.join(home, '.env'),
         format: 'env',
         sensitive: true,
-        content: `FREELLMAPI_API_KEY=${ctx.apiKey}\n`,
+        content: `MYFREEAPI_API_KEY=${ctx.apiKey}\n`,
       },
     ],
     notes: [
@@ -967,8 +967,8 @@ function pi(ctx: GenerateContext): Generation {
   const model = primaryModel(ctx.models, ctx.requestedModelId);
   const dir = piAgentDir(ctx.homeDir);
   const provider = ctx.profile === 'default'
-    ? 'freellmapi'
-    : `freellmapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+    ? 'myfreeapi'
+    : `myfreeapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
   const roster = catalogModels(ctx.models);
   const entries = [model, ...roster.filter(entry => entry.id !== model.id)]
     .map(entry => ({
@@ -989,7 +989,7 @@ function pi(ctx: GenerateContext): Generation {
     value: {
       providers: {
         [provider]: {
-          name: ctx.profile === 'default' ? 'FreeLLMAPI' : `FreeLLMAPI (${ctx.profile})`,
+          name: ctx.profile === 'default' ? 'MyFreeAPI' : `MyFreeAPI (${ctx.profile})`,
           baseUrl: v1Url(ctx.url),
           api: 'openai-completions',
           apiKey: ctx.apiKey,
@@ -1046,8 +1046,8 @@ function reasonix(ctx: GenerateContext): Generation {
   // A provider name is what every `provider/model` ref and saved session points
   // at, so a named profile becomes a second entry rather than replacing it.
   const provider = ctx.profile === 'default'
-    ? 'freellmapi'
-    : `freellmapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+    ? 'myfreeapi'
+    : `myfreeapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
   const roster = catalogModels(ctx.models);
   const models = [model, ...roster.filter(entry => entry.id !== model.id)].map(entry => entry.id);
   return {
@@ -1059,12 +1059,12 @@ function reasonix(ctx: GenerateContext): Generation {
           ...(ctx.profile === 'default' ? [`default_model = ${JSON.stringify(`${provider}/${model.id}`)}`, ''] : []),
           '[[providers]]',
           `name = ${JSON.stringify(provider)}`,
-          `display_name = ${JSON.stringify(ctx.profile === 'default' ? 'FreeLLMAPI' : `FreeLLMAPI (${ctx.profile})`)}`,
+          `display_name = ${JSON.stringify(ctx.profile === 'default' ? 'MyFreeAPI' : `MyFreeAPI (${ctx.profile})`)}`,
           'kind = "openai"',
           `base_url = ${JSON.stringify(v1Url(ctx.url))}`,
           `models = [${models.map(id => JSON.stringify(id)).join(', ')}]`,
           `default = ${JSON.stringify(model.id)}`,
-          'api_key_env = "FREELLMAPI_API_KEY"',
+          'api_key_env = "MYFREEAPI_API_KEY"',
           `context_window = ${contextWindow(model)}`,
           // Without a price Reasonix bills unknown models at a guessed rate;
           // the gateway's models are free.
@@ -1075,7 +1075,7 @@ function reasonix(ctx: GenerateContext): Generation {
         path: path.join(home, '.env'),
         format: 'env',
         sensitive: true,
-        content: `FREELLMAPI_API_KEY=${ctx.apiKey}\n`,
+        content: `MYFREEAPI_API_KEY=${ctx.apiKey}\n`,
       },
     ],
     notes: [
@@ -1112,8 +1112,8 @@ function zcode(ctx: GenerateContext): Generation {
   // Like every other generator, a named profile is a second provider entry so
   // both routes coexist in ZCode's model picker.
   const provider = ctx.profile === 'default'
-    ? 'freellmapi'
-    : `freellmapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+    ? 'myfreeapi'
+    : `myfreeapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
   const ids = [model, ...catalogModels(ctx.models).filter(entry => entry.id !== model.id)];
   return {
     files: [{
@@ -1133,7 +1133,7 @@ function zcode(ctx: GenerateContext): Generation {
             providerRules: [{
               providerId: provider,
               templateId: null,
-              providerName: ctx.profile === 'default' ? 'FreeLLMAPI' : `FreeLLMAPI (${ctx.profile})`,
+              providerName: ctx.profile === 'default' ? 'MyFreeAPI' : `MyFreeAPI (${ctx.profile})`,
               enabled: true,
               config: {
                 group: 'standard-personal',
@@ -1191,8 +1191,8 @@ function zeroConfigFile(homeDir: string): string {
 function zero(ctx: GenerateContext): Generation {
   const model = primaryModel(ctx.models, ctx.requestedModelId);
   const provider = ctx.profile === 'default'
-    ? 'freellmapi'
-    : `freellmapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+    ? 'myfreeapi'
+    : `myfreeapi-${ctx.profile.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
   const value: Record<string, unknown> = {
     ...(ctx.profile === 'default' ? { activeProvider: provider } : {}),
     providers: [{
@@ -1201,7 +1201,7 @@ function zero(ctx: GenerateContext): Generation {
       baseURL: v1Url(ctx.url),
       apiKey: ctx.apiKey,
       model: model.id,
-      description: ctx.profile === 'default' ? 'FreeLLMAPI' : `FreeLLMAPI (${ctx.profile})`,
+      description: ctx.profile === 'default' ? 'MyFreeAPI' : `MyFreeAPI (${ctx.profile})`,
     }],
   };
   return {
@@ -1248,10 +1248,10 @@ function dyad(ctx: GenerateContext): Generation {
     files: [],
     notes: [
       'In Dyad open Settings → AI Providers → Add custom provider and enter:',
-      'Provider ID: freellmapi',
-      'Display Name: FreeLLMAPI',
+      'Provider ID: myfreeapi',
+      'Display Name: MyFreeAPI',
       `API Base URL: ${v1Url(ctx.url)}`,
-      `Open the FreeLLMAPI provider, choose Setup API Key, and paste: ${ctx.apiKey || '<unified-key>'}`,
+      `Open the MyFreeAPI provider, choose Setup API Key, and paste: ${ctx.apiKey || '<unified-key>'}`,
       `Under Models choose Add Custom Model with Model ID ${model.id} (or Import Models to pick from the live list).`,
       'Max Output Tokens and Context Window can stay empty. Then pick the model in the chat model picker.',
     ],
@@ -1269,22 +1269,22 @@ function atomcode(ctx: GenerateContext): Generation {
       format: 'toml',
       sensitive: true,
       content: [
-        'default_model = "freellmapi"',
+        'default_model = "myfreeapi"',
         '',
-        '[provider_accounts.freellmapi]',
+        '[provider_accounts.myfreeapi]',
         'provider = "openai"',
         `base_url = ${JSON.stringify(v1Url(ctx.url))}`,
         `api_key = ${JSON.stringify(ctx.apiKey)}`,
         '',
-        '[models.freellmapi]',
-        'account = "freellmapi"',
+        '[models.myfreeapi]',
+        'account = "myfreeapi"',
         `model = ${JSON.stringify(model.id)}`,
         `context_window = ${contextWindow(model)}`,
       ].join('\n'),
     }],
     notes: [
       'AtomCode reads ~/.atomcode/config.toml; unrelated accounts, models and legacy providers are kept.',
-      `default_model now points at [models.freellmapi] with ${model.id} via [provider_accounts.freellmapi].`,
+      `default_model now points at [models.myfreeapi] with ${model.id} via [provider_accounts.myfreeapi].`,
       'Point base_url at the unified /v1 endpoint; api_key is the unified key shown on the Agents page.',
       'One-shot check: atomcode -p "Say hello" (telemetry is on by default: atomcode telemetry disable).',
     ],
@@ -1327,7 +1327,7 @@ const metadata = [
   ['zero', 'Zero', 'code', 'file', 'OpenAI Chat', '/v1', 'setup-zero', 'https://github.com/Twigpine/zero', zero],
   ['dyad', 'Dyad', 'code', 'guide', 'OpenAI Chat', '/v1', 'setup-dyad', 'https://www.dyad.sh/docs', dyad],
   ['cursor', 'Cursor', 'code', 'guide', 'OpenAI Chat', '/v1', 'setup-cursor', 'https://docs.cursor.com', cursor],
-  ['generic', 'Generic OpenAI client', 'agent', 'guide', 'OpenAI Chat', '/v1', 'setup-generic', 'https://github.com/tashfeenahmed/freellmapi', generic],
+  ['generic', 'Generic OpenAI client', 'agent', 'guide', 'OpenAI Chat', '/v1', 'setup-generic', 'https://github.com/tashfeenahmed/myfreeapi', generic],
 ] as const;
 
 export const tools: ToolDefinition[] = metadata.map(([

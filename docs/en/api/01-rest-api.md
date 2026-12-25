@@ -35,7 +35,7 @@ from openai import OpenAI
 
 client = OpenAI(
     base_url="http://localhost:3001/v1",
-    api_key="freellmapi-your-unified-key",
+    api_key="myfreeapi-your-unified-key",
 )
 
 resp = client.chat.completions.create(
@@ -50,7 +50,7 @@ print("Routed via:", resp.headers.get("x-routed-via"))
 
 ```bash
 curl http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "auto",
@@ -72,7 +72,7 @@ These rank **every enabled model**, ignoring your chain order. Common synonyms r
 
 ```bash
 curl http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "auto:fast",
@@ -84,7 +84,7 @@ curl http://localhost:3001/v1/chat/completions \
 
 ```bash
 curl http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "auto:coding",
@@ -108,7 +108,7 @@ Each catalog entry also carries `execution_status`, a live answer to "would a re
 
 ```bash
 curl "http://localhost:3001/v1/models?execution_status=ready" \
-  -H "Authorization: Bearer freellmapi-your-unified-key"
+  -H "Authorization: Bearer myfreeapi-your-unified-key"
 ```
 
 ### Listing only ready models by default
@@ -207,7 +207,7 @@ Decision models answer typed questions about a `state` instead of generating tex
 **Custom decision endpoints (#1777, #2148).** You can point decisions at your own server: in the dashboard, open **Keys → Add key → Custom provider**, pick **Decision**, and set **Format**; or register it with `POST /api/media/custom`, `modality: "decision"`, the server's `baseUrl`, a `model` id, an optional `apiKey`, and `decisionFormat`:
 
 - `"decide"` (the default, and what every endpoint added before #2148 uses): `POST {base_url}/decide` with `{ model, prompt, choices, context }`, one call per question, answered with `{ decision, confidence?, reasoning? }`.
-- `"systemone"`: `POST {base_url}/systemone` with `{ model, state, questions }`, every question in one call, answered with `{ model?, answers, usage? }` in the same shape this endpoint returns. Use it for llama.cpp server, Ollama (0.35.0 and later) and LM Studio decision models, or to chain to another FreeLLMAPI. For LM Studio, the base URL is `http://localhost:1234/v1`.
+- `"systemone"`: `POST {base_url}/systemone` with `{ model, state, questions }`, every question in one call, answered with `{ model?, answers, usage? }` in the same shape this endpoint returns. Use it for llama.cpp server, Ollama (0.35.0 and later) and LM Studio decision models, or to chain to another MyFreeAPI. For LM Studio, the base URL is `http://localhost:1234/v1`.
 
 A reply counts only if it parses as a decision in the chosen format. An HTTP 200 with anything else (LM Studio answers a route it does not serve with 200 and an error body) fails over to the next decision model, and the error says to check the base URL or switch the format. The key check sends the same one-question decision: an endpoint that serves only decisions shows as failing with that message; one that also serves chat models keeps its status and shows the message under the key. A form submitted without `decisionFormat` keeps the stored format of a model already on record. See [Keyless decisions and typed extraction](../../decision-extraction.md) for the `/decide` details.
 
@@ -223,7 +223,7 @@ Gemini SDKs and Gemini CLI can use the native `/v1beta` surface:
 
 ```bash
 curl "http://localhost:3001/v1beta/models/gemini-2.5-flash:generateContent" \
-  -H "x-goog-api-key: freellmapi-your-unified-key" \
+  -H "x-goog-api-key: myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{"contents":[{"role":"user","parts":[{"text":"hello"}]}]}'
 ```
@@ -304,7 +304,7 @@ Image generation also edits images. Send an `image` field with the prompt: one s
 
 ```bash
 curl http://localhost:3001/v1/images/generations \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{"prompt":"make the sky orange","image":"https://example.com/photo.png","response_format":"b64_json"}'
 ```
@@ -328,7 +328,7 @@ HuggingFace models route through the **fal queue** (`router.huggingface.co/fal-a
 
 ```bash
 curl http://localhost:3001/v1/videos/generations \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{"model":"auto","prompt":"a sunrise over a quiet lake","duration":6}' \
   --output video.mp4
@@ -369,11 +369,11 @@ Only hops that already **failed** can appear. The hop actually serving your requ
 
 HTTP headers only carry printable ASCII, so a model id with characters outside that range (a Chinese name from a relay catalog, for example) is percent-encoded in the header — run the value through `decodeURIComponent` (or `urllib.parse.unquote`) to read it back.
 
-The opt-in response cache can be toggled per request with `X-FreeLLM-Cache: on|off` — an exact-match in-memory LRU for identical requests, streaming included (a streamed hit replays the stored SSE verbatim) (canonical SHA-256 keys over the full request, TTL and temperature gates, saved-token stats on the dashboard). Off by default; cache hits consume zero provider quota.
+The opt-in response cache can be toggled per request with `X-MyFree-Cache: on|off` — an exact-match in-memory LRU for identical requests, streaming included (a streamed hit replays the stored SSE verbatim) (canonical SHA-256 keys over the full request, TTL and temperature gates, saved-token stats on the dashboard). Off by default; cache hits consume zero provider quota.
 
-When [prompt compression](../compression/01-compression-pipeline.md) is enabled, `X-FreeLLM-Compress: off|on|lossless|standard|aggressive` can disable or lower the configured mode for one request. It cannot raise the operator's configured mode. The response reports the effective mode and estimated savings, for example `X-FreeLLM-Compress: standard; saved~=1840`.
+When [prompt compression](../compression/01-compression-pipeline.md) is enabled, `X-MyFree-Compress: off|on|lossless|standard|aggressive` can disable or lower the configured mode for one request. It cannot raise the operator's configured mode. The response reports the effective mode and estimated savings, for example `X-MyFree-Compress: standard; saved~=1840`.
 
-`X-FreeLLM-Task-Type: code|chat|auto` tells the router what kind of turn this is, so it can bias the routing weights: `code` trades some of the speed weight for intelligence (a wrong answer costs more than a slow one), `chat` does the reverse. It is a soft preference only — capability gates, the failover chain and the model catalog are untouched, and the shift is 30% of one axis by default. The default is `auto`: tool-bearing requests and messages carrying unambiguous code markers (a fenced block, a declaration, a stack frame, a `file.ts:214` reference) are treated as `code`, and everything else keeps the preset weights exactly as configured. The `fastest`, `reliable` and `custom` routing strategies ignore the header — those are an explicit operator choice about where on the axis to sit.
+`X-MyFree-Task-Type: code|chat|auto` tells the router what kind of turn this is, so it can bias the routing weights: `code` trades some of the speed weight for intelligence (a wrong answer costs more than a slow one), `chat` does the reverse. It is a soft preference only — capability gates, the failover chain and the model catalog are untouched, and the shift is 30% of one axis by default. The default is `auto`: tool-bearing requests and messages carrying unambiguous code markers (a fenced block, a declaration, a stack frame, a `file.ts:214` reference) are treated as `code`, and everything else keeps the preset weights exactly as configured. The `fastest`, `reliable` and `custom` routing strategies ignore the header — those are an explicit operator choice about where on the axis to sit.
 
 How far the shift goes is operator-tunable: `GET /api/settings/task-weight-share` reads the current fraction and `PUT /api/settings/task-weight-share` with `{"share": 0..1}` sets it (default `0.3`). `0` disables the bias while leaving the header itself accepted, and `null` clears the setting back to the default. It takes effect on the next request, with no restart.
 
@@ -391,7 +391,7 @@ print(len(resp.data), "vectors of", len(resp.data[0].embedding), "dims")
 
 ```bash
 curl http://localhost:3001/v1/embeddings \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -d '{"model": "auto", "input": "hello world"}'
 ```
@@ -415,11 +415,11 @@ The default family, per-provider toggles, and priorities live on the dashboard's
 
 ## Anthropic / Claude clients
 
-FreeLLMAPI also speaks Anthropic's Messages API, so anything built for Claude — including **Claude Code** and the official Anthropic SDKs — can run against your free pool. Point the client at your server's **origin** (Anthropic clients append `/v1/messages` themselves) and authenticate with your unified key. Both `x-api-key` and `Authorization: Bearer` are accepted.
+MyFreeAPI also speaks Anthropic's Messages API, so anything built for Claude — including **Claude Code** and the official Anthropic SDKs — can run against your free pool. Point the client at your server's **origin** (Anthropic clients append `/v1/messages` themselves) and authenticate with your unified key. Both `x-api-key` and `Authorization: Bearer` are accepted.
 
 ```bash
 curl http://localhost:3001/v1/messages \
-  -H "x-api-key: freellmapi-your-unified-key" \
+  -H "x-api-key: myfreeapi-your-unified-key" \
   -H "anthropic-version: 2023-06-01" \
   -H "Content-Type: application/json" \
   -d '{
@@ -437,13 +437,13 @@ Claude model names map to your free pool on the **Keys → Anthropic** tab: each
 
 > **Claude model names are routing aliases, not model guarantees.** The request may use a name such as `claude-fable-5-2` or `claude-sonnet-4-5`, but that name only selects the configured family mapping. With the default settings, a free model from your pool writes the answer, not a Claude model from Anthropic. You get a real Claude model only if you add a provider that serves one and pin a family to it on the **Keys → Anthropic** tab. The Anthropic response `model` field reports the actual successful upstream model ID. The `X-Routed-Via` response header reports `<provider>/<actual-model-id>` and remains useful for identifying the provider. On streamed responses with `STREAM_KEEPALIVE_MS` enabled, early ping events may flush headers before a route is selected, so the header may be absent; the `message_start.message.model` field still identifies the actual model. **Recent calls** on the **Analytics** page also records the provider and model.
 
-**Claude Code auto mode (#1589, #2011).** In auto mode, Claude Code asks the server to review tool calls: it sends a `safeguards` request field (type `dangerous_tool_use`) with an `anthropic-beta` value, and reads `safeguard_results` from the reply. Anthropic's server runs that review. FreeLLMAPI routes to non-Anthropic models, so the review cannot run here, and FreeLLMAPI does not invent verdicts.
+**Claude Code auto mode (#1589, #2011).** In auto mode, Claude Code asks the server to review tool calls: it sends a `safeguards` request field (type `dangerous_tool_use`) with an `anthropic-beta` value, and reads `safeguard_results` from the reply. Anthropic's server runs that review. MyFreeAPI routes to non-Anthropic models, so the review cannot run here, and MyFreeAPI does not invent verdicts.
 
 What the gateway does:
 
 - It accepts `safeguards` and `anthropic-beta`, and does not forward them to the OpenAI-compatible upstreams (they reject unknown fields).
 - When a provider returns its own `safeguard_results`, they go back unchanged: top level in a JSON reply, `message_delta.delta` in a stream.
-- When Claude Code asked for the review and no provider answered, the reply carries the protocol's explicit "not supported here" status, `[{"type":"dangerous_tool_use","status":{"type":"unsupported"}}]`. This is not a verdict. Claude Code then checks actions with its own classifier requests, which also come through FreeLLMAPI to your free pool.
+- When Claude Code asked for the review and no provider answered, the reply carries the protocol's explicit "not supported here" status, `[{"type":"dangerous_tool_use","status":{"type":"unsupported"}}]`. This is not a verdict. Claude Code then checks actions with its own classifier requests, which also come through MyFreeAPI to your free pool.
 
 Claude Code still shows the "isn't eligible" notice in that case, and says that a later release removes the fallback. To keep auto mode working unattended, start Claude Code with Anthropic's documented setting for a gateway that cannot run the server-side review:
 
@@ -457,14 +457,14 @@ On Windows PowerShell:
 $env:CLAUDE_CODE_AUTO_MODE_SERVER = "0"
 ```
 
-`freellmapi setup-claude` writes this into the generated `settings.json`, and `freellmapi launch` sets it unless your shell already sets it. With it, Claude Code does not ask the server, does not show the notice, and checks each action with its own classifier requests. Auto mode safety checks and permissions stay on. Those classifier requests go to FreeLLMAPI and use your free providers' allowance; they are not sent to Anthropic. Anthropic documents the variable as temporary ([auto mode classifier billing](https://code.claude.com/docs/en/auto-mode-classifier-billing#make-the-session-eligible)).
+`myfreeapi setup-claude` writes this into the generated `settings.json`, and `myfreeapi launch` sets it unless your shell already sets it. With it, Claude Code does not ask the server, does not show the notice, and checks each action with its own classifier requests. Auto mode safety checks and permissions stay on. Those classifier requests go to MyFreeAPI and use your free providers' allowance; they are not sent to Anthropic. Anthropic documents the variable as temporary ([auto mode classifier billing](https://code.claude.com/docs/en/auto-mode-classifier-billing#make-the-session-eligible)).
 
 **Claude Code** — point it at your server and start it:
 
 *On macOS / Linux (Bash):*
 ```bash
 export ANTHROPIC_BASE_URL=http://localhost:3001
-export ANTHROPIC_AUTH_TOKEN=freellmapi-your-unified-key   # NOT ANTHROPIC_API_KEY
+export ANTHROPIC_AUTH_TOKEN=myfreeapi-your-unified-key   # NOT ANTHROPIC_API_KEY
 export CLAUDE_CODE_AUTO_MODE_SERVER=0   # auto mode: see the note above
 claude
 ```
@@ -472,7 +472,7 @@ claude
 *On Windows (PowerShell):*
 ```powershell
 $env:ANTHROPIC_BASE_URL="http://localhost:3001"
-$env:ANTHROPIC_AUTH_TOKEN="freellmapi-your-unified-key"
+$env:ANTHROPIC_AUTH_TOKEN="myfreeapi-your-unified-key"
 $env:CLAUDE_CODE_AUTO_MODE_SERVER="0"
 claude
 ```
@@ -488,7 +488,7 @@ Authenticate with your unified proxy key (the same `Authorization: Bearer`
 every `/v1` route takes).
 
 ```bash
-curl http://localhost:3001/v1/usage -H "Authorization: Bearer $FREELLMAPI_KEY"
+curl http://localhost:3001/v1/usage -H "Authorization: Bearer $MYFREEAPI_KEY"
 ```
 
 ```json
@@ -616,7 +616,7 @@ time. Each threshold fires once per key per UTC month, so a key cannot flood the
 log. This mirrors LiteLLM's budget alerts and OpenRouter's per-key spend-limit
 alert: the warning arrives while requests still flow, before the hard `429`.
 Set `BUDGET_ALERT_WEBHOOK_URL` to also POST each alert as JSON
-(`type: freellmapi.key_budget_threshold`) to a webhook, such as a Slack or
+(`type: myfreeapi.key_budget_threshold`) to a webhook, such as a Slack or
 Discord workflow.
 
 Embeddings additionally relay the upstream providers' own back-off. A provider

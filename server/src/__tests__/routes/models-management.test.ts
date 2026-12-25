@@ -25,7 +25,7 @@ const TARGET_DISPLAY_NAME = 'Canonical Prune Target (Test)';
 const RETAINED_MODEL_ID = 'canonical-prune-retained-raw-model';
 const RETAINED_CANONICAL_ID = 'canonical-prune-retained';
 const RETAINED_DISPLAY_NAME = 'Canonical Prune Retained (Test)';
-const TEST_MODEL_PLATFORM = 'groq';
+const TEST_MODEL_PLATFORM = 'qiniu';
 const TEST_MODEL_SIZE_LABEL = 'Small';
 const TEST_MODEL_INTELLIGENCE_RANK = 9001;
 const TEST_MODEL_SPEED_RANK = 9001;
@@ -75,7 +75,7 @@ describe('Model management API', () => {
   it('updates catalog model metadata and records durable overrides', async () => {
     const target = getDb().prepare(`
       SELECT id FROM models
-       WHERE platform = 'groq' AND key_id IS NULL
+       WHERE platform = 'qiniu' AND key_id IS NULL
        ORDER BY id LIMIT 1
     `).get() as { id: number };
 
@@ -132,7 +132,7 @@ describe('Model management API', () => {
     const id = Number(insert.lastInsertRowid);
     const blob = () => {
       const row = db.prepare(
-        "SELECT overrides_json FROM model_overrides WHERE platform = 'groq' AND model_id = 'override-heal-model'",
+        "SELECT overrides_json FROM model_overrides WHERE platform = 'qiniu' AND model_id = 'override-heal-model'",
       ).get() as { overrides_json: string } | undefined;
       return row ? JSON.parse(row.overrides_json) : undefined;
     };
@@ -246,7 +246,7 @@ describe('Model management API', () => {
     const target = getDb().prepare(`
       SELECT m.id, m.platform, m.model_id FROM models m
         JOIN fallback_config fc ON fc.model_db_id = m.id
-       WHERE m.platform = 'groq' AND m.key_id IS NULL AND m.source != 'user'
+       WHERE m.platform = 'qiniu' AND m.key_id IS NULL AND m.source != 'user'
        ORDER BY m.id DESC LIMIT 1
     `).get() as { id: number; platform: string; model_id: string };
 
@@ -302,7 +302,7 @@ describe('Model management API', () => {
   it('clears a rate limit back to unlimited with an explicit null (#551)', async () => {
     const target = getDb().prepare(`
       SELECT m.id, m.platform, m.model_id FROM models m
-       WHERE m.platform = 'cerebras' AND m.key_id IS NULL AND m.source != 'user'
+       WHERE m.platform = 'siliconflowcn' AND m.key_id IS NULL AND m.source != 'user'
        ORDER BY m.id LIMIT 1
     `).get() as { id: number; platform: string; model_id: string };
 
@@ -326,7 +326,7 @@ describe('Model management API', () => {
   it("clears the capability tier back to unscored with an empty sizeLabel (#685)", async () => {
     const target = getDb().prepare(`
       SELECT m.id, m.platform, m.model_id FROM models m
-       WHERE m.platform = 'groq' AND m.key_id IS NULL AND m.source != 'user'
+       WHERE m.platform = 'qiniu' AND m.key_id IS NULL AND m.source != 'user'
        ORDER BY m.id LIMIT 1
     `).get() as { id: number; platform: string; model_id: string };
 
@@ -349,7 +349,7 @@ describe('Model management API', () => {
 
   it('rejects an out-of-range intelligence rank (#551)', async () => {
     const target = getDb().prepare(`
-      SELECT id FROM models WHERE platform = 'groq' AND key_id IS NULL ORDER BY id LIMIT 1
+      SELECT id FROM models WHERE platform = 'qiniu' AND key_id IS NULL ORDER BY id LIMIT 1
     `).get() as { id: number };
 
     expect((await request(app, 'PATCH', `/api/models/${target.id}`, { intelligenceRank: 0 })).status).toBe(400);
@@ -360,7 +360,7 @@ describe('Model management API', () => {
   it('deletes a catalog model with a tombstone', async () => {
     const target = getDb().prepare(`
       SELECT id, platform, model_id FROM models
-       WHERE platform = 'openrouter' AND key_id IS NULL
+       WHERE platform = 'siliconflow' AND key_id IS NULL
        ORDER BY id LIMIT 1
     `).get() as { id: number; platform: string; model_id: string };
 
@@ -381,7 +381,7 @@ describe('Model management API', () => {
     const secret = encrypt('gsk_named_chain_test');
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'named-chain', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'named-chain', ?, ?, ?, 'healthy', 1)
     `).run(secret.encrypted, secret.iv, secret.authTag);
   }
 
@@ -393,7 +393,7 @@ describe('Model management API', () => {
       INSERT INTO models (
         platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
         context_window, enabled, supports_tools
-      ) VALUES ('groq', ?, ?, 100, 100, 'Small', ?, 1, 1)
+      ) VALUES ('qiniu', ?, ?, 100, 100, 'Small', ?, 1, 1)
     `).run(modelId, `Named chain ${modelId}`, contextWindow);
     return Number(inserted.lastInsertRowid);
   }
@@ -429,7 +429,7 @@ describe('Model management API', () => {
     expect(chain).toBeDefined();
     expect(chain.name).toContain('my-group');
     expect(chain.object).toBe('model');
-    expect(chain.owned_by).toBe('freellmapi');
+    expect(chain.owned_by).toBe('myfreeapi');
     // The real point of the entry: is this chain usable right now, and how big
     // a context can it take? Both are asserted, not merely present.
     expect(chain.available).toBe(true);
@@ -459,7 +459,7 @@ describe('Model management API', () => {
       const entry = listed.body.data.find((m: any) => m.id === id);
       expect(entry, `${id} must be listed`).toBeDefined();
       expect(entry.object).toBe('model');
-      expect(entry.owned_by).toBe('freellmapi');
+      expect(entry.owned_by).toBe('myfreeapi');
       expect(entry.available).toBe(true);
       // The display name says where the request really goes — none of these is
       // hosted Claude.
@@ -478,7 +478,7 @@ describe('Model management API', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const u = typeof url === 'string' ? url : url.toString();
-      if (u.includes('api.groq.com')) {
+      if (u.includes('api.qnaigc.com')) {
         return {
           ok: true,
           status: 200,
@@ -520,7 +520,7 @@ describe('Model management API', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const u = typeof url === 'string' ? url : url.toString();
-      if (u.includes('api.groq.com')) {
+      if (u.includes('api.qnaigc.com')) {
         return {
           ok: true,
           status: 200,

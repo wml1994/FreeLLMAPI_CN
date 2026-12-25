@@ -25,7 +25,7 @@ function insertKey(overrides: { status?: string; monthlyRequestCap?: number; mon
   const { encrypted, iv, authTag } = encrypt('sk-test');
   const result = getDb().prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, monthly_request_cap, monthly_token_cap)
-    VALUES ('groq', 'test', ?, ?, ?, ?, 1, ?, ?)
+    VALUES ('qiniu', 'test', ?, ?, ?, ?, 1, ?, ?)
   `).run(
     encrypted, iv, authTag,
     overrides.status ?? 'healthy',
@@ -38,14 +38,14 @@ function insertKey(overrides: { status?: string; monthlyRequestCap?: number; mon
 function recordSuccess(now: Date) {
   getDb().prepare(
     `INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, error, created_at)
-     VALUES ('groq', 'llama', ?, 'success', 100, 50, 100, NULL, ?)`,
+     VALUES ('qiniu', 'llama', ?, 'success', 100, 50, 100, NULL, ?)`,
   ).run(keyId, now.toISOString().slice(0, 19).replace('T', ' '));
 }
 
 function recordFailure(now: Date) {
   getDb().prepare(
     `INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, error, created_at)
-     VALUES ('groq', 'llama', ?, 'error', 100, 0, 100, 'boom', ?)`,
+     VALUES ('qiniu', 'llama', ?, 'error', 100, 0, 100, 'boom', ?)`,
   ).run(keyId, now.toISOString().slice(0, 19).replace('T', ' '));
 }
 
@@ -205,7 +205,7 @@ describe('key-budget: monthly caps (#1158)', () => {
   it('enforces reservations through real route selection and exposes the monthly retry header', () => {
     insertKey({ monthlyRequestCap: 1 });
     const db = getDb();
-    const model = db.prepare("SELECT id FROM models WHERE platform = 'groq' LIMIT 1").get() as { id: number };
+    const model = db.prepare("SELECT id FROM models WHERE platform = 'qiniu' LIMIT 1").get() as { id: number };
     db.prepare('UPDATE models SET enabled = 1, rpm_limit = NULL, rpd_limit = NULL, tpm_limit = NULL, tpd_limit = NULL WHERE id = ?').run(model.id);
     const first = routePinnedModel(model.id, 100);
     expect(first).not.toBeNull();

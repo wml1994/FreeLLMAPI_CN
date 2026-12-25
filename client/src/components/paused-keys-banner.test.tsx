@@ -34,34 +34,31 @@ function fakeKey(over: Partial<ApiKey> & Pick<ApiKey, 'id' | 'platform'>): ApiKe
 }
 
 const CATALOG_PROVIDERS: CatalogProviderEntry[] = [
-  { platform: 'groq', name: 'Groq', kind: 'chat', supportsChat: true, configured: true, modelCount: 12, bestRank: 15 },
-  { platform: 'openrouter', name: 'OpenRouter', kind: 'chat', supportsChat: true, configured: false, modelCount: 24, bestRank: 5 },
-  { platform: 'google', name: 'Google AI Studio', kind: 'chat', supportsChat: true, configured: false, modelCount: 10, bestRank: 3 },
-  { platform: 'mistral', name: 'Mistral', kind: 'chat', supportsChat: true, configured: false, modelCount: 8, bestRank: 10 },
-  { platform: 'cerebras', name: 'Cerebras', kind: 'chat', supportsChat: true, configured: false, modelCount: 6, bestRank: 12 },
-  { platform: 'tavily', name: 'Tavily', kind: 'search', supportsChat: false, configured: false, modelCount: 0, bestRank: null },
+  { platform: 'zhipu', name: 'Groq', kind: 'chat', supportsChat: true, configured: true, modelCount: 12, bestRank: 15 },
+  { platform: 'siliconflow', name: 'OpenRouter', kind: 'chat', supportsChat: true, configured: false, modelCount: 24, bestRank: 5 },
+  { platform: 'siliconflow', name: 'Google AI Studio', kind: 'chat', supportsChat: true, configured: false, modelCount: 10, bestRank: 3 },
+  { platform: 'volcengine', name: 'Mistral', kind: 'chat', supportsChat: true, configured: false, modelCount: 8, bestRank: 10 },
+  { platform: 'qiniu', name: 'Cerebras', kind: 'chat', supportsChat: true, configured: false, modelCount: 6, bestRank: 12 },
   { platform: 'emptyprov', name: 'EmptyProv', kind: 'chat', supportsChat: true, configured: false, modelCount: 0, bestRank: null },
 ]
 
 describe('paused-keys helpers', () => {
-  it('counts enabled paused chat keys, ignores checkin and search keys, and finds soonest return time', () => {
+  it('counts enabled paused chat keys, ignores disabled keys, and finds soonest return time', () => {
     const now = 1_700_000_000_000
     const keys: ApiKey[] = [
-      fakeKey({ id: 1, platform: 'groq', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: now + 6 * 60_000, remainingMs: 6 * 60_000 }] }),
-      fakeKey({ id: 2, platform: 'google', cooldowns: [{ modelId: 'm2', source: 'authoritative', expiresAtMs: now + 12 * 60_000, remainingMs: 12 * 60_000 }] }),
-      fakeKey({ id: 3, platform: 'apinex', cooldowns: [{ modelId: 'm3', source: 'checkin', expiresAtMs: now + 60_000, remainingMs: 60_000 }] }),
-      fakeKey({ id: 4, platform: 'mistral', enabled: false, cooldowns: [{ modelId: 'm4', source: 'heuristic', expiresAtMs: now + 30_000, remainingMs: 30_000 }] }),
-      fakeKey({ id: 5, platform: 'tavily', cooldowns: [{ modelId: 's1', source: 'heuristic', expiresAtMs: now + 30_000, remainingMs: 30_000 }] }),
+      fakeKey({ id: 1, platform: 'zhipu', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: now + 6 * 60_000, remainingMs: 6 * 60_000 }] }),
+      fakeKey({ id: 2, platform: 'siliconflow', cooldowns: [{ modelId: 'm2', source: 'authoritative', expiresAtMs: now + 12 * 60_000, remainingMs: 12 * 60_000 }] }),
+      fakeKey({ id: 4, platform: 'volcengine', enabled: false, cooldowns: [{ modelId: 'm4', source: 'heuristic', expiresAtMs: now + 30_000, remainingMs: 30_000 }] }),
     ]
     const summary = summarizePausedKeys(keys, now)
     expect(summary.pausedCount).toBe(2)
     expect(summary.soonestResumeAtMs).toBe(now + 6 * 60_000)
     expect(summary.allReturnSameMinute).toBe(false)
-    expect(summary.configuredProviderCount).toBe(3)
+    expect(summary.configuredProviderCount).toBe(2)
 
     const sameMinuteKeys: ApiKey[] = [
-      fakeKey({ id: 1, platform: 'groq', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: now + 6 * 60_000, remainingMs: 6 * 60_000 }] }),
-      fakeKey({ id: 2, platform: 'google', cooldowns: [{ modelId: 'm2', source: 'authoritative', expiresAtMs: now + 6 * 60_000 + 5_000, remainingMs: 6 * 60_000 + 5_000 }] }),
+      fakeKey({ id: 1, platform: 'zhipu', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: now + 6 * 60_000, remainingMs: 6 * 60_000 }] }),
+      fakeKey({ id: 2, platform: 'siliconflow', cooldowns: [{ modelId: 'm2', source: 'authoritative', expiresAtMs: now + 6 * 60_000 + 5_000, remainingMs: 6 * 60_000 + 5_000 }] }),
     ]
     expect(summarizePausedKeys(sameMinuteKeys, now).allReturnSameMinute).toBe(true)
   })
@@ -77,7 +74,7 @@ describe('paused-keys helpers', () => {
 
   it('picks top unconfigured chat providers from runtime catalog data without hard-coding names', () => {
     const picked = pickSuggestedProviders(CATALOG_PROVIDERS, 3)
-    expect(picked.map(p => p.platform)).toEqual(['openrouter', 'google', 'mistral'])
+    expect(picked.map(p => p.platform)).toEqual(['siliconflow', 'siliconflow', 'volcengine'])
   })
 })
 
@@ -128,7 +125,7 @@ describe('PausedKeysBanner', () => {
   }
 
   it('renders nothing when no keys are paused', async () => {
-    await mount([fakeKey({ id: 1, platform: 'groq' })])
+    await mount([fakeKey({ id: 1, platform: 'zhipu' })])
     expect(container.querySelector('[data-testid="paused-keys-banner"]')).toBeNull()
   })
 
@@ -138,7 +135,7 @@ describe('PausedKeysBanner', () => {
     const { onAddProvider } = await mount([
       fakeKey({
         id: 1,
-        platform: 'groq',
+        platform: 'zhipu',
         cooldowns: [{ modelId: 'llama-3.3-70b', source: 'heuristic', expiresAtMs: resumeAt, remainingMs: 8 * 60_000 }],
       }),
     ])
@@ -156,7 +153,7 @@ describe('PausedKeysBanner', () => {
 
     const openRouterBtn = [...banner.querySelectorAll('button')].find(b => b.textContent?.includes('OpenRouter'))!
     act(() => { openRouterBtn.click() })
-    expect(onAddProvider).toHaveBeenCalledWith('openrouter')
+    expect(onAddProvider).toHaveBeenCalledWith('siliconflow')
   })
 
   it('says "The first comes back at" when paused keys return at different minutes, and "They come back at" when all share the same minute', async () => {
@@ -165,8 +162,8 @@ describe('PausedKeysBanner', () => {
 
     // Different return minutes (8m vs 14m)
     await mount([
-      fakeKey({ id: 1, platform: 'groq', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: baseMinute, remainingMs: 8 * 60_000 }] }),
-      fakeKey({ id: 2, platform: 'google', cooldowns: [{ modelId: 'm2', source: 'heuristic', expiresAtMs: baseMinute + 6 * 60_000, remainingMs: 14 * 60_000 }] }),
+      fakeKey({ id: 1, platform: 'zhipu', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: baseMinute, remainingMs: 8 * 60_000 }] }),
+      fakeKey({ id: 2, platform: 'siliconflow', cooldowns: [{ modelId: 'm2', source: 'heuristic', expiresAtMs: baseMinute + 6 * 60_000, remainingMs: 14 * 60_000 }] }),
     ])
     const diffBanner = container.querySelector('[data-testid="paused-keys-banner"]') as HTMLElement
     expect(diffBanner.textContent).toContain(`2 keys are paused by free limits. The first comes back at ${expectedTime}.`)
@@ -174,8 +171,8 @@ describe('PausedKeysBanner', () => {
     // Same return minute
     client.clear()
     await mount([
-      fakeKey({ id: 1, platform: 'groq', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: baseMinute + 5_000, remainingMs: 8 * 60_000 }] }),
-      fakeKey({ id: 2, platform: 'google', cooldowns: [{ modelId: 'm2', source: 'heuristic', expiresAtMs: baseMinute + 20_000, remainingMs: 8 * 60_000 }] }),
+      fakeKey({ id: 1, platform: 'zhipu', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: baseMinute + 5_000, remainingMs: 8 * 60_000 }] }),
+      fakeKey({ id: 2, platform: 'siliconflow', cooldowns: [{ modelId: 'm2', source: 'heuristic', expiresAtMs: baseMinute + 20_000, remainingMs: 8 * 60_000 }] }),
     ])
     const sameBanner = container.querySelector('[data-testid="paused-keys-banner"]') as HTMLElement
     expect(sameBanner.textContent).toContain(`2 keys are paused by free limits. They come back at ${expectedTime}.`)
@@ -184,9 +181,9 @@ describe('PausedKeysBanner', () => {
   it('hides the low-provider hint once three or more providers are configured', async () => {
     const resumeAt = Math.ceil((Date.now() + 10 * 60_000) / 60_000) * 60_000
     await mount([
-      fakeKey({ id: 1, platform: 'groq', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: resumeAt, remainingMs: 10 * 60_000 }] }),
-      fakeKey({ id: 2, platform: 'google', cooldowns: [{ modelId: 'm2', source: 'heuristic', expiresAtMs: resumeAt + 3 * 60_000, remainingMs: 13 * 60_000 }] }),
-      fakeKey({ id: 3, platform: 'mistral' }),
+      fakeKey({ id: 1, platform: 'zhipu', cooldowns: [{ modelId: 'm1', source: 'heuristic', expiresAtMs: resumeAt, remainingMs: 10 * 60_000 }] }),
+      fakeKey({ id: 2, platform: 'siliconflow', cooldowns: [{ modelId: 'm2', source: 'heuristic', expiresAtMs: resumeAt + 3 * 60_000, remainingMs: 13 * 60_000 }] }),
+      fakeKey({ id: 3, platform: 'volcengine' }),
     ])
 
     const banner = container.querySelector('[data-testid="paused-keys-banner"]') as HTMLElement

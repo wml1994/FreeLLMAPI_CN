@@ -72,52 +72,34 @@ describe('Migration idempotency', () => {
     expect(dups).toEqual([]);
   });
 
-  it('V12: dead OR :free rows are absent and the four new rows are present', () => {
+  it('V12: dead OR :free rows are absent and the live-verified siliconflow rows carry the audited flags', () => {
     process.env.ENCRYPTION_KEY = '0'.repeat(64);
     const db = initDb(':memory:');
 
     const dead = db.prepare(`
       SELECT model_id FROM models
-       WHERE platform = 'openrouter'
-         AND model_id IN ('inclusionai/ling-2.6-1t:free', 'tencent/hy3-preview:free')
+       WHERE platform = 'siliconflow'
+         AND model_id IN (
+           'inclusionai/ling-2.6-1t:free', 'tencent/hy3-preview:free',
+           'arcee-ai/trinity-large-thinking:free', 'minimax/minimax-m2.5:free',
+           'baidu/cobuddy:free', 'siliconflow/owl-alpha',
+           'nousresearch/hermes-3-llama-3.1-405b:free',
+           'modelscope/nemotron-3-super-120b-a12b:free'
+         )
     `).all();
     expect(dead).toEqual([]);
 
-    // V21 pruned these three after live probing returned 404 "no endpoints found".
-    const pruned = db.prepare(`
-      SELECT model_id FROM models
-       WHERE platform = 'openrouter'
-         AND model_id IN (
-           'arcee-ai/trinity-large-thinking:free',
-           'minimax/minimax-m2.5:free',
-           'baidu/cobuddy:free'
-         )
-    `).all();
-    expect(pruned).toEqual([]);
-
     const live = db.prepare(`
-      SELECT model_id FROM models
-       WHERE platform = 'openrouter'
-         AND model_id IN (
-           'openrouter/owl-alpha',
-           'nousresearch/hermes-3-llama-3.1-405b:free'
-         )
+      SELECT model_id, context_window, enabled, supports_vision, supports_tools FROM models
+       WHERE platform = 'siliconflow'
        ORDER BY model_id
-    `).all() as { model_id: string }[];
-    expect(live.map(r => r.model_id)).toEqual([
-      'nousresearch/hermes-3-llama-3.1-405b:free',
-      'openrouter/owl-alpha',
-    ]);
-
-    const widened = db.prepare(`
-      SELECT model_id, context_window FROM models
-       WHERE platform = 'openrouter'
-         AND model_id IN ('nvidia/nemotron-3-super-120b-a12b:free', 'qwen/qwen3-coder:free')
-       ORDER BY model_id
-    `).all() as { model_id: string; context_window: number }[];
-    expect(widened).toEqual([
-      { model_id: 'nvidia/nemotron-3-super-120b-a12b:free', context_window: 1000000 },
-      { model_id: 'qwen/qwen3-coder:free', context_window: 1048576 },
+    `).all() as { model_id: string; context_window: number; enabled: number; supports_vision: number; supports_tools: number }[];
+    expect(live).toEqual([
+      { model_id: 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free', context_window: 32768,  enabled: 1, supports_vision: 0, supports_tools: 0 },
+      { model_id: 'meta-llama/llama-3.2-3b-instruct:free',                        context_window: 131072, enabled: 1, supports_vision: 0, supports_tools: 0 },
+      { model_id: 'moonshotai/kimi-k2.6:free',                                    context_window: 262144, enabled: 1, supports_vision: 0, supports_tools: 1 },
+      { model_id: 'nvidia/nemotron-3-ultra-550b-a55b:free',                       context_window: 1000000, enabled: 0, supports_vision: 0, supports_tools: 1 },
+      { model_id: 'nvidia/nemotron-nano-12b-v2-vl:free',                          context_window: 128000, enabled: 1, supports_vision: 1, supports_tools: 1 },
     ]);
   });
 
@@ -128,7 +110,7 @@ describe('Migration idempotency', () => {
     // Disables — row kept but enabled=0.
     const disabled = db.prepare(`
       SELECT platform, model_id, enabled FROM models
-       WHERE (platform = 'google' AND model_id = 'gemini-3.1-pro-preview')
+       WHERE (platform = 'zhipu' AND model_id = 'gemini-3.1-pro-preview')
           OR (platform = 'ollama' AND model_id IN ('kimi-k2-thinking', 'mistral-large-3:675b', 'deepseek-v3.2'))
        ORDER BY platform, model_id
     `).all() as { platform: string; model_id: string; enabled: number }[];
@@ -139,48 +121,45 @@ describe('Migration idempotency', () => {
     const removed = db.prepare(`
       SELECT model_id FROM models
        WHERE (platform = 'sambanova' AND model_id = 'DeepSeek-V3.1-cb')
-          OR (platform = 'cloudflare' AND model_id = '@cf/moonshotai/kimi-k2.5')
+          OR (platform = 'scnet' AND model_id = '@cf/moonshotai/kimi-k2.5')
     `).all();
     expect(removed).toEqual([]);
 
-    // New rows present across providers (incl. new huggingface platform).
+    // New rows present across providers.
     const additions = db.prepare(`
       SELECT platform, model_id FROM models
        WHERE (platform, model_id) IN (VALUES
-         ('groq',        'openai/gpt-oss-safeguard-20b'),
-         ('cloudflare',  '@cf/nvidia/nemotron-3-120b-a12b'),
-         ('cloudflare',  '@cf/google/gemma-4-26b-a4b-it'),
-         ('google',      'gemini-3.5-flash'),
-         ('nvidia',      'deepseek-ai/deepseek-v4-flash'),
-         ('nvidia',      'z-ai/glm-5.1'),
-         ('nvidia',      'qwen/qwen3-coder-480b-a35b-instruct'),
-         ('mistral',     'mistral-small-latest'),
-         ('mistral',     'ministral-8b-latest'),
-         ('cohere',      'command-a-reasoning-08-2025'),
-         ('cohere',      'command-r-08-2024'),
+         ('qiniu',        'openai/gpt-oss-safeguard-20b'),
+         ('scnet',  '@cf/nvidia/nemotron-3-120b-a12b'),
+         ('scnet',  '@cf/google/gemma-4-26b-a4b-it'),
+         ('zhipu',      'gemini-3.5-flash'),
+         ('volcengine',     'mistral-small-latest'),
+         ('volcengine',     'ministral-8b-latest'),
+         ('xfyun',      'command-a-reasoning-08-2025'),
+         ('xfyun',      'command-r-08-2024'),
          ('ollama',      'qwen3-coder-next'),
-         ('huggingface', 'deepseek-ai/DeepSeek-V4-Flash'),
-         ('huggingface', 'moonshotai/Kimi-K2.6'),
-         ('huggingface', 'Qwen/Qwen3-Coder-Next')
+         ('xfmaas', 'deepseek-ai/DeepSeek-V4-Flash'),
+         ('xfmaas', 'moonshotai/Kimi-K2.6'),
+         ('xfmaas', 'Qwen/Qwen3-Coder-Next')
        )
     `).all();
-    expect(additions).toHaveLength(15);
+    expect(additions).toHaveLength(12);
 
     // Spot-check critical limit/context updates.
     const cerebrasLimits = db.prepare(`
       SELECT rpm_limit, rpd_limit, tpm_limit, tpd_limit FROM models
-       WHERE platform = 'cerebras' AND model_id = 'qwen-3-235b-a22b-instruct-2507'
+       WHERE platform = 'siliconflowcn' AND model_id = 'qwen-3-235b-a22b-instruct-2507'
     `).get() as { rpm_limit: number; rpd_limit: number; tpm_limit: number; tpd_limit: number };
     expect(cerebrasLimits).toEqual({ rpm_limit: 5, rpd_limit: 2400, tpm_limit: 30000, tpd_limit: 1000000 });
 
     const cfFp8Ctx = (db.prepare(`
-      SELECT context_window FROM models WHERE platform = 'cloudflare' AND model_id = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+      SELECT context_window FROM models WHERE platform = 'scnet' AND model_id = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
     `).get() as { context_window: number }).context_window;
     expect(cfFp8Ctx).toBe(24000);
 
     const mistralCtx = db.prepare(`
       SELECT model_id, context_window FROM models
-       WHERE platform = 'mistral'
+       WHERE platform = 'volcengine'
          AND model_id IN ('codestral-latest', 'devstral-latest', 'magistral-medium-latest', 'mistral-large-latest')
        ORDER BY model_id
     `).all() as { model_id: string; context_window: number }[];
@@ -207,7 +186,7 @@ describe('Migration idempotency', () => {
 
     const rows = db.prepare(`
       SELECT model_id, enabled FROM models
-       WHERE platform = 'cerebras'
+       WHERE platform = 'siliconflowcn'
          AND model_id IN ('qwen-3-235b-a22b-instruct-2507', 'llama3.1-8b', 'gpt-oss-120b')
        ORDER BY model_id
     `).all() as { model_id: string; enabled: number }[];
@@ -237,7 +216,7 @@ describe('Migration idempotency', () => {
     // from the V16/V22 rules, so they must hold on a fresh seed too).
     const added = db.prepare(`
       SELECT platform, model_id, enabled, supports_vision, supports_tools FROM models
-       WHERE (platform = 'openrouter' AND model_id IN (
+       WHERE (platform = 'siliconflow' AND model_id IN (
                'moonshotai/kimi-k2.6:free',
                'nvidia/nemotron-3-ultra-550b-a55b:free',
                'nvidia/nemotron-nano-12b-v2-vl:free',
@@ -250,49 +229,30 @@ describe('Migration idempotency', () => {
       ['cognitivecomputations/dolphin-mistral-24b-venice-edition:free', 1, 0, 0],
       ['meta-llama/llama-3.2-3b-instruct:free',                         1, 0, 0],
       ['moonshotai/kimi-k2.6:free',                                     1, 0, 1],
-      ['nvidia/nemotron-3-ultra-550b-a55b:free',                        0, 0, 1], // hangs 180s+; seeded disabled (tools verified via Zen in V24)
+      ['nvidia/nemotron-3-ultra-550b-a55b:free',                        0, 0, 1], // hangs 180s+; seeded disabled
       ['nvidia/nemotron-nano-12b-v2-vl:free',                           1, 1, 1],
       ['glm-4.6v-flash',                                                1, 1, 1],
     ]);
   });
 
-  it('V24: Zen roster refresh lands and the hung NIM gemma is paused', () => {
+  it('V24/V25: foreign-platform seed rows (OpenCode Zen promos, NIM gemma) are absent', () => {
     process.env.ENCRYPTION_KEY = '0'.repeat(64);
     const db = initDb(':memory:');
 
+    // The OpenCode Zen platform was removed with the foreign providers; its
+    // promo roster must not linger in any state.
     const zen = db.prepare(`
-      SELECT model_id, enabled, supports_tools FROM models
-       WHERE platform = 'opencode' AND model_id IN ('nemotron-3-ultra-free', 'minimax-m3-free')
-       ORDER BY model_id
-    `).all() as { model_id: string; enabled: number; supports_tools: number }[];
-    expect(zen.map(r => [r.model_id, r.enabled, r.supports_tools])).toEqual([
-      // minimax-m3-free was seeded enabled here in V24, then retired in V25 when
-      // its free promo ended (now enabled=0). nemotron-3-ultra-free is still live.
-      ['minimax-m3-free',       0, 1],
-      ['nemotron-3-ultra-free', 1, 1],
-    ]);
+      SELECT COUNT(*) AS n FROM models
+       WHERE platform = 'opencode'
+          OR model_id IN ('nemotron-3-super-free', 'minimax-m3-free', 'nemotron-3-ultra-free')
+    `).get() as { n: number };
+    expect(zen.n).toBe(0);
 
-    // The hung NIM gemma route is paused (row kept, enabled=0, re-asserted
-    // each boot like the V13 disables).
+    // The hung NIM gemma route is gone with the platform it belonged to.
     const gemma = db.prepare(`
-      SELECT enabled FROM models WHERE platform = 'nvidia' AND model_id = 'google/gemma-4-31b-it'
-    `).get() as { enabled: number };
-    expect(gemma.enabled).toBe(0);
-  });
-
-  it('V25: dead OpenCode Zen free promos (nemotron-3-super-free, minimax-m3-free) are disabled', () => {
-    process.env.ENCRYPTION_KEY = '0'.repeat(64);
-    const db = initDb(':memory:');
-
-    const dead = db.prepare(`
-      SELECT model_id, enabled FROM models
-       WHERE platform = 'opencode' AND model_id IN ('nemotron-3-super-free', 'minimax-m3-free')
-       ORDER BY model_id
-    `).all() as { model_id: string; enabled: number }[];
-    expect(dead.map(r => [r.model_id, r.enabled])).toEqual([
-      ['minimax-m3-free',       0],
-      ['nemotron-3-super-free', 0],
-    ]);
+      SELECT COUNT(*) AS n FROM models WHERE model_id = 'google/gemma-4-31b-it'
+    `).get() as { n: number };
+    expect(gemma.n).toBe(0);
   });
 
   it('all enabled catalog platforms have a registered provider', async () => {

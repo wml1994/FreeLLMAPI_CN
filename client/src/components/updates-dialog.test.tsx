@@ -55,7 +55,7 @@ describe('desktop update checks', () => {
     await render(unsupported)
     expect(fetchMock).toHaveBeenCalledWith('/api/update/check', expect.any(Object))
     expect(document.body.textContent).toContain('Update available')
-    expect(document.querySelector('a[href="https://github.com/tashfeenahmed/freellmapi/releases/latest"]')).not.toBeNull()
+    expect(document.querySelector('a[href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"]')).not.toBeNull()
     expect(document.body.textContent).not.toContain('Checking…')
   })
 
@@ -76,7 +76,7 @@ describe('desktop update checks', () => {
     await render({ phase: 'error', during: 'check', message: 'The update check ended without an answer' })
     expect(document.body.textContent).toContain('Could not check for updates.')
     expect(document.body.textContent).not.toContain('Checking…')
-    const link = document.querySelector('a[href="https://github.com/tashfeenahmed/freellmapi/releases/latest"]')
+    const link = document.querySelector('a[href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"]')
     expect(link?.textContent).toContain('Download update')
     expect([...document.querySelectorAll('button')].some(button => button.textContent === 'Try again')).toBe(true)
   })
@@ -88,7 +88,7 @@ describe('desktop update checks', () => {
     expect(document.body.textContent).toContain('It installs a second app with separate data.')
     expect(document.body.textContent).not.toContain('Update available')
     expect(document.querySelector('a[href="https://apps.microsoft.com/detail/9PBN6G8K2B7F"]')?.textContent).toContain('Open Store')
-    expect(document.querySelector('a[href="https://github.com/tashfeenahmed/freellmapi/releases/latest"]')).toBeNull()
+    expect(document.querySelector('a[href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"]')).toBeNull()
     // The pill this switch controls never shows in a Store build.
     expect(document.body.textContent).not.toContain('Automatic update check')
   })
@@ -104,7 +104,7 @@ describe('desktop update checks', () => {
     await render(unsupported)
     expect(document.body.textContent).not.toContain('This custom build cannot be compared with official main.')
     expect(document.body.textContent).toContain('Could not check for updates.')
-    expect(document.querySelector('a[href="https://github.com/tashfeenahmed/freellmapi/releases/latest"]')).not.toBeNull()
+    expect(document.querySelector('a[href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"]')).not.toBeNull()
     expect([...document.querySelectorAll('button')].some(button => button.textContent === 'Try again')).toBe(true)
   })
 
@@ -140,12 +140,12 @@ describe('desktop update checks', () => {
   })
 })
 
-describe('FREELLMAPI_UPDATE_CHECK=off (#2385)', () => {
+describe('MYFREEAPI_UPDATE_CHECK=off (#2385)', () => {
   it('says the server turned checks off and locks the automatic check switch', async () => {
     updateResponse = Response.json({ installation: 'unknown', status: 'disabled', localSha: null, version: null })
     await render(unsupported)
     expect(document.body.textContent).toContain('Update checks are off')
-    expect(document.body.textContent).toContain('FREELLMAPI_UPDATE_CHECK=off')
+    expect(document.body.textContent).toContain('MYFREEAPI_UPDATE_CHECK=off')
     expect(document.body.textContent).not.toContain('does not include commit information')
     const toggle = document.querySelector<HTMLElement>('[data-slot="switch"]')
     expect(toggle).not.toBeNull()

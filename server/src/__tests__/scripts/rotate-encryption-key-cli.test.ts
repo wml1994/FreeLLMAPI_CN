@@ -147,7 +147,7 @@ describe('rotate-encryption-key CLI (end to end)', () => {
     try {
       const run = runScript(['--old-key', OLD_HEX, '--new-key', NEW_HEX, '--db', dbPath]);
       expect(run.status).toBe(1);
-      expect(run.stderr).toMatch(/Stop the FreeLLMAPI server first/);
+      expect(run.stderr).toMatch(/Stop the MyFreeAPI server first/);
     } finally {
       live.close?.();
     }

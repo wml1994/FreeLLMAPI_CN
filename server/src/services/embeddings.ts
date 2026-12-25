@@ -7,8 +7,6 @@
 // `model: "auto"` (or empty) routes to the configured default family — so auto
 // always works: with one provider it just uses that one, with several it gets
 // cross-provider redundancy for free.
-import { endpoints, embeddingWidths } from '../providers/daily-gateways.js';
-import { randomUUID } from 'node:crypto';
 import { getDb, getSetting } from '../db/index.js';
 import { secondsUntilNextMonth } from './key-budget.js';
 import { noteBudgetAlerts } from './budget-alerts.js';
@@ -20,29 +18,11 @@ import {
   setCooldown, canMakeRequest, canUseTokens, getProviderMinuteRequestCap,
   recordRequest, recordTokens, acquireLease, releaseLease,
 } from './ratelimit.js';
-import { meterCloudflare, roughTokens } from './cloudflare-neurons.js';
 import { proxyFetch } from '../lib/proxy.js';
 import { bearerAuthHeader } from '../lib/credential.js';
 import { markKeyHealthyFromRequest } from './health.js';
 import { customEndpointKeyIds } from './custom-endpoint.js';
 import type { Db } from '../db/types.js';
-import { SPEKA_BASE_URL } from '../providers/speka.js';
-import { ELECTRONHUB_BASE_URL } from '../providers/electronhub.js';
-import { INFERBASE_BASE_URL } from '../providers/inferbase.js';
-import { LLMTR_BASE_URL } from '../providers/llmtr.js';
-import { JAMAI_BASE_URL, jamaiHeaders } from '../providers/jamai.js';
-import { FREEINFERENCE_BASE_URL } from '../providers/freeinference.js';
-import { FREEAI_BASE_URL } from '../providers/freeai.js';
-import { SILVR_BASE_URL } from '../providers/silvr.js';
-import { tanodEmbed, tanodStatus } from '../providers/tanod.js';
-import { apifyEmbed } from './apify-embeddings.js';
-import { ApifyRunError } from './apify-run.js';
-
-const ROBOFLOW_CLIP_DIMS = new Map<string, number>([
-  ['clip/ViT-B-16', 512], ['clip/ViT-B-32', 512], ['clip/RN50', 1024], ['clip/RN101', 512],
-  ['clip/RN50x4', 640], ['clip/RN50x16', 768], ['clip/RN50x64', 1024],
-  ['clip/ViT-L-14', 768], ['clip/ViT-L-14-336px', 768],
-]);
 
 export interface EmbeddingModelRow {
   id: number;
@@ -182,7 +162,8 @@ export function listEmbeddingModels(): EmbeddingModelRow[] {
 }
 
 export function getDefaultFamily(): string {
-  return getSetting('embeddings_default_family') ?? 'gemini-embedding-001';
+  // Domestic-only build: SiliconFlow's bge-m3 is the default embedding family.
+  return getSetting('embeddings_default_family') ?? 'BAAI/bge-m3';
 }
 
 /** Map the request's `model` to a family: 'auto'/empty → default; a family
@@ -210,27 +191,8 @@ const FETCH_TIMEOUT_MS = 30_000;
 
 /** Provider adapters that can safely receive catalog-managed embedding rows. */
 export const EMBEDDING_PLATFORMS = new Set([
-  'apify',
-  'roboflow',
-  'tanod',
-  'freeinference',
-  'jamai',
-  'google',
-  'nvidia',
-  'openrouter',
-  'cloudflare',
-  'huggingface',
-  'meganova',
-  'voidai',
-  'munito',
-  'cohere',
-  'sealion',
-  'speka',
-  'electronhub',
-  'inferbase',
-  'llmtr',
-  'silvr',
-  'freeai',
+  'siliconflow',
+  'custom',
 ]);
 
 interface ProviderCallResult {
@@ -263,16 +225,10 @@ async function openAiStyleEmbed(
     // A custom endpoint with auth off holds the `no-key` sentinel: omit the
     // header instead of sending `Bearer no-key` (#1331).
     headers: headers ?? { 'Content-Type': 'application/json', ...bearerAuthHeader(key) },
-    ...(['jamai', 'silvr', 'meganova', 'voidai', 'munito'].includes(platform) ? { redirect: 'error' as const } : {}),
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   }, platform, 'embedding', timeoutMs);
   if (!r.ok) {
-    // JamAI error bodies may echo credential-bearing request headers.
-    if (['jamai', 'silvr', 'meganova', 'voidai', 'munito'].includes(platform)) {
-      await r.body?.cancel();
-      throw new EmbeddingsError(`${platform} embeddings error (HTTP ${r.status})`, r.status, undefined, parseRetryAfterMs(r.headers.get('retry-after')));
-    }
     throw await upstreamEmbeddingsError(r);
   }
   const j = (await r.json()) as {
@@ -281,82 +237,10 @@ async function openAiStyleEmbed(
     usage?: { prompt_tokens?: number; total_tokens?: number };
   };
   const data = [...(Array.isArray(j?.data) ? j.data : [])].sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0));
-  if (['electronhub', 'inferbase', 'llmtr', 'jamai', 'silvr', 'meganova', 'voidai', 'munito'].includes(platform) && (
-    j?.model !== modelId || data.length !== inputs.length ||
-    data.some((d, i) => !d || d.index !== i || !Array.isArray(d.embedding) ||
-      d.embedding.length !== (dimensions ?? expectedDimensions) ||
-      d.embedding.some(value => typeof value !== 'number' || !Number.isFinite(value)) ||
-      platform === 'silvr' && !d.embedding.some(value => value !== 0))
-  )) {
-    // A successful HTTP response is not enough: wrong model/dimension or
-    // malformed vectors would corrupt the caller's embedding family.
-    const provider = platform === 'silvr' ? 'SilvR' : platform === 'jamai' ? 'JamAI' : platform === 'electronhub' ? 'ElectronHub' : platform === 'llmtr' ? 'LLMTR' : 'Inferbase';
-    throw new EmbeddingsError(`${provider} returned mismatched or malformed embeddings`, 502);
-  }
   return {
     vectors: data.map(d => d.embedding),
     inputTokens: j.usage?.prompt_tokens ?? j.usage?.total_tokens ?? null,
   };
-}
-
-/** The gateway requests bge-m3 but replies with its canonical BAAI/bge-m3
- * identity. These are the only accepted aliases; never mix embedding spaces. */
-async function freeInferenceEmbed(row: EmbeddingModelRow, key: string, inputs: string[], dimensions?: number): Promise<ProviderCallResult> {
-  if (!key.trim() || key === 'no-key') throw new EmbeddingsError('FreeInference API key is required', 401);
-  if (row.model_id !== 'bge-m3' || row.dimensions !== 1024 || (dimensions !== undefined && dimensions !== 1024)) {
-    throw new EmbeddingsError('FreeInference embeddings support only bge-m3 at 1024 dimensions', 400);
-  }
-  const r = await proxyFetch(`${FREEINFERENCE_BASE_URL}/embeddings`, {
-    method: 'POST', redirect: 'error',
-    headers: { 'Content-Type': 'application/json', ...bearerAuthHeader(key) },
-    body: JSON.stringify({ model: row.model_id, input: inputs, encoding_format: 'float' }),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  }, row.platform, 'embedding', FETCH_TIMEOUT_MS);
-  if (!r.ok) throw new EmbeddingsError(`FreeInference embeddings error (HTTP ${r.status})`, r.status, undefined, parseRetryAfterMs(r.headers.get('retry-after')));
-  const j = await r.json().catch(() => null) as {
-    model?: string; data?: { index?: number; embedding?: number[] }[];
-    usage?: { prompt_tokens?: number; total_tokens?: number };
-  } | null;
-  if (!j || !['bge-m3', 'BAAI/bge-m3'].includes(j.model ?? '') || !Array.isArray(j.data) ||
-      j.data.length !== inputs.length || j.data.some(d => !d || !Number.isInteger(d.index))) {
-    throw new EmbeddingsError('FreeInference returned mismatched or malformed embeddings', 502);
-  }
-  const data = [...j.data].sort((a, b) => a.index! - b.index!);
-  if (data.some((d, i) => d.index !== i || !Array.isArray(d.embedding) || d.embedding.length !== 1024 ||
-      d.embedding.some(v => typeof v !== 'number' || !Number.isFinite(v)))) {
-    throw new EmbeddingsError('FreeInference returned mismatched or malformed embeddings', 502);
-  }
-  const tokens = j.usage?.prompt_tokens ?? j.usage?.total_tokens;
-  return { vectors: data.map(d => d.embedding!), inputTokens: typeof tokens === 'number' && Number.isFinite(tokens) && tokens >= 0 ? tokens : null };
-}
-
-/** EmbeddingGemma 2 uses the native input schema, not ai/v1/embeddings.
- * Never fall back to the retired 300M model: its vectors are a different family. */
-async function cloudflareEmbeddingGemma2(row: EmbeddingModelRow, accountId: string, token: string, inputs: string[], dimensions?: number): Promise<ProviderCallResult> {
-  if (row.dimensions !== 768 || (dimensions !== undefined && dimensions !== 768)) {
-    throw new EmbeddingsError('EmbeddingGemma 2 supports 768 dimensions', 400);
-  }
-  const r = await proxyFetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/google/embeddinggemma-2`, {
-    method: 'POST', redirect: 'error',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input: inputs }), signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  }, 'cloudflare', 'embedding', FETCH_TIMEOUT_MS);
-  if (!r.ok) throw new EmbeddingsError(`Cloudflare embeddings error (HTTP ${r.status})`, r.status, undefined, parseRetryAfterMs(r.headers.get('retry-after')));
-  const json = await r.json() as {
-    success?: boolean; errors?: unknown[];
-    result?: { model?: string; data?: { index?: number; embedding?: number[] }[]; usage?: { prompt_tokens?: number } };
-  };
-  const data = json.result?.data;
-  if (json.success === false || json.errors?.length || json.result?.model !== row.model_id || !Array.isArray(data) || data.length !== inputs.length ||
-      data.some(d => !d || !Number.isInteger(d.index))) {
-    throw new EmbeddingsError('Cloudflare returned mismatched or malformed embeddings', 502);
-  }
-  const ordered = [...data].sort((a, b) => a.index! - b.index!);
-  if (ordered.some((d, i) => d.index !== i || !Array.isArray(d.embedding) || d.embedding.length !== 768 || d.embedding.some(v => !Number.isFinite(v)))) {
-    throw new EmbeddingsError('Cloudflare returned mismatched or malformed embeddings', 502);
-  }
-  const tokens = json.result?.usage?.prompt_tokens;
-  return { vectors: ordered.map(d => d.embedding!), inputTokens: typeof tokens === 'number' && Number.isFinite(tokens) && tokens >= 0 ? tokens : null };
 }
 
 /** Probe a custom endpoint for its vector width.
@@ -539,46 +423,10 @@ export function registerCustomEmbeddingModel(db: Db, reg: CustomEmbeddingRegistr
 async function callProvider(row: EmbeddingModelRow, credential: ProviderCredential, inputs: string[], dimensions?: number, inputType?: EmbeddingInputType | null): Promise<ProviderCallResult> {
   const { key } = credential;
   switch (row.platform) {
-    case 'apify':
-      if (row.dimensions !== 768) throw new EmbeddingsError('Invalid Apify catalog dimensions', 400);
-      try { return await apifyEmbed(row.model_id, key, inputs, dimensions ?? row.dimensions, (inputType ?? row.input_type) === 'query'); }
-      catch (err) {
-        if (err instanceof ApifyRunError) throw new EmbeddingsError(err.message, err.status);
-        throw new EmbeddingsError('Apify embedding request did not complete', 502);
-      }
-    case 'roboflow': {
-      const checkpoint = row.model_id;
-      const expected = ROBOFLOW_CLIP_DIMS.get(checkpoint);
-      if (!key || key === 'no-key') throw new EmbeddingsError('Roboflow API key required', 401);
-      if (!expected || expected !== row.dimensions || (dimensions !== undefined && dimensions !== expected))
-        throw new EmbeddingsError('Roboflow requires a named CLIP checkpoint and its native dimensions', 400);
-      const r = await proxyFetch('https://serverless.roboflow.com/clip/embed_text', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        headers: { 'Content-Type': 'application/json', ...bearerAuthHeader(key) },
-        body: JSON.stringify({ id: randomUUID(), model_id: checkpoint, clip_version_id: checkpoint.slice(5), text: inputs }),
-      }, 'roboflow', 'embedding', FETCH_TIMEOUT_MS);
-      if (!r.ok) {
-        await r.body?.cancel();
-        throw new EmbeddingsError('Roboflow embeddings error (HTTP ' + r.status + ')', r.status, undefined, parseRetryAfterMs(r.headers.get('retry-after')));
-      }
-      const body = await r.json().catch(() => null) as { resolved_model?: { model_id?: string }; embeddings?: number[][] } | null;
-      if (body?.resolved_model?.model_id !== checkpoint || !Array.isArray(body.embeddings) || body.embeddings.length !== inputs.length ||
-          body.embeddings.some(v => !Array.isArray(v) || v.length !== expected || !v.every(Number.isFinite) || !v.some(n => n !== 0)))
-        throw new EmbeddingsError('Roboflow returned different or malformed CLIP embeddings', 502);
-      return { vectors: body.embeddings, inputTokens: null };
-    }
-    case 'tanod':
-      try { return await tanodEmbed(row.model_id, inputs, dimensions ?? row.dimensions); }
-      catch(e) { throw new EmbeddingsError(e instanceof Error ? e.message : 'Tanod failed', tanodStatus(e)); }
-    case 'meganova':
-    case 'munito':
-    case 'voidai': {
-      const width = embeddingWidths[row.platform].get(row.model_id);
-      if (!width || (dimensions !== undefined && dimensions !== width)) throw new EmbeddingsError('Unsupported embedding model or dimensions', 400);
-      return openAiStyleEmbed(endpoints[row.platform] + '/embeddings', row.platform, key, row.model_id, inputs, {}, undefined, width);
-    }
-    case 'freeinference':
-      return freeInferenceEmbed(row, key, inputs, dimensions);
+    case 'siliconflow':
+      // SiliconFlow's embeddings endpoint is OpenAI-shaped; bge-m3 and friends
+      // accept an MRL dimensions override.
+      return openAiStyleEmbed('https://api.siliconflow.com/v1/embeddings', row.platform, key, row.model_id, inputs, {}, dimensions);
     case 'custom': {
       if (!credential.baseUrl) throw new EmbeddingsError('custom embedding provider is missing base_url', 500);
       // An asymmetric endpoint (NVIDIA Nemotron 3.5) rejects a request that
@@ -597,118 +445,6 @@ async function callProvider(row: EmbeddingModelRow, credential: ProviderCredenti
         effectiveInputType ? { input_type: effectiveInputType } : {},
         dimensions,
       );
-    }
-    case 'google':
-      return openAiStyleEmbed('https://generativelanguage.googleapis.com/v1beta/openai/embeddings', row.platform, key, row.model_id, inputs, {}, dimensions);
-    case 'nvidia':
-      // NeMo Retriever NIMs require input_type. Honour the caller's side when it
-      // says which one it is ('passage' while indexing, 'query' while
-      // searching); fall back to 'query' so existing callers keep the exact
-      // behaviour they had before this hint existed.
-      // MRL models (e.g. llama-nemotron-embed-1b-v2) accept dimensions and truncate.
-      return openAiStyleEmbed('https://integrate.api.nvidia.com/v1/embeddings', row.platform, key, row.model_id, inputs, { input_type: inputType ?? 'query' }, dimensions);
-    case 'openrouter':
-      return openAiStyleEmbed('https://openrouter.ai/api/v1/embeddings', row.platform, key, row.model_id, inputs, {}, dimensions);
-    case 'sealion':
-      return openAiStyleEmbed('https://api.sea-lion.ai/v1/embeddings', row.platform, key, row.model_id, inputs, {}, dimensions);
-    case 'speka':
-      return openAiStyleEmbed(`${SPEKA_BASE_URL}/embeddings`, row.platform, key, row.model_id, inputs, { encoding_format: 'float' }, dimensions);
-    case 'electronhub':
-      return openAiStyleEmbed(`${ELECTRONHUB_BASE_URL}/embeddings`, row.platform, key, row.model_id, inputs, { encoding_format: 'float' }, dimensions, row.dimensions);
-    case 'freeai': {
-      const expected = ({ 'bge-m3': 1024, 'embeddinggemma-2': 768 } as Record<string, number>)[row.model_id];
-      if (!expected || row.dimensions !== expected || dimensions !== undefined && dimensions !== expected)
-        throw new EmbeddingsError('Free.ai embeddings require a tested model and its native dimensions', 400);
-      const r = await proxyFetch(FREEAI_BASE_URL + '/v1/embeddings/', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        headers: { 'Content-Type': 'application/json', ...bearerAuthHeader(key) },
-        body: JSON.stringify({ model: row.model_id, input: inputs }),
-      }, row.platform, 'embedding', FETCH_TIMEOUT_MS);
-      if (!r.ok) {
-        await r.body?.cancel();
-        throw new EmbeddingsError('Free.ai embeddings error (HTTP ' + r.status + ')', r.status, undefined, parseRetryAfterMs(r.headers.get('retry-after')));
-      }
-      const body = await r.json().catch(() => null) as { model?: string; embeddings?: number[][]; count?: number; dimensions?: number; tokens_used?: number } | null;
-      if (body?.model !== row.model_id || body.dimensions !== expected || body.count !== inputs.length ||
-          !Array.isArray(body.embeddings) || body.embeddings.length !== inputs.length ||
-          body.embeddings.some(v => !Array.isArray(v) || v.length !== expected || !v.every(Number.isFinite) || !v.some(x => x !== 0)))
-        throw new EmbeddingsError('Free.ai returned mismatched or malformed embeddings', 502);
-      return { vectors: body.embeddings, inputTokens: typeof body.tokens_used === 'number' && Number.isSafeInteger(body.tokens_used) && body.tokens_used >= 0 ? body.tokens_used : null };
-    }
-    case 'silvr': {
-      const nativeDimensions: Record<string, number> = { 'nemotron-3-5-embed-1b': 2048, 'nemotron-3-5-embed-8b': 4096, 'gemini-embedding-2': 3072, 'gemini-embedding-001': 3072, 'text-embedding-3-small': 1536 };
-      const expected = nativeDimensions[row.model_id];
-      if (!expected || row.dimensions !== expected || dimensions !== undefined && dimensions !== expected) {
-        throw new EmbeddingsError('SilvR embeddings require a tested model and its native dimensions', 400);
-      }
-      return openAiStyleEmbed(`${SILVR_BASE_URL}/embeddings`, row.platform, key, row.model_id, inputs, {}, undefined, expected);
-    }
-    case 'inferbase':
-      return openAiStyleEmbed(`${INFERBASE_BASE_URL}/embeddings`, row.platform, key, row.model_id, inputs, { encoding_format: 'float' }, dimensions, row.dimensions);
-    case 'jamai':
-      if (dimensions !== undefined && dimensions !== row.dimensions) {
-        throw new EmbeddingsError('JamAI does not support an embedding dimension override', 400);
-      }
-      return openAiStyleEmbed(`${JAMAI_BASE_URL}/embeddings`, row.platform, '', row.model_id, inputs,
-        { type: 'document', encoding_format: 'float' }, undefined, row.dimensions, FETCH_TIMEOUT_MS, jamaiHeaders(key));
-    case 'llmtr':
-      // The catalog-approved models return fixed-width vectors. Do not send a
-      // dimension override or accept a substituted model/embedding space.
-      if (dimensions !== undefined && dimensions !== row.dimensions) {
-        throw new EmbeddingsError('LLMTR does not support an embedding dimension override', 400);
-      }
-      return openAiStyleEmbed(`${LLMTR_BASE_URL}/embeddings`, row.platform, key, row.model_id, inputs, {}, undefined, row.dimensions);
-    case 'cloudflare': {
-      // Key is stored as "account_id:token".
-      const sep = key.indexOf(':');
-      if (sep === -1) throw new EmbeddingsError('cloudflare key is not in account_id:token form', 500);
-      const accountId = key.slice(0, sep);
-      const token = key.slice(sep + 1);
-      return meterCloudflare(
-        key, row.model_id,
-        { inputTokens: inputs.reduce((sum, text) => sum + roughTokens(text), 0) },
-        () => row.model_id === '@cf/google/embeddinggemma-2'
-          ? cloudflareEmbeddingGemma2(row, accountId, token, inputs, dimensions)
-          : openAiStyleEmbed(
-          `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/embeddings`,
-          row.platform, token, row.model_id, inputs, {},
-        ),
-        r => (r.inputTokens != null ? { inputTokens: r.inputTokens } : null),
-        e => new EmbeddingsError(e.message, 429, 'quota_exceeded', e.retryAfterSec * 1000),
-      );
-    }
-    case 'huggingface': {
-      // HF serves embeddings as the feature-extraction task, not /v1/embeddings.
-      const r = await proxyFetch(
-        `https://router.huggingface.co/hf-inference/models/${row.model_id}/pipeline/feature-extraction`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-          body: JSON.stringify({ inputs }),
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        },
-        row.platform, 'embedding', FETCH_TIMEOUT_MS,
-      );
-      if (!r.ok) throw await upstreamEmbeddingsError(r);
-      const j = await r.json() as number[][] | number[];
-      const vectors = Array.isArray(j[0]) ? (j as number[][]) : [j as number[]];
-      return { vectors, inputTokens: null };
-    }
-    case 'cohere': {
-      const r = await proxyFetch('https://api.cohere.com/v2/embed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model: row.model_id,
-          texts: inputs,
-          input_type: 'search_document',
-          embedding_types: ['float'],
-        }),
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      }, row.platform, 'embedding', FETCH_TIMEOUT_MS);
-      if (!r.ok) throw await upstreamEmbeddingsError(r);
-      const j = (await r.json()) as { embeddings?: { float?: number[][] }; meta?: { billed_units?: { input_tokens?: number } } };
-      return { vectors: j.embeddings?.float ?? [], inputTokens: j.meta?.billed_units?.input_tokens ?? null };
     }
     default:
       throw new EmbeddingsError(`no embeddings adapter for platform '${row.platform}'`, 500);
@@ -756,7 +492,7 @@ export async function runEmbeddings(model: string | undefined, inputs: string[],
 
   const chain = (getDb().prepare(
     'SELECT * FROM embedding_models WHERE family = ? AND enabled = 1 ORDER BY priority',
-  ).all(family) as EmbeddingModelRow[]).filter(r => r.platform !== 'meganova' || model === r.model_id);
+  ).all(family) as EmbeddingModelRow[]);
   if (chain.length === 0) {
     throw new EmbeddingsError(`No enabled providers for embedding family '${family}'.`, 503);
   }

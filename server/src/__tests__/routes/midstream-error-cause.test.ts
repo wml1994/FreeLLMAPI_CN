@@ -62,7 +62,7 @@ describe('mid-stream errors carry the real, redacted cause (#2370)', () => {
     const { encrypted, iv, authTag } = encrypt('test-key');
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'k', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'k', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
   });
 

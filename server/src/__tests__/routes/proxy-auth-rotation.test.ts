@@ -74,7 +74,7 @@ function setup(rank: number): Setup {
   db.prepare('DELETE FROM rate_limit_cooldowns').run();
   db.prepare('DELETE FROM rate_limit_usage').run();
 
-  const models = db.prepare("SELECT id, model_id FROM models WHERE platform = 'groq' ORDER BY id").all() as { id: number; model_id: string }[];
+  const models = db.prepare("SELECT id, model_id FROM models WHERE platform = 'qiniu' ORDER BY id").all() as { id: number; model_id: string }[];
   const model = models[rank];
   db.prepare('UPDATE models SET enabled = 0').run();
   db.prepare('UPDATE models SET enabled = 1, rpm_limit = NULL, rpd_limit = NULL, tpm_limit = NULL, tpd_limit = NULL WHERE id = ?').run(model.id);
@@ -84,7 +84,7 @@ function setup(rank: number): Setup {
     const { encrypted, iv, authTag } = encrypt(`groq-auth-${rank}-${label}`);
     const info = db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', ?, ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', ?, ?, ?, ?, 'healthy', 1)
     `).run(`auth-${rank}-${label}`, encrypted, iv, authTag);
     ids.push(Number(info.lastInsertRowid));
   }
@@ -132,7 +132,7 @@ describe('upstream 401 rotates to the sibling key instead of 502 (item 1)', () =
     // rotation even before the revalidation lands.
     const benched = getDb().prepare(
       'SELECT expires_at_ms FROM rate_limit_cooldowns WHERE platform = ? AND model_id = ? AND key_id = ?',
-    ).get('groq', s.modelId, mockCheckKeyHealth.mock.calls[0][0]) as { expires_at_ms: number };
+    ).get('qiniu', s.modelId, mockCheckKeyHealth.mock.calls[0][0]) as { expires_at_ms: number };
     expect(benched.expires_at_ms - Date.now()).toBeGreaterThan(3 * 60 * 1000);
   });
 

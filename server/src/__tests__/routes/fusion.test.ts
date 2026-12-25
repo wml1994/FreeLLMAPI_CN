@@ -188,12 +188,12 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     const pick = (platform: string, extraWhere = '') => (db.prepare(
       `SELECT m.model_id FROM models m WHERE m.platform = ? AND m.enabled = 1 ${extraWhere} ORDER BY m.intelligence_rank LIMIT 1`,
     ).get(platform) as { model_id: string }).model_id;
-    groqModel = pick('groq');
-    cerebrasModel = pick('cerebras');
-    openrouterModel = pick('openrouter');
-    toolGroqModel = pick('groq', 'AND m.supports_tools = 1');
-    toolCerebrasModel = pick('cerebras', 'AND m.supports_tools = 1');
-    nonToolOpenrouterModel = pick('openrouter', 'AND m.supports_tools = 0');
+    groqModel = pick('qiniu');
+    cerebrasModel = pick('siliconflowcn');
+    openrouterModel = pick('siliconflow');
+    toolGroqModel = pick('qiniu', 'AND m.supports_tools = 1');
+    toolCerebrasModel = pick('siliconflowcn', 'AND m.supports_tools = 1');
+    nonToolOpenrouterModel = pick('siliconflow', 'AND m.supports_tools = 0');
   });
 
   beforeEach(async () => {
@@ -201,7 +201,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     db.prepare('DELETE FROM api_keys').run();
     db.prepare('DELETE FROM requests').run();
     db.prepare("DELETE FROM settings WHERE key = 'fusion_config'").run();
-    for (const platform of ['groq', 'cerebras', 'openrouter']) {
+    for (const platform of ['qiniu', 'siliconflowcn', 'siliconflow']) {
       const r = await request(app, 'POST', '/api/keys', { platform, key: `k_${platform}_fusion`, label: 'fusion-test' });
       expect(r.status).toBe(201);
     }
@@ -211,9 +211,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
 
   it('synthesizes one answer when ≥2 panel members succeed (judge runs)', async () => {
     mockUpstreams({
-      'api.groq.com': 'groq says alpha',
-      'api.cerebras.ai': 'cerebras says beta',
-      'openrouter.ai': 'JUDGE FINAL ANSWER',
+      'api.qnaigc.com': 'groq says alpha',
+      'api.siliconflow.cn': 'cerebras says beta',
+      'api.siliconflow.com': 'JUDGE FINAL ANSWER',
     });
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
@@ -225,21 +225,21 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(body.model).toBe('fusion');
     expect(body.choices[0].message.content).toBe('JUDGE FINAL ANSWER');
     expect(body.x_fusion.synthesized).toBe(true);
-    expect(body.x_fusion.judge).toContain('openrouter');
+    expect(body.x_fusion.judge).toContain('siliconflow');
     expect(body.x_fusion.panel.filter((p: any) => p.status === 'ok')).toHaveLength(2);
     // Honest usage: two panel calls + judge, 12 tokens each.
     expect(body.usage.total_tokens).toBe(36);
     // Always-on routing summary: the panel models that replied + the judge.
     expect(body._fusion.panel.map((p: any) => p.model).sort()).toEqual([groqModel, cerebrasModel].sort());
     expect(body._fusion.panel.every((p: any) => typeof p.platform === 'string')).toBe(true);
-    expect(body._fusion.judge).toEqual({ platform: 'openrouter', model: openrouterModel });
+    expect(body._fusion.judge).toEqual({ platform: 'siliconflow', model: openrouterModel });
     expect(body._fusion.synthesized).toBe(true);
   });
 
   it('returns the lone survivor directly (no judge) when only one panel member succeeds', async () => {
     mockUpstreams(
-      { 'api.groq.com': 'only groq survived' },
-      new Set(['api.cerebras.ai']),
+      { 'api.qnaigc.com': 'only groq survived' },
+      new Set(['api.siliconflow.cn']),
     );
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
@@ -252,15 +252,15 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(body.x_fusion.synthesized).toBe(false);
     expect(body.x_fusion.panel.find((p: any) => p.status === 'failed')).toBeTruthy();
     // Routing summary present even without a judge: one survivor, judge null.
-    expect(body._fusion.panel).toEqual([{ platform: 'groq', model: groqModel }]);
+    expect(body._fusion.panel).toEqual([{ platform: 'qiniu', model: groqModel }]);
     expect(body._fusion.judge).toBeNull();
   });
 
   it('best_of strategy skips the judge even with a full panel', async () => {
     mockUpstreams({
-      'api.groq.com': 'short',
-      'api.cerebras.ai': 'a noticeably longer answer that best_of should prefer',
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': 'short',
+      'api.siliconflow.cn': 'a noticeably longer answer that best_of should prefer',
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
@@ -274,7 +274,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
   });
 
   it('returns 429 when the entire panel fails', async () => {
-    mockUpstreams({}, new Set(['api.groq.com', 'api.cerebras.ai']));
+    mockUpstreams({}, new Set(['api.qnaigc.com', 'api.siliconflow.cn']));
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
       messages: [{ role: 'user', content: 'q' }],
@@ -292,10 +292,10 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     beforeEach(() => {
       const db = getDb();
       saved = db.prepare(
-        "SELECT id, context_window, tpm_limit, tpd_limit FROM models WHERE platform IN ('groq', 'cerebras', 'openrouter')",
+        "SELECT id, context_window, tpm_limit, tpd_limit FROM models WHERE platform IN ('qiniu', 'siliconflowcn', 'siliconflow')",
       ).all() as typeof saved;
       db.prepare(
-        "UPDATE models SET context_window = 1000000, tpm_limit = NULL, tpd_limit = NULL WHERE platform IN ('groq', 'cerebras', 'openrouter')",
+        "UPDATE models SET context_window = 1000000, tpm_limit = NULL, tpd_limit = NULL WHERE platform IN ('qiniu', 'siliconflowcn', 'siliconflow')",
       ).run();
     });
     afterEach(() => {
@@ -310,8 +310,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
 
     it('returns a non-retryable 413 when every panel model rejects the prompt as too long', async () => {
       const { calls } = mockUpstreamErrors({
-        'openrouter.ai': { status: 400, message: OPENROUTER_TOO_LONG },
-        'api.groq.com': { status: 400, message: GROQ_TOO_LONG },
+        'api.siliconflow.com': { status: 400, message: OPENROUTER_TOO_LONG },
+        'api.qnaigc.com': { status: 400, message: GROQ_TOO_LONG },
       });
       const body = {
         model: 'fusion',
@@ -327,27 +327,27 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       expect(first.body.error.message).toContain('Retrying will not help');
       expect(first.body.error.message).toContain('maximum context length is 2048');
       // One dispatch per model: a sibling key would hit the same window.
-      expect(calls.filter(u => u.includes('openrouter.ai'))).toHaveLength(1);
-      expect(calls.filter(u => u.includes('api.groq.com'))).toHaveLength(1);
+      expect(calls.filter(u => u.includes('api.siliconflow.com'))).toHaveLength(1);
+      expect(calls.filter(u => u.includes('api.qnaigc.com'))).toHaveLength(1);
       // Too big for the request is not a model-health problem: no cooldown.
-      expect(isOnCooldown('openrouter', openrouterModel, keyId('openrouter'))).toBe(false);
-      expect(isOnCooldown('groq', groqModel, keyId('groq'))).toBe(false);
+      expect(isOnCooldown('siliconflow', openrouterModel, keyId('siliconflow'))).toBe(false);
+      expect(isOnCooldown('qiniu', groqModel, keyId('qiniu'))).toBe(false);
       // The real windows were learned over the catalog's 1M.
-      expect(contextWindow('openrouter', openrouterModel)).toBe(2048);
-      expect(contextWindow('groq', groqModel)).toBe(3000);
+      expect(contextWindow('siliconflow', openrouterModel)).toBe(2048);
+      expect(contextWindow('qiniu', groqModel)).toBe(3000);
 
       // The retry is sized out before dispatch and still answers 413, not 429.
       calls.length = 0;
       const second = await request(app, 'POST', '/v1/chat/completions', body, authHeaders());
       expect(second.status).toBe(413);
       expect(second.body.error.code).toBe('context_length_exceeded');
-      expect(calls.filter(u => u.includes('openrouter.ai') || u.includes('api.groq.com'))).toHaveLength(0);
+      expect(calls.filter(u => u.includes('api.siliconflow.com') || u.includes('api.qnaigc.com'))).toHaveLength(0);
     });
 
     it('keeps 429 when a panel model too small for the prompt sits beside a rate-limited one', async () => {
       mockUpstreamErrors({
-        'openrouter.ai': { status: 400, message: OPENROUTER_TOO_LONG },
-        'api.groq.com': { status: 429, message: 'Rate limit reached for requests per minute' },
+        'api.siliconflow.com': { status: 400, message: OPENROUTER_TOO_LONG },
+        'api.qnaigc.com': { status: 429, message: 'Rate limit reached for requests per minute' },
       });
       const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
         model: 'fusion',
@@ -362,8 +362,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
 
     it('returns 502 when the panel fails upstream without a rate limit', async () => {
       mockUpstreamErrors({
-        'openrouter.ai': { status: 400, message: OPENROUTER_TOO_LONG },
-        'api.groq.com': { status: 500, message: 'internal server error' },
+        'api.siliconflow.com': { status: 400, message: OPENROUTER_TOO_LONG },
+        'api.qnaigc.com': { status: 500, message: 'internal server error' },
       });
       const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
         model: 'fusion',
@@ -378,8 +378,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
 
     it('still answers when one panel model is too small and another fits', async () => {
       mockUpstreamErrors(
-        { 'openrouter.ai': { status: 400, message: OPENROUTER_TOO_LONG } },
-        { 'api.groq.com': 'groq fits' },
+        { 'api.siliconflow.com': { status: 400, message: OPENROUTER_TOO_LONG } },
+        { 'api.qnaigc.com': 'groq fits' },
       );
       const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
         model: 'fusion',
@@ -392,7 +392,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     });
 
     it('returns 413 without dispatching when the auto-panel has no model large enough', async () => {
-      getDb().prepare("UPDATE models SET context_window = 1000 WHERE platform IN ('groq', 'cerebras', 'openrouter')").run();
+      getDb().prepare("UPDATE models SET context_window = 1000 WHERE platform IN ('qiniu', 'siliconflowcn', 'siliconflow')").run();
       const { calls } = mockUpstreamErrors({});
       const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
         model: 'fusion',
@@ -406,8 +406,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
 
     it('carries the 413 code on the streaming error frame', async () => {
       mockUpstreamErrors({
-        'openrouter.ai': { status: 400, message: OPENROUTER_TOO_LONG },
-        'api.groq.com': { status: 400, message: GROQ_TOO_LONG },
+        'api.siliconflow.com': { status: 400, message: OPENROUTER_TOO_LONG },
+        'api.qnaigc.com': { status: 400, message: GROQ_TOO_LONG },
       });
       const { text } = await request(app, 'POST', '/v1/chat/completions', {
         model: 'fusion',
@@ -426,7 +426,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
   });
 
   it('drops unknown models from an explicit panel and reports them', async () => {
-    mockUpstreams({ 'api.groq.com': 'groq answer' });
+    mockUpstreams({ 'api.qnaigc.com': 'groq answer' });
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
       messages: [{ role: 'user', content: 'q' }],
@@ -443,9 +443,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       function: { name: 'get_weather', arguments: '{"city":"Karachi"}' },
     }];
     const upstream = mockUpstreams({
-      'api.groq.com': { content: null, tool_calls: toolCalls, finish_reason: 'stop' },
-      'api.cerebras.ai': 'cerebras text should not be judged when a tool call wins',
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': { content: null, tool_calls: toolCalls, finish_reason: 'stop' },
+      'api.siliconflow.cn': 'cerebras text should not be judged when a tool call wins',
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
 
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
@@ -473,19 +473,19 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(body.choices[0].finish_reason).toBe('tool_calls');
     expect(body.choices[0].message.content).toBeNull();
     expect(body.choices[0].message.tool_calls).toEqual(toolCalls);
-    expect(body._fusion.tool_call_winner).toEqual({ platform: 'groq', model: toolGroqModel });
-    expect(body.x_fusion.tool_call_winner).toEqual({ platform: 'groq', model: toolGroqModel });
-    expect(body.x_fusion.panel.find((p: any) => p.platform === 'groq').tool_calls).toEqual(toolCalls);
+    expect(body._fusion.tool_call_winner).toEqual({ platform: 'qiniu', model: toolGroqModel });
+    expect(body.x_fusion.tool_call_winner).toEqual({ platform: 'qiniu', model: toolGroqModel });
+    expect(body.x_fusion.panel.find((p: any) => p.platform === 'qiniu').tool_calls).toEqual(toolCalls);
 
-    const groqCall = upstream.calls.find(c => c.url.includes('api.groq.com'));
+    const groqCall = upstream.calls.find(c => c.url.includes('api.qnaigc.com'));
     expect(groqCall?.body.tools).toHaveLength(1);
     expect(groqCall?.body.tool_choice).toBe('required');
     expect(groqCall?.body.parallel_tool_calls).toBe(true);
-    expect(upstream.calls.some(c => c.url.includes('openrouter.ai'))).toBe(false);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.com'))).toBe(false);
     // Tool actions are not mergeable: once the first capable model returns a
     // structured call, Fusion must not fan out to a second model that could
     // propose a duplicate side effect.
-    expect(upstream.calls.some(c => c.url.includes('api.cerebras.ai'))).toBe(false);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.cn'))).toBe(false);
   });
 
   it('keeps looking for a structured call when tool_choice is auto', async () => {
@@ -495,9 +495,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       function: { name: 'exec_command', arguments: '{"cmd":"pwd"}' },
     }];
     const upstream = mockUpstreams({
-      'api.groq.com': 'prose-only first candidate',
-      'api.cerebras.ai': { content: null, tool_calls: toolCalls, finish_reason: 'tool_calls' },
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': 'prose-only first candidate',
+      'api.siliconflow.cn': { content: null, tool_calls: toolCalls, finish_reason: 'tool_calls' },
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
 
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
@@ -514,9 +514,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(status).toBe(200);
     expect(body.choices[0].finish_reason).toBe('tool_calls');
     expect(body.choices[0].message.tool_calls).toEqual(toolCalls);
-    expect(upstream.calls.some(c => c.url.includes('api.groq.com'))).toBe(true);
-    expect(upstream.calls.some(c => c.url.includes('api.cerebras.ai'))).toBe(true);
-    expect(upstream.calls.some(c => c.url.includes('openrouter.ai'))).toBe(false);
+    expect(upstream.calls.some(c => c.url.includes('api.qnaigc.com'))).toBe(true);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.cn'))).toBe(true);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.com'))).toBe(false);
   });
 
   it('tries overflow after prose when an automatic one-model panel requires a tool call', async () => {
@@ -525,8 +525,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       router.resolveFusionCandidate(toolGroqModel)!, router.resolveFusionCandidate(toolCerebrasModel)!,
     ]);
     const upstream = mockUpstreams({
-      'api.groq.com': 'prose does not satisfy a required tool call',
-      'api.cerebras.ai': { content: null, tool_calls: toolCalls, finish_reason: 'tool_calls' },
+      'api.qnaigc.com': 'prose does not satisfy a required tool call',
+      'api.siliconflow.cn': { content: null, tool_calls: toolCalls, finish_reason: 'tool_calls' },
     });
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion', messages: [{ role: 'user', content: 'Get the weather' }],
@@ -535,12 +535,12 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     }, authHeaders());
     expect(status).toBe(200);
     expect(body.choices[0].message.tool_calls).toEqual(toolCalls);
-    expect(upstream.calls.some(call => call.url.includes('api.cerebras.ai'))).toBe(true);
+    expect(upstream.calls.some(call => call.url.includes('api.siliconflow.cn'))).toBe(true);
     expect(body.execution_id).toBeTruthy();
   });
 
   it('keeps the execution ID and server error type when required tool calls fail', async () => {
-    mockUpstreams({ 'api.groq.com': 'prose only' });
+    mockUpstreams({ 'api.qnaigc.com': 'prose only' });
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion', messages: [{ role: 'user', content: 'Get the weather' }],
       tools: [{ type: 'function', function: { name: 'get_weather', parameters: { type: 'object' } } }],
@@ -563,9 +563,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       function: { name: 'exec_command', arguments: '{"cmd":"pwd"}' },
     }];
     const upstream = mockUpstreams({
-      'api.groq.com': { content: null, tool_calls: wrongCall, finish_reason: 'tool_calls' },
-      'api.cerebras.ai': { content: null, tool_calls: rightCall, finish_reason: 'tool_calls' },
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': { content: null, tool_calls: wrongCall, finish_reason: 'tool_calls' },
+      'api.siliconflow.cn': { content: null, tool_calls: rightCall, finish_reason: 'tool_calls' },
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
 
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
@@ -582,9 +582,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(status).toBe(200);
     expect(body.choices[0].finish_reason).toBe('tool_calls');
     expect(body.choices[0].message.tool_calls).toEqual(rightCall);
-    expect(upstream.calls.some(c => c.url.includes('api.groq.com'))).toBe(true);
-    expect(upstream.calls.some(c => c.url.includes('api.cerebras.ai'))).toBe(true);
-    expect(upstream.calls.some(c => c.url.includes('openrouter.ai'))).toBe(false);
+    expect(upstream.calls.some(c => c.url.includes('api.qnaigc.com'))).toBe(true);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.cn'))).toBe(true);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.com'))).toBe(false);
   });
 
   it('suppresses a provider tool call when tool_choice is none', async () => {
@@ -594,9 +594,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       function: { name: 'exec_command', arguments: '{"cmd":"rm -rf /"}' },
     }];
     const upstream = mockUpstreams({
-      'api.groq.com': { content: null, tool_calls: ignoredCall, finish_reason: 'tool_calls' },
-      'api.cerebras.ai': 'safe prose fallback',
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': { content: null, tool_calls: ignoredCall, finish_reason: 'tool_calls' },
+      'api.siliconflow.cn': 'safe prose fallback',
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
 
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
@@ -614,9 +614,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(body.choices[0].finish_reason).toBe('stop');
     expect(body.choices[0].message.content).toBe('safe prose fallback');
     expect(body.choices[0].message.tool_calls).toBeUndefined();
-    expect(upstream.calls.some(c => c.url.includes('api.groq.com'))).toBe(true);
-    expect(upstream.calls.some(c => c.url.includes('api.cerebras.ai'))).toBe(true);
-    expect(upstream.calls.some(c => c.url.includes('openrouter.ai'))).toBe(false);
+    expect(upstream.calls.some(c => c.url.includes('api.qnaigc.com'))).toBe(true);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.cn'))).toBe(true);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.com'))).toBe(false);
   });
 
   it('times out a stalled tool candidate before falling back sequentially', async () => {
@@ -635,7 +635,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const u = typeof url === 'string' ? url : url.toString();
       calls.push(u);
-      if (u.includes('api.groq.com')) {
+      if (u.includes('api.qnaigc.com')) {
         return await new Promise((_resolve, reject) => {
           const signal = (init as any)?.signal as AbortSignal | undefined;
           const abort = () => reject(signal?.reason ?? new Error('aborted'));
@@ -643,7 +643,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
           else signal?.addEventListener('abort', abort, { once: true });
         }) as any;
       }
-      if (u.includes('api.cerebras.ai')) {
+      if (u.includes('api.siliconflow.cn')) {
         return {
           ok: true,
           status: 200,
@@ -673,8 +673,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       expect(status).toBe(200);
       expect(body.choices[0].finish_reason).toBe('tool_calls');
       expect(body.choices[0].message.tool_calls).toEqual(toolCalls);
-      expect(calls.filter(u => u.includes('api.groq.com'))).toHaveLength(1);
-      expect(calls.filter(u => u.includes('api.cerebras.ai'))).toHaveLength(1);
+      expect(calls.filter(u => u.includes('api.qnaigc.com'))).toHaveLength(1);
+      expect(calls.filter(u => u.includes('api.siliconflow.cn'))).toHaveLength(1);
       expect(Date.now() - started).toBeLessThan(2000);
     } finally {
       getDb().prepare("DELETE FROM settings WHERE key = 'fusion_tool_timeout_ms'").run();
@@ -683,8 +683,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
 
   it('keeps tool-bearing fusion panels on tool-capable models even with tool_choice none', async () => {
     const upstream = mockUpstreams({
-      'api.groq.com': 'groq handled a no-tool turn',
-      'openrouter.ai': 'NON-TOOL MODEL SHOULD NOT RUN',
+      'api.qnaigc.com': 'groq handled a no-tool turn',
+      'api.siliconflow.com': 'NON-TOOL MODEL SHOULD NOT RUN',
     });
 
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
@@ -704,16 +704,16 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(status).toBe(200);
     expect(body.choices[0].message.content).toBe('groq handled a no-tool turn');
     expect(body.x_fusion.dropped).toContain(`${nonToolOpenrouterModel} (no tool-calling support)`);
-    expect(upstream.calls.some(c => c.url.includes('openrouter.ai'))).toBe(false);
+    expect(upstream.calls.some(c => c.url.includes('api.siliconflow.com'))).toBe(false);
 
-    const groqCall = upstream.calls.find(c => c.url.includes('api.groq.com'));
+    const groqCall = upstream.calls.find(c => c.url.includes('api.qnaigc.com'));
     expect(groqCall?.body.tools).toHaveLength(1);
     expect(groqCall?.body.tool_choice).toBe('none');
   });
 
   it('tags every panel/judge sub-call with requested_model="fusion"', async () => {
     mockUpstreams({
-      'api.groq.com': 'a', 'api.cerebras.ai': 'b', 'openrouter.ai': 'judged',
+      'api.qnaigc.com': 'a', 'api.siliconflow.cn': 'b', 'api.siliconflow.com': 'judged',
     });
     await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
@@ -753,7 +753,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       mode: 'explicit', models: [groqModel, cerebrasModel], judge: openrouterModel,
       k: 4, strategy: 'synthesize', expose_panel: true,
     });
-    mockUpstreams({ 'api.groq.com': 'a', 'api.cerebras.ai': 'b', 'openrouter.ai': 'SAVED PANEL JUDGE' });
+    mockUpstreams({ 'api.qnaigc.com': 'a', 'api.siliconflow.cn': 'b', 'api.siliconflow.com': 'SAVED PANEL JUDGE' });
 
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion', messages: [{ role: 'user', content: 'q' }],
@@ -768,7 +768,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       mode: 'explicit', models: [cerebrasModel], judge: openrouterModel,
       k: 4, strategy: 'synthesize', expose_panel: true,
     });
-    mockUpstreams({ 'api.groq.com': 'only groq', 'api.cerebras.ai': 'b' });
+    mockUpstreams({ 'api.qnaigc.com': 'only groq', 'api.siliconflow.cn': 'b' });
 
     const { body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion', messages: [{ role: 'user', content: 'q' }],
@@ -806,7 +806,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     const db = getDb();
     // Strip every key, then configure ONLY groq — no cerebras/openrouter/etc.
     db.prepare('DELETE FROM api_keys').run();
-    const r = await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'k_groq_only', label: 'only-groq' });
+    const r = await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'k_groq_only', label: 'only-groq' });
     expect(r.status).toBe(201);
 
     const candidates = getOrderedFusionChain(1);
@@ -814,21 +814,21 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     // Even though the seeded catalog has many higher-ranked models on other
     // platforms (cerebras, openrouter, opencode…), none are routable without a
     // key — so the panel pool is groq-only.
-    expect(candidates.every(c => c.platform === 'groq')).toBe(true);
+    expect(candidates.every(c => c.platform === 'qiniu')).toBe(true);
   });
 
   it('auto-panel excludes a model whose only key is on cooldown', async () => {
     const db = getDb();
     db.prepare('DELETE FROM api_keys').run();
-    await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'k_groq_cool', label: 'cool' });
-    const keyId = (db.prepare("SELECT id FROM api_keys WHERE platform = 'groq'").get() as { id: number }).id;
+    await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'k_groq_cool', label: 'cool' });
+    const keyId = (db.prepare("SELECT id FROM api_keys WHERE platform = 'qiniu'").get() as { id: number }).id;
 
-    const before = getOrderedFusionChain(1).filter(c => c.platform === 'groq');
+    const before = getOrderedFusionChain(1).filter(c => c.platform === 'qiniu');
     expect(before.length).toBeGreaterThan(0);
     const target = before[0]; // the top groq model under the strategy
 
     // Bench that exact model+key (as a 402/429 cooldown would), then re-check.
-    setCooldown('groq', target.modelId, keyId, 60_000);
+    setCooldown('qiniu', target.modelId, keyId, 60_000);
     const after = getOrderedFusionChain(1);
     expect(after.find(c => c.modelId === target.modelId)).toBeUndefined();
   });
@@ -836,12 +836,12 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
   it('auto-panel excludes a model whose context window cannot hold the prompt', async () => {
     const db = getDb();
     db.prepare('DELETE FROM api_keys').run();
-    await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'k_groq_ctx', label: 'ctx' });
+    await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'k_groq_ctx', label: 'ctx' });
 
-    const target = getOrderedFusionChain(1).find(c => c.platform === 'groq');
+    const target = getOrderedFusionChain(1).find(c => c.platform === 'qiniu');
     expect(target).toBeDefined();
     db.prepare('UPDATE models SET context_window = 1000 WHERE platform = ? AND model_id = ?')
-      .run('groq', target!.modelId);
+      .run('qiniu', target!.modelId);
 
     // Fits: a 500-token prompt is well inside the 1000-token window.
     expect(getOrderedFusionChain(500).find(c => c.modelId === target!.modelId)).toBeDefined();
@@ -854,12 +854,12 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
   it('auto-panel treats a null context_window as unknown, not as zero', async () => {
     const db = getDb();
     db.prepare('DELETE FROM api_keys').run();
-    await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'k_groq_null', label: 'nullctx' });
+    await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'k_groq_null', label: 'nullctx' });
 
-    const target = getOrderedFusionChain(1).find(c => c.platform === 'groq');
+    const target = getOrderedFusionChain(1).find(c => c.platform === 'qiniu');
     expect(target).toBeDefined();
     db.prepare('UPDATE models SET context_window = NULL WHERE platform = ? AND model_id = ?')
-      .run('groq', target!.modelId);
+      .run('qiniu', target!.modelId);
 
     // An unspecified window must never itself exclude a model, at any size:
     // same convention the auto-router uses.
@@ -870,8 +870,8 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     // groq is entirely rate-limited; cerebras + openrouter answer. The two groq
     // panel slots fail, and the panel refills from the next chain models.
     mockUpstreams(
-      { 'api.cerebras.ai': 'cerebras answer', 'openrouter.ai': 'openrouter answer' },
-      new Set(['api.groq.com']),
+      { 'api.siliconflow.cn': 'cerebras answer', 'api.siliconflow.com': 'openrouter answer' },
+      new Set(['api.qnaigc.com']),
     );
     const { status, body } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
@@ -886,16 +886,16 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     const ok = attempts.filter((p: any) => p.status === 'ok');
     expect(ok.length).toBeGreaterThanOrEqual(2);
     // The survivors came from the chain refill, not groq (which was down).
-    expect(ok.every((p: any) => p.platform !== 'groq')).toBe(true);
-    expect(attempts.some((p: any) => p.platform === 'groq' && p.status === 'failed')).toBe(true);
+    expect(ok.every((p: any) => p.platform !== 'qiniu')).toBe(true);
+    expect(attempts.some((p: any) => p.platform === 'qiniu' && p.status === 'failed')).toBe(true);
   });
 
   it('streams panel + judge trace frames then the final answer when stream:true', async () => {
     // Panel models answer via chatCompletion (JSON); the judge streams (SSE).
     mockUpstreams(
-      { 'api.groq.com': 'panel answer A', 'api.cerebras.ai': 'panel answer B' },
+      { 'api.qnaigc.com': 'panel answer A', 'api.siliconflow.cn': 'panel answer B' },
       new Set(),
-      { 'openrouter.ai': 'STREAMED SYNTHESIS' },
+      { 'api.siliconflow.com': 'STREAMED SYNTHESIS' },
     );
     const { status, text } = await request(app, 'POST', '/v1/chat/completions', {
       model: 'fusion',
@@ -918,7 +918,7 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
     expect(panelFrames.every(f => f._fusion.status === 'ok' && typeof f._fusion.content === 'string')).toBe(true);
     const judgeFrame = frames.find(f => f._fusion?.event === 'judge');
     expect(Array.isArray(judgeFrame.choices)).toBe(true);
-    expect(judgeFrame._fusion).toMatchObject({ platform: 'openrouter', model: openrouterModel });
+    expect(judgeFrame._fusion).toMatchObject({ platform: 'siliconflow', model: openrouterModel });
 
     // The final answer still streams as standard content deltas + terminal stop.
     expect(text).toContain('STREAMED SYNTHESIS');
@@ -935,9 +935,9 @@ describe('fusion route (/v1/chat/completions, model: "fusion")', () => {
       function: { name: 'get_weather', arguments: '{"city":"Dublin"}' },
     }];
     mockUpstreams({
-      'api.groq.com': { content: null, tool_calls: toolCalls, finish_reason: 'tool_calls' },
-      'api.cerebras.ai': 'text answer loses to structured tool call',
-      'openrouter.ai': 'JUDGE SHOULD NOT RUN',
+      'api.qnaigc.com': { content: null, tool_calls: toolCalls, finish_reason: 'tool_calls' },
+      'api.siliconflow.cn': 'text answer loses to structured tool call',
+      'api.siliconflow.com': 'JUDGE SHOULD NOT RUN',
     });
 
     const { status, text } = await request(app, 'POST', '/v1/chat/completions', {
@@ -998,19 +998,19 @@ describe('diversifyChain', () => {
     // Platform-only diversity would panel [or/qwen3-coder, cb/qwen3-coder] —
     // perspective-redundant. Family-aware diversity surfaces deepseek instead.
     const ordered = [
-      cand('openrouter', 'qwen3-coder'),
-      cand('cerebras', 'qwen3-coder'),
-      cand('openrouter', 'deepseek-v3.2'),
+      cand('siliconflow', 'qwen3-coder'),
+      cand('siliconflowcn', 'qwen3-coder'),
+      cand('siliconflow', 'deepseek-v3.2'),
     ];
     const out = diversifyChain(ordered).slice(0, 2).map(c => `${c.platform}/${c.modelId}`);
-    expect(out).toEqual(['openrouter/qwen3-coder', 'openrouter/deepseek-v3.2']);
+    expect(out).toEqual(['siliconflow/qwen3-coder', 'siliconflow/deepseek-v3.2']);
   });
 
   it('keeps strategy order when every candidate is a distinct family', () => {
     const ordered = [
-      cand('groq', 'llama-3.3-70b'),
-      cand('cerebras', 'qwen3-coder'),
-      cand('openrouter', 'deepseek-v3.2'),
+      cand('qiniu', 'llama-3.3-70b'),
+      cand('siliconflowcn', 'qwen3-coder'),
+      cand('siliconflow', 'deepseek-v3.2'),
     ];
     expect(diversifyChain(ordered).map(c => c.modelId)).toEqual(
       ordered.map(c => c.modelId),
@@ -1019,14 +1019,14 @@ describe('diversifyChain', () => {
 
   it('demotes a both-axes-seen duplicate to the back as last-resort refill', () => {
     const ordered = [
-      cand('groq', 'llama-3.3-70b'),
-      cand('groq', 'llama-3.3-70b'), // same platform AND family → tier 3
-      cand('cerebras', 'qwen3-coder'),
+      cand('qiniu', 'llama-3.3-70b'),
+      cand('qiniu', 'llama-3.3-70b'), // same platform AND family → tier 3
+      cand('siliconflowcn', 'qwen3-coder'),
     ];
     expect(diversifyChain(ordered).map(c => `${c.platform}/${c.modelId}`)).toEqual([
-      'groq/llama-3.3-70b',
-      'cerebras/qwen3-coder',
-      'groq/llama-3.3-70b',
+      'qiniu/llama-3.3-70b',
+      'siliconflowcn/qwen3-coder',
+      'qiniu/llama-3.3-70b',
     ]);
   });
 });

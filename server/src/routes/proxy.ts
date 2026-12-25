@@ -1,15 +1,12 @@
-import { listSpecialists, serveSpecialist } from '../services/specialist-text.js';
 import crypto from 'crypto';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import type { ChatMessage, ChatToolCall, TokenUsage } from '@freellmapi/shared/types.js';
+import type { ChatMessage, ChatToolCall, TokenUsage } from '@myfreeapi/shared/types.js';
 import { type RouteResult, type ResolvedChain, type ChainRow, routeRequest, resolveRoutingChain, resolveModelGroupCandidates, resolveStickyPreference, hasEnabledToolsModel, routingReserveTokens, failureAttributionFor } from '../services/router.js';
 import { secondsUntilNextMonth, nextMonthResetAt } from '../services/key-budget.js';
 import { runEmbeddings, EmbeddingsError, clientEmbeddingInputType } from '../services/embeddings.js';
 import { runRerank, RerankError, rerankRetryAfterSec } from '../services/rerank.js';
-import { runSearch, SearchError, searchRetryAfterSec, listSearchEngines } from '../services/search.js';
-import { runDecision, DecisionError, decisionRetryAfterSec, listDecisionModels, DECISION_QUESTION_TYPES } from '../services/decision.js';
 import { retryAfterSeconds } from '../lib/retry-hint.js';
 import { isLoopbackRequest } from '../lib/loopback.js';
 import { runImageGeneration, runVideoGeneration, runSpeech, runTranscription, MediaError, MAX_TRANSCRIPTION_BYTES } from '../services/media.js';
@@ -18,9 +15,10 @@ import { getDb, getUnifiedApiKey } from '../db/index.js';
 import { createHmac } from 'node:crypto';
 import { retiredUpstreamSwitchedOffSql } from '../services/model-state.js';
 import { getActiveProfileId } from '../services/profile-models.js';
-import { resolveAuth, prependSystemPrompt, invalidApiKeyMessage, type ResolvedAuth } from '../lib/system-prompt.js';
+import { resolveAuth, requireInferenceAuth, prependSystemPrompt, invalidApiKeyMessage, type ResolvedAuth } from '../lib/system-prompt.js';
+import { AUTO_MODEL_ID, isAutoModel } from '../lib/auto-model.js';
 import { maybeInjectSystemDate } from '../lib/system-date.js';
-import { contentToString, estimateInputTokens, messageHasImage, normalizeOutboundContent, sanitizeResponse } from '../lib/content.js';
+import { contentToString, estimateInputTokens, messageHasImage, normalizeOutboundContent, sanitizeResponse, streamChunkText, streamReasoningText, completionReasoningText } from '../lib/content.js';
 import { checkVisionCapacity } from '../lib/vision-gate.js';
 import { routeOutputBudget } from '../lib/output-cap.js';
 import { resolveTaskType } from '../lib/task-type.js';
@@ -33,18 +31,19 @@ import { rescueInlineToolCalls, startsWithDialectMarker, couldBecomeDialectMarke
 import { ToolCallAccumulator } from '../lib/tool-call-accumulator.js';
 import { getContextHandoffMode, recordIncomingMessages, maybeInjectContextHandoff, recordSuccessfulModel, hasPriorModel, HANDOFF_MAX_TOKENS } from '../services/context-handoff.js';
 import { isFusionModel, runFusion, fusionConfigSchema, FusionError, FUSION_MODEL_ID } from '../services/fusion.js';
-import { isRetryableError, isPaymentRequiredError, isModelNotFoundError, isModelAccessForbiddenError, isClientAbortError, newClientAbortError, newHedgeAbortError, isUpstreamClassificationOutput } from '../lib/error-classify.js';
+import { isClientAbortError, newClientAbortError, newHedgeAbortError, isUpstreamClassificationOutput } from '../lib/error-classify.js';
 import { logRequest } from '../lib/request-log.js';
 import { observeServedModel } from '../lib/served-model.js';
 import { parseCacheDirective, cacheActive, isCacheableTemperature, computeCacheKey, getCachedResponse, storeCachedResponse, getCachedStreamResponse, storeCachedStreamResponse, STREAM_CACHE_MAX_BYTES } from '../services/cache.js';
 import { normalizeIdempotencyKey, hashIdempotencyKey, computeIdempotencyFingerprint, lookupIdempotencyReplay, storeIdempotencyResult } from '../services/idempotency.js';
-import { runFallbackLoop, newFallbackState, fallbackRoutingTokens, recordUpstreamSuccess, exhaustedRetryError, setFallbackHeaders, exhaustionErrorPayload, setExhaustionHeaders, type AttemptRecord, REASONING_HOLD_MAX_MS } from '../lib/fallback-loop.js';
+import { runFallbackLoop, newFallbackState, fallbackRoutingTokens, recordUpstreamSuccess, setFallbackHeaders, exhaustionErrorPayload, setExhaustionHeaders, type AttemptRecord, REASONING_HOLD_MAX_MS } from '../lib/fallback-loop.js';
 import { routedViaValue, safeHeaderValue } from '../lib/header-value.js';
 import { applyTokenBudget, tokenBudgetMessage } from '../lib/guardrails.js';
-import { samplingParamSchemaFields, pickSamplingParams, supportedParametersForPlatforms } from '../lib/sampling-params.js';
+import { samplingParamSchemaFields, pickSamplingParams, supportedParametersForPlatforms, providerSafeStop } from '../lib/sampling-params.js';
+import { getRequestGroupId, traceRouteEvent } from '../lib/request-context.js';
+import { getSessionKey, sessionIdentityMessages, getStickyModel, setStickyModel, clearStickyModel } from '../lib/sticky-model.js';
 import { enforceJsonContent } from '../lib/structured-output.js';
-import type { Platform } from '@freellmapi/shared/types.js';
-import { inferQuotaPoolKey, type QuotaObservationContext } from '../services/provider-quota.js';
+import { quotaContextForRoute } from '../services/provider-quota.js';
 import { isUnifyEnabled, getModelGroups, resolveRequestedIdForDispatch } from '../services/model-groups.js';
 import { advertisedContextWindow, autoMaxContextWindow, buildModelListing, readyNowFilter, servableContextWindow, wantsReadyOnlyListing, type NormalizedModel } from '../services/model-listing.js';
 import { buildCodexCatalog } from '../services/codex-catalog.js';
@@ -54,76 +53,6 @@ import { applyDecisionRouting, routingStrategyHeader } from '../services/routing
 import { startStreamKeepalive, streamKeepaliveMs } from '../lib/stream-keepalive.js';
 
 export const proxyRouter = Router();
-
-// Virtual "auto" model. Clients like Hermes require a non-empty `model` field
-// on every request, but freellmapi's whole point is to pick the model itself.
-// Requesting this id means "let the router decide" — identical to omitting
-// `model` entirely.
-const AUTO_MODEL_ID = 'auto';
-
-function isAutoModel(modelId: string | undefined): boolean {
-  if (!modelId) return true;
-  const lower = modelId.toLowerCase();
-  return lower === AUTO_MODEL_ID || lower.startsWith(`${AUTO_MODEL_ID}:`);
-}
-
-// timingSafeStringEqual moved to lib/system-prompt.ts (resolveAuth needs it
-// and importing it back from this route would be a cycle). Re-exported here
-// for existing importers (anthropic, gemini, mcp, ollama, status, url-tokens).
-export { timingSafeStringEqual } from '../lib/system-prompt.js';
-
-// Shared auth gate for the /v1 inference endpoints (#411): accepts the unified
-// key (default behavior, no enforced prompt) or an enabled client-profile key
-// (which may carry a server-enforced system prompt). Profile keys are ONLY
-// valid here — never on the /api dashboard surface. Writes the 401 itself so
-// call sites can simply bail on null.
-function requireInferenceAuth(req: Request, res: Response): ResolvedAuth | null {
-  const token = extractApiToken(req);
-  const auth = resolveAuth(token);
-  if (!auth) {
-    res.status(401).json({ error: { message: invalidApiKeyMessage(token), type: 'authentication_error' } });
-    return null;
-  }
-  return auth;
-}
-
-// Extract the unified API key from an incoming request. Accepts both the
-// OpenAI Bearer, Anthropic x-api-key, and Gemini x-goog-api-key headers.
-// Query credentials remain scoped to the Gemini router.
-export function extractApiToken(req: Request): string | undefined {
-  const bearer = req.headers.authorization?.replace(/^Bearer\s+/i, '').trim();
-  if (bearer) return bearer;
-
-  const apiKeyHeader = req.headers['x-api-key'];
-  const xApiKey = Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader;
-  const trimmed = xApiKey?.trim();
-  if (trimmed) return trimmed;
-  const googleHeader = req.headers['x-goog-api-key'];
-  const googleKey = Array.isArray(googleHeader) ? googleHeader[0] : googleHeader;
-  return googleKey?.trim() || undefined;
-}
-
-function quotaContextForRoute(route: RouteResult, endpoint: string): QuotaObservationContext {
-  return {
-    platform: route.platform as Platform,
-    keyId: route.keyId,
-    modelId: route.modelId,
-    quotaPoolKey: inferQuotaPoolKey(route.platform as Platform, route.modelId),
-    endpoint,
-    origin: 'proxy',
-  };
-}
-
-export function getRequestGroupId(req: Request): string {
-  const raw = req.headers['x-request-id'];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const trimmed = value?.trim();
-  return trimmed || crypto.randomUUID();
-}
-
-function shortRequestId(requestId: string): string {
-  return requestId.replace(/-/g, '').slice(0, 6);
-}
 
 /**
  * Stamp the execution id onto a body that was stored by an EARLIER request
@@ -138,52 +67,6 @@ function withExecutionId(body: unknown, executionId: string): unknown {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
   return { ...(body as Record<string, unknown>), execution_id: executionId };
 }
-
-type TraceEvent = 'start' | 'next' | 'ok' | 'fail';
-
-export function traceRouteEvent(
-  scope: 'Proxy' | 'Responses',
-  opts: {
-    event: TraceEvent;
-    requestId: string;
-    attempt: number;
-    platform: string;
-    model: string;
-    requestedModel?: string;
-    latencyMs?: number;
-    inputTokens?: number;
-    outputTokens?: number;
-    error?: string;
-  },
-) {
-  const parts = [
-    `[${scope}]`,
-    new Date().toISOString().slice(11, 19),
-    opts.event,
-    shortRequestId(opts.requestId),
-    `a${opts.attempt}`,
-    opts.platform,
-    '-',
-    opts.model,
-  ];
-  if (opts.requestedModel) parts.push(`req=${opts.requestedModel}`);
-  if (opts.latencyMs != null) parts.push(`lat=${opts.latencyMs}ms`);
-  if (opts.inputTokens != null) parts.push(`in=${opts.inputTokens}`);
-  if (opts.outputTokens != null) parts.push(`out=${opts.outputTokens}`);
-  if (opts.error) parts.push(`err=${JSON.stringify(opts.error)}`);
-  console.log(parts.join(' '));
-}
-
-// exhaustedRetryError moved to lib/fallback-loop.ts (the shared retry loop needs
-// it and importing it back from a route would be a cycle). Re-exported here for
-// existing importers (routes/responses.ts, proxy-retry.test.ts historically).
-export { exhaustedRetryError };
-
-// Sticky sessions: track which model served each "session"
-// Key: hash of first user message → model_db_id
-// This prevents model switching mid-conversation which causes hallucination
-const stickySessionMap = new Map<string, { modelDbId: number; lastUsed: number }>();
-const STICKY_TTL_MS = 30 * 60 * 1000; // 30 min session TTL
 
 // #797: per-session memory of the last assistant turn's thinking trace.
 // DeepSeek thinking models on OpenCode Zen 400 on a follow-up turn unless the
@@ -229,7 +112,7 @@ function rememberReasoning(sessionKey: string | undefined, modelKey: string, rea
 // An expired entry is dropped on read rather than left for the size sweep.
 export function clearReasoningMemory() {
   reasoningMemory.clear();
-  stickySessionMap.clear();
+  clearStickyModel();
 }
 
 function rememberedReasoningFor(sessionKey: string, modelKey: string): string | undefined {
@@ -269,37 +152,6 @@ function restoreSessionReasoning(messages: ChatMessage[], reasoning: string, pla
   return restored ?? messages;
 }
 
-/**
- * The messages that identify a conversation for sticky routing, context
- * handoff and reasoning replay. Take it BEFORE compression: the aging and
- * budget engines rewrite or drop old user turns, and the session key hashes
- * the first one, so a compressed request would otherwise look like a new
- * conversation (#1889). The first user turn is snapshotted as text so an
- * in-place rewrite of its content cannot change the key either.
- */
-export function sessionIdentityMessages(messages: ChatMessage[]): ChatMessage[] {
-  const out = messages.slice();
-  const firstUserIndex = out.findIndex(message => message.role === 'user');
-  if (firstUserIndex !== -1) {
-    const firstUser = out[firstUserIndex]!;
-    out[firstUserIndex] = { ...firstUser, content: contentToString(firstUser.content ?? '') };
-  }
-  return out;
-}
-
-function getSessionKey(messages: ChatMessage[], sessionIdHeader?: string, strategyKey?: string): string {
-  if (sessionIdHeader) {
-    return strategyKey ? `hdr:${sessionIdHeader}::${strategyKey}` : `hdr:${sessionIdHeader}`;
-  }
-
-  const firstUser = messages.find(m => m.role === 'user');
-  if (!firstUser) return '';
-  const text = contentToString(firstUser.content ?? '');
-  if (!text) return '';
-  const payload = strategyKey ? `${text}::${strategyKey}` : text;
-  return crypto.createHash('sha1').update(payload).digest('hex');
-}
-
 // #1890: the reasoning memory (#797) and the context-handoff store replay what
 // one request left behind into a later one. Their key comes from the session
 // header or the first user message, which two callers can share, so prefix it
@@ -308,48 +160,6 @@ function getSessionKey(messages: ChatMessage[], sessionIdHeader?: string, strate
 function callerScopedSessionKey(auth: ResolvedAuth, sessionKey: string): string {
   if (!sessionKey) return '';
   return auth.kind === 'profile' ? `profile:${auth.profileId}:${sessionKey}` : `unified:${sessionKey}`;
-}
-
-export function getStickyModel(messages: ChatMessage[], sessionIdHeader?: string, strategyKey?: string): number | undefined {
-  const hasAssistant = messages.some(m => m.role === 'assistant');
-  if (!hasAssistant) return undefined;
-
-  const key = getSessionKey(messages, sessionIdHeader, strategyKey);
-  if (!key) return undefined;
-
-  const entry = stickySessionMap.get(key);
-  if (!entry) return undefined;
-
-  if (Date.now() - entry.lastUsed > STICKY_TTL_MS) {
-    stickySessionMap.delete(key);
-    return undefined;
-  }
-  return entry.modelDbId;
-}
-
-export function setStickyModel(messages: ChatMessage[], modelDbId: number, sessionIdHeader?: string, strategyKey?: string) {
-  const key = getSessionKey(messages, sessionIdHeader, strategyKey);
-  if (!key) return;
-  stickySessionMap.set(key, { modelDbId, lastUsed: Date.now() });
-
-  // Cleanup old entries
-  if (stickySessionMap.size > 500) {
-    const now = Date.now();
-    for (const [k, v] of stickySessionMap) {
-      if (now - v.lastUsed > STICKY_TTL_MS) stickySessionMap.delete(k);
-    }
-
-    // Hard cap: if still over 1000 after pruning expired entries, evict oldest by lastUsed
-    if (stickySessionMap.size > 1000) {
-      const entries = [...stickySessionMap.entries()].sort(
-        (a, b) => a[1].lastUsed - b[1].lastUsed
-      );
-      const toEvict = stickySessionMap.size - 1000;
-      for (let i = 0; i < toEvict; i++) {
-        stickySessionMap.delete(entries[i][0]);
-      }
-    }
-  }
 }
 
 // OpenAI-compatible /models endpoint (used by Hermes for metadata) 
@@ -495,7 +305,7 @@ function buildCatalogEntries(filters: {
         id: a.id,
         object: 'model' as const,
         created: 0,
-        owned_by: 'freellmapi',
+        owned_by: 'myfreeapi',
         name: a.displayName,
         context_window: autoContextWindow,
         context_length: autoContextWindow,
@@ -536,7 +346,7 @@ function buildCatalogEntries(filters: {
     id: AUTO_MODEL_ID,
     object: 'model',
     created: 0,
-    owned_by: 'freellmapi',
+    owned_by: 'myfreeapi',
     name: 'Auto (router picks the best available model)',
     context_window: autoContextWindow,
     // `context_length` is OpenRouter's field name and the one most
@@ -545,7 +355,7 @@ function buildCatalogEntries(filters: {
     context_length: autoContextWindow,
     // The largest prompt auto can still serve for a tool-calling request
     // (#2122, #2087). Additive and opt-in: clients size to context_window by
-    // default; `freellmapi setup-claude --context-window max` sizes to this.
+    // default; `myfreeapi setup-claude --context-window max` sizes to this.
     max_context_window: autoMaxContextWindow(),
     available: true,
     unavailable_reason: null,
@@ -554,7 +364,7 @@ function buildCatalogEntries(filters: {
     id: FUSION_MODEL_ID,
     object: 'model',
     created: 0,
-    owned_by: 'freellmapi',
+    owned_by: 'myfreeapi',
     name: 'Fusion (panel of models answer in parallel, a judge synthesizes one answer)',
     context_window: autoContextWindow,
     context_length: autoContextWindow,
@@ -573,7 +383,7 @@ function buildCatalogEntries(filters: {
         id: `auto:${p.name.toLowerCase()}`,
         object: 'model',
         created: 0,
-        owned_by: 'freellmapi',
+        owned_by: 'myfreeapi',
         name: `Auto: ${p.name} (named fallback chain)`,
         context_window: ctx,
         context_length: ctx,
@@ -827,11 +637,6 @@ const toolChoiceSchema = z.union([
 
 const stopSchema = z.union([z.string(), z.array(z.string()).min(1).max(64)]);
 
-export function providerSafeStop(stop: string | string[] | undefined): string | string[] | undefined {
-  if (!Array.isArray(stop)) return stop;
-  return stop.slice(0, 4);
-}
-
 const chatCompletionSchema = z.object({
   messages: z.array(z.union([
     systemMessageSchema,
@@ -866,34 +671,6 @@ const chatCompletionSchema = z.object({
   // per the platform policy in lib/sampling-params.ts.
   ...samplingParamSchemaFields,
 });
-
-// Upstream-error classifiers live in lib/error-classify.ts so the fusion
-// service can share them without an import cycle; imported above for internal
-// use and re-exported here for existing importers (routes/responses.ts,
-// proxy-retry.test.ts) that pull them from this module.
-export { isRetryableError, isPaymentRequiredError, isModelNotFoundError, isModelAccessForbiddenError };
-
-// Pull the incremental text out of a streaming chunk for token counting.
-// Must tolerate chunks that carry no `choices` array at all: some providers
-// (e.g. Groq) emit usage/keepalive frames shaped like `{usage:{...}}` with no
-// `choices`. Indexing `chunk.choices[0]` on those throws "Cannot read
-// properties of undefined (reading '0')", which — once the SSE stream has
-// started — aborts the response mid-flight with no chance to fall back.
-export function streamChunkText(chunk: any): string {
-  return chunk?.choices?.[0]?.delta?.content ?? '';
-}
-
-// Pull the incremental reasoning text out of a streaming chunk. Reasoning
-// models stream thinking via `reasoning_content` (Z.ai, DeepSeek-style — the
-// <think> extractor in base.ts normalizes inline tags into the same field) or
-// `reasoning` (Ollama-style) before the first visible answer token; both
-// spellings must count for ttfb and output-token estimates. Same shape
-// tolerance as streamChunkText. (#764)
-export function streamReasoningText(chunk: any): string {
-  const delta = chunk?.choices?.[0]?.delta;
-  const r = delta?.reasoning_content ?? delta?.reasoning;
-  return typeof r === 'string' ? r : '';
-}
 
 // OpenAI-compatible embeddings endpoint, routed through the embeddings family
 // catalog: `model: "auto"` (or omitted) → the configured default family; a
@@ -977,180 +754,6 @@ proxyRouter.post('/rerank', async (req: Request, res: Response) => {
     const type = status === 400 ? 'invalid_request_error' : status === 429 ? 'rate_limit_error' : 'server_error';
     res.status(status).json({ error: { message: `rerank error: ${err?.message ?? 'unknown'}`, type } });
   }
-});
-
-// Web search over the key pool (#1174). Engines are catalog rows (Tavily,
-// Exa, Firecrawl, Linkup, plus custom relays speaking Tavily's wire shape);
-// the first engine that returns hits wins. See services/search.ts.
-const SearchBody = z.object({
-  query: z.string().min(1),
-  max_results: z.number().int().positive().optional(),
-  topic: z.enum(['general', 'news']).optional(),
-  include_answer: z.boolean().optional(),
-  engine: z.string().min(1).optional(),
-});
-
-proxyRouter.post('/search', async (req: Request, res: Response) => {
-  if (!requireInferenceAuth(req, res)) return;
-  const parsed = SearchBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: { message: 'Invalid request: `query` is required', type: 'invalid_request_error' } });
-    return;
-  }
-  // A departed client drops the upstream search instead of spending a credit.
-  const abort = new AbortController();
-  res.on('close', () => { if (!res.writableFinished) abort.abort(); });
-  try {
-    const result = await runSearch(parsed.data.query, {
-      maxResults: parsed.data.max_results,
-      topic: parsed.data.topic,
-      includeAnswer: parsed.data.include_answer,
-      engine: parsed.data.engine,
-      signal: abort.signal,
-    });
-    res.json({
-      query: result.query,
-      ...(result.answer !== undefined ? { answer: result.answer } : {}),
-      results: result.results,
-      provider: result.provider,
-      engine: result.engine,
-    });
-  } catch (err: any) {
-    if (res.headersSent || abort.signal.aborted) return;
-    const status = err instanceof SearchError ? err.status : 502;
-    if (err instanceof SearchError) {
-      const retryAfter = searchRetryAfterSec(err);
-      if (retryAfter !== undefined) res.setHeader('Retry-After', String(retryAfter));
-    }
-    const type = status === 400 ? 'invalid_request_error' : status === 429 ? 'rate_limit_error' : 'server_error';
-    res.status(status).json({
-      error: {
-        message: `search error: ${err?.message ?? 'unknown'}`,
-        type,
-        ...(err instanceof SearchError && err.code ? { code: err.code } : {}),
-      },
-    });
-  }
-});
-
-// The engines a caller can pin with `engine` on POST /v1/search.
-proxyRouter.get('/search/engines', (req: Request, res: Response) => {
-  if (!requireInferenceAuth(req, res)) return;
-  res.json({
-    object: 'list',
-    data: listSearchEngines()
-      .filter(e => e.enabled)
-      .map(e => ({
-        id: e.engineId,
-        object: 'search_engine',
-        provider: e.platform,
-        name: e.displayName,
-        available: e.healthyKeyCount > 0,
-      })),
-  });
-});
-
-// Decision models over the key pool. A decision model answers typed questions
-// about `state` (pick one option, yes/no, or a score) with probabilities
-// instead of generated text. Request shape is "System One":
-//   { model?, state, questions: { <id>: { type, instructions, criteria? } } }
-// Catalog rows only (Cloudflare Clef, OpenRouter Mercury Decide), on the keys
-// the user already has for those platforms. Never used by chat routing.
-// See services/decision.ts. /v1/systemone is an alias for System One clients.
-const DecisionQuestionBody = z.object({
-  type: z.enum(DECISION_QUESTION_TYPES),
-  instructions: z.unknown().refine(v => v !== undefined && v !== null && v !== '', { message: 'instructions is required' }),
-  criteria: z.unknown().optional(),
-}).passthrough();
-
-const DecisionBody = z.object({
-  model: z.string().min(1).optional(),
-  state: z.unknown().refine(v => v !== undefined && v !== null && v !== '', { message: 'state is required' }),
-  questions: z.record(z.string().min(1).max(100), DecisionQuestionBody)
-    .refine(q => Object.keys(q).length >= 1 && Object.keys(q).length <= 64, { message: 'questions must hold 1 to 64 entries' }).optional(),
-  fields: z.record(z.string().min(1).max(100), z.object({
-    type: z.enum(['text', 'number']),
-    instructions: z.string().max(2000).optional(),
-    decimals: z.number().int().min(0).max(10).optional(),
-    unit: z.string().max(100).optional(),
-  }).strict()).refine(f => Object.keys(f).length >= 1 && Object.keys(f).length <= 64, { message: 'fields must hold 1 to 64 entries' }).optional(),
-}).refine(b => (b.questions !== undefined) !== (b.fields !== undefined), { message: 'Send either questions or fields' })
-  .refine(b => !b.fields || typeof b.state === 'string', { message: 'Extraction requires text state' });
-
-async function handleDecision(req: Request, res: Response): Promise<void> {
-  if (!requireInferenceAuth(req, res)) return;
-  const parsed = DecisionBody.safeParse(req.body);
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(e => `${e.path.join('.') || 'body'}: ${e.message}`).join('; ');
-    res.status(400).json({ error: { message: `Invalid request: ${detail}`, type: 'invalid_request_error' } });
-    return;
-  }
-  const abort = new AbortController();
-  res.on('close', () => { if (!res.writableFinished) abort.abort(); });
-  try {
-    const { model, state, questions, fields } = parsed.data;
-    const result = await runDecision(
-      fields ? { state: state as string, fields } : { state, questions: questions as NonNullable<Parameters<typeof runDecision>[0]['questions']> },
-      { model, signal: abort.signal },
-    );
-    res.json({
-      object: 'decision',
-      model: result.model,
-      provider: result.provider,
-      answers: result.answers,
-      usage: result.usage,
-      ...(result.modelVersion ? { model_version: result.modelVersion } : {}),
-      ...(result.truncated !== undefined ? { truncated: result.truncated } : {}),
-    });
-  } catch (err: any) {
-    if (res.headersSent || abort.signal.aborted) return;
-    const status = err instanceof DecisionError ? err.status : 502;
-    if (err instanceof DecisionError) {
-      const retryAfter = decisionRetryAfterSec(err);
-      if (retryAfter !== undefined) res.setHeader('Retry-After', String(retryAfter));
-    }
-    const type = status === 400 ? 'invalid_request_error' : status === 429 ? 'rate_limit_error' : 'server_error';
-    res.status(status).json({
-      error: {
-        message: `decision error: ${err?.message ?? 'unknown'}`,
-        type,
-        ...(err instanceof DecisionError && err.code ? { code: err.code } : {}),
-      },
-    });
-  }
-}
-
-proxyRouter.get('/text/models', (req, res) => {
-  if (requireInferenceAuth(req, res)) res.json({object:'list', data:listSpecialists()});
-});
-for (const [path, task] of [['translate','translation'], ['summarize','summarization']] as const) {
-  proxyRouter.post('/text/'+path, async (req, res) => {
-    const auth = requireInferenceAuth(req, res);
-    if (!auth) return;
-    if (auth.systemPrompt) { res.status(403).json({error:{message:'A profile requiring a system prompt cannot use a fixed-task specialist.'}}); return; }
-    await serveSpecialist(task, req, res);
-  });
-}
-
-proxyRouter.post('/decisions', handleDecision);
-proxyRouter.post('/systemone', handleDecision);
-
-// The decision models a caller can pin with `model` on POST /v1/decisions.
-proxyRouter.get('/decisions/models', (req: Request, res: Response) => {
-  if (!requireInferenceAuth(req, res)) return;
-  res.json({
-    object: 'list',
-    data: listDecisionModels()
-      .filter(m => m.enabled)
-      .map(m => ({
-        id: m.modelId,
-        object: 'decision_model',
-        provider: m.platform,
-        name: m.displayName,
-        context_window: m.contextWindow,
-        available: m.healthyKeyCount > 0,
-      })),
-  });
 });
 
 // OpenAI-compatible image generation. Routed through the media catalog (its own
@@ -1480,16 +1083,6 @@ function completionTextFromChat(result: any): string {
   return contentToString(result?.choices?.[0]?.message?.content ?? '');
 }
 
-// Non-streaming counterpart of streamReasoningText: reasoning models attach
-// thinking to the completed message as `reasoning_content` or `reasoning`.
-// Included in the chars/4 output estimate so analytics and the rate-limit
-// ledger aren't undercounted for thinking models. (#764)
-export function completionReasoningText(result: any): string {
-  const msg = result?.choices?.[0]?.message;
-  const r = msg?.reasoning_content ?? msg?.reasoning;
-  return typeof r === 'string' ? r : '';
-}
-
 function completionIdFromChat(id: string | undefined): string {
   if (!id) return `cmpl-${Date.now()}`;
   return id.startsWith('cmpl-') ? id : `cmpl-${id}`;
@@ -1769,7 +1362,7 @@ proxyRouter.post('/completions', async (req: Request, res: Response) => {
             messages,
             route.modelId,
             { temperature, max_tokens, top_p, stop, contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
-            quotaContextForRoute(route, 'chat/completions'),
+            quotaContextForRoute(route, 'chat/completions', 'proxy'),
           );
 
           for await (const chunk of gen) {
@@ -1871,7 +1464,7 @@ proxyRouter.post('/completions', async (req: Request, res: Response) => {
         messages,
         route.modelId,
         { temperature, max_tokens, top_p, stop, contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
-        quotaContextForRoute(route, 'chat/completions'),
+        quotaContextForRoute(route, 'chat/completions', 'proxy'),
       );
 
       const text = completionTextFromChat(result);
@@ -2172,12 +1765,12 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
     }
   });
   const compressionResult = compressRequest(messages, {
-    header: req.headers['x-freellm-compress'],
+    header: req.headers['x-myfree-compress'],
     tools,
     cacheControlPrefixLength,
   });
   messages = compressionResult.messages;
-  res.setHeader('X-FreeLLM-Compress', formatCompressionHeader(compressionResult));
+  res.setHeader('X-MyFree-Compress', formatCompressionHeader(compressionResult));
 
   // Opt-in system date (#1931): injected after compression (never compressed
   // away) and right behind any client-profile enforced system prompt.
@@ -2439,15 +2032,15 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   // message + sampling-param normalization but before any routing/session work,
   // so a hit short-circuits the whole pipeline. Only NON-streaming requests at a
   // cacheable temperature are eligible (v1 scope: streaming always bypasses); a
-  // per-request `X-FreeLLM-Cache` header can force or bypass. Off unless enabled
+  // per-request `X-MyFree-Cache` header can force or bypass. Off unless enabled
   // via the RESPONSE_CACHE env var or the response_cache_enabled setting.
-  const cacheDirective = parseCacheDirective(req.headers['x-freellm-cache'], req.headers['cache-control']);
+  const cacheDirective = parseCacheDirective(req.headers['x-myfree-cache'], req.headers['cache-control']);
   // Streaming requests participate in the cache too: same canonical key (the
   // request content is identical), but hits are looked up in the streaming
   // store and replayed as SSE rather than JSON (see below).
   // Sponsored turns should never be replayed to a different authenticated user.
   const kadoOptions = clientModel === 'kado' ? { kadoSubject: createHmac('sha256', getUnifiedApiKey())
-    .update('freellmapi:kado:v1:' + (auth.kind === 'profile' ? 'profile:' + auth.profileId : 'local-owner')).digest('hex') } : {};
+    .update('myfreeapi:kado:v1:' + (auth.kind === 'profile' ? 'profile:' + auth.profileId : 'local-owner')).digest('hex') } : {};
   const cacheKey = (requestedModel !== 'kado' && cacheActive(cacheDirective) && isCacheableTemperature(temperature))
     ? computeCacheKey({
         model: requestedModel, messages, temperature, top_p, max_tokens, tools, tool_choice, parallel_tool_calls,
@@ -2490,7 +2083,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
         res.setHeader('X-Routed-Via', 'cache');
-        res.setHeader('X-FreeLLM-Cache', 'HIT');
+        res.setHeader('X-MyFree-Cache', 'HIT');
         res.write(streamHit.sse);
         res.end();
         return;
@@ -2502,7 +2095,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         // deliberately skipped and the reply is not re-logged as provider usage.
         // The savings are reported separately by GET /api/cache/stats.
         res.setHeader('X-Routed-Via', 'cache');
-        res.setHeader('X-FreeLLM-Cache', 'HIT');
+        res.setHeader('X-MyFree-Cache', 'HIT');
         res.json(withExecutionId(hit.body, requestGroupId));
         return;
       }
@@ -2732,7 +2325,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-FreeLLM-Cache', cacheKey ? 'MISS' : 'OFF');
+    res.setHeader('X-MyFree-Cache', cacheKey ? 'MISS' : 'OFF');
     sseHeadersFlushed = true;
   };
   if (stream) {
@@ -2752,7 +2345,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   // this turn routes with. Skipped when the client pinned a model or the
   // conversation is sticky to one. Any doubt routes as Balanced.
   const routingPick = await applyDecisionRouting(messages, { pinned: pinnedModelId != null || preferredModel != null, preset: resolvedChain?.strategyOverride, signal: clientAbort.signal });
-  if (routingPick && !res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', routingStrategyHeader(routingPick));
+  if (routingPick && !res.headersSent) res.setHeader('X-MyFree-Routing-Strategy', routingStrategyHeader(routingPick));
 
   await runFallbackLoop({
     maxRetries: MAX_RETRIES,
@@ -2884,7 +2477,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
           res.setHeader('Cache-Control', 'no-cache');
           res.setHeader('Connection', 'keep-alive');
           res.setHeader('X-Routed-Via', routedViaValue(route.platform, route.modelId));
-          res.setHeader('X-FreeLLM-Cache', cacheKey ? 'MISS' : 'OFF');
+          res.setHeader('X-MyFree-Cache', cacheKey ? 'MISS' : 'OFF');
           setFallbackHeaders(res, attempt, attemptLog);
           sseHeadersFlushed = true;
         };
@@ -2946,7 +2539,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
           const gen = route.provider.streamChatCompletion(
             route.apiKey, outboundMessages, route.modelId,
             { temperature, max_tokens, top_p, stop, tools, tool_choice, parallel_tool_calls, stream_options: parsed.data.stream_options, ...samplingParams, ...(route.platform === 'kado' ? kadoOptions : {}), contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
-            quotaContextForRoute(route, 'chat/completions'),
+            quotaContextForRoute(route, 'chat/completions', 'proxy'),
           );
 
           for await (const chunk of gen) {
@@ -3334,7 +2927,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         const result = await route.provider.chatCompletion(
           route.apiKey, outboundMessages, route.modelId,
           { temperature, max_tokens, top_p, stop, tools, tool_choice, parallel_tool_calls, ...samplingParams, ...(route.platform === 'kado' ? kadoOptions : {}), contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
-          quotaContextForRoute(route, 'chat/completions'),
+          quotaContextForRoute(route, 'chat/completions', 'proxy'),
         );
 
         // Raw upstream-reported model, captured BEFORE the contract overwrite
@@ -3487,7 +3080,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         setFallbackHeaders(res, attempt, attemptLog);
         // Normalize array-shaped message.content to a string on the way out (#166).
         const outboundBody = sanitizeResponse(normalizeOutboundContent(result));
-        res.setHeader('X-FreeLLM-Cache', cacheKey ? 'MISS' : 'OFF');
+        res.setHeader('X-MyFree-Cache', cacheKey ? 'MISS' : 'OFF');
 
         // #1084: agents show zero context usage when the upstream omits
         // `usage` (many free-tier providers do). Fall back to the same
@@ -3623,8 +3216,3 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
     stopKeepalive();
   }
 });
-
-// logRequest moved to lib/request-log.ts (shared with the fusion service to
-// avoid an import cycle); imported above for internal use and re-exported here
-// for routes/responses.ts which imports it from this module.
-export { logRequest };

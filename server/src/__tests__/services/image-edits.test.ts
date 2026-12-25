@@ -10,7 +10,7 @@ const CF_URL = `https://api.cloudflare.com/client/v4/accounts/acct123/ai/run/${C
 
 let image: string;
 function seedCloudflare() {
-  getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled,meta_json) VALUES ('cloudflare',?,?,'image',1,1,'{\"requestStyle\":\"multipart\"}')").run(CF_MODEL, CF_MODEL);
+  getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled,meta_json) VALUES ('scnet',?,?,'image',1,1,'{\"requestStyle\":\"multipart\"}')").run(CF_MODEL, CF_MODEL);
 }
 function seedTxt2Img(platform = 'electronhub', model = 'flux-2-flex') {
   getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled) VALUES (?,?,?,'image',1,1)").run(platform, model, model);
@@ -37,9 +37,9 @@ afterEach(() => { vi.restoreAllMocks(); getDb().close(); });
 
 describe('image editing (source image inputs)', () => {
   it('sends source images to Cloudflare multipart rows as input_image_N', async () => {
-    seedCloudflare(); addKey('cloudflare', 'acct123:tok456');
+    seedCloudflare(); addKey('scnet', 'acct123:tok456');
     const fetch = mockCloudflare();
-    expect(await runImageGeneration('auto', { prompt: 'restyle this', image: [image, image] })).toMatchObject({ platform: 'cloudflare', modelId: CF_MODEL, images: [{ b64_json: image }] });
+    expect(await runImageGeneration('auto', { prompt: 'restyle this', image: [image, image] })).toMatchObject({ platform: 'scnet', modelId: CF_MODEL, images: [{ b64_json: image }] });
     const run = fetch.mock.calls.find(([u]) => String(u).includes('ai/run'));
     expect(String(run?.[0])).toBe(CF_URL);
     const form = run?.[1]?.body as FormData;
@@ -51,7 +51,7 @@ describe('image editing (source image inputs)', () => {
     expect(form.get('input_image_2')).toBeNull();
   });
   it('accepts a data URL and a fetched https URL as source images', async () => {
-    seedCloudflare(); addKey('cloudflare', 'acct123:tok456');
+    seedCloudflare(); addKey('scnet', 'acct123:tok456');
     const bytes = Buffer.from(image, 'base64');
     const fetch = mockCloudflare(u => u === 'https://93.184.216.34/pic.jpg'
       ? new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } }) : undefined);
@@ -70,13 +70,13 @@ describe('image editing (source image inputs)', () => {
   });
   it('auto skips txt2img-only rows entirely when an image is attached', async () => {
     seedTxt2Img(); addKey('electronhub', 'eh-key');
-    seedCloudflare(); addKey('cloudflare', 'acct123:tok456');
+    seedCloudflare(); addKey('scnet', 'acct123:tok456');
     const fetch = mockCloudflare();
     await runImageGeneration('auto', { prompt: 'edit', image: [image] });
     expect(fetch.mock.calls.filter(([u]) => !String(u).includes('graphql')).map(([u]) => String(u))).toEqual([CF_URL]);
   });
   it('passes source_image as a top-level AI Horde job field', async () => {
-    getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled) VALUES ('aihorde','stable_diffusion','sd','image',1,1)").run();
+    getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled) VALUES ('antdigital','stable_diffusion','sd','image',1,1)").run();
     const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(Response.json({ id: '' }));
     await expect(runImageGeneration('stable_diffusion', { prompt: 'repaint', image: [image] })).rejects.toThrow('Invalid image job');
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
@@ -89,26 +89,26 @@ describe('image editing (source image inputs)', () => {
     expect('source_image' in body.params).toBe(false);
   });
   it('rejects multiple source images for AI Horde without calling upstream', async () => {
-    getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled) VALUES ('aihorde','stable_diffusion','sd','image',1,1)").run();
+    getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled) VALUES ('antdigital','stable_diffusion','sd','image',1,1)").run();
     const fetch = vi.spyOn(global, 'fetch');
     await expect(runImageGeneration('stable_diffusion', { prompt: 'repaint', image: [image, image] })).rejects.toMatchObject({ status: 400 });
     expect(fetch).not.toHaveBeenCalled();
   });
   it('maps an AI Horde source image that sharp cannot decode to a 400 without calling upstream', async () => {
-    getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled) VALUES ('aihorde','stable_diffusion','sd','image',1,1)").run();
+    getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled) VALUES ('antdigital','stable_diffusion','sd','image',1,1)").run();
     const fetch = vi.spyOn(global, 'fetch');
     const corrupt = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('not really a jpeg')]).toString('base64');
     await expect(runImageGeneration('stable_diffusion', { prompt: 'repaint', image: [corrupt] })).rejects.toMatchObject({ status: 400 });
     expect(fetch).not.toHaveBeenCalled();
   });
   it.each([['not b64 !!'], ['data:image/png;base64,bad data!!'], [Buffer.from('{}').toString('base64')], ['http://93.184.216.34/pic.jpg']])('rejects undecodable image input %s with a 400', async bad => {
-    seedCloudflare(); addKey('cloudflare', 'acct123:tok456');
+    seedCloudflare(); addKey('scnet', 'acct123:tok456');
     const fetch = mockCloudflare();
     await expect(runImageGeneration('auto', { prompt: 'edit', image: [bad] })).rejects.toMatchObject({ status: 400 });
     expect(fetch.mock.calls.filter(([u]) => String(u).includes('ai/run'))).toHaveLength(0);
   });
   it('maps a failed or private image URL to a 400, once for the whole chain', async () => {
-    seedCloudflare(); addKey('cloudflare', 'acct123:tok456');
+    seedCloudflare(); addKey('scnet', 'acct123:tok456');
     const fetch = mockCloudflare(u =>
       u === 'https://93.184.216.34/missing.jpg' ? new Response('gone', { status: 404 }) : undefined);
     await expect(runImageGeneration('auto', { prompt: 'edit', image: ['https://93.184.216.34/missing.jpg'] })).rejects.toMatchObject({ status: 400 });
@@ -116,7 +116,7 @@ describe('image editing (source image inputs)', () => {
     await expect(runImageGeneration('auto', { prompt: 'edit', image: ['https://169.254.169.254/latest/x'] })).rejects.toMatchObject({ status: 400 });
   });
   it('rejects a URL body whose bytes are not an image despite the content-type label', async () => {
-    seedCloudflare(); addKey('cloudflare', 'acct123:tok456');
+    seedCloudflare(); addKey('scnet', 'acct123:tok456');
     mockCloudflare(u => u === 'https://93.184.216.34/page'
       ? new Response('<html></html>', { headers: { 'Content-Type': 'image/png' } }) : undefined);
     await expect(runImageGeneration('auto', { prompt: 'edit', image: ['https://93.184.216.34/page'] })).rejects.toMatchObject({ status: 400 });

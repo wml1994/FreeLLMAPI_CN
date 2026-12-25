@@ -12,7 +12,6 @@ import { useI18n } from '@/i18n'
 import { toast } from '@/lib/toast'
 import type { FallbackEntry } from '@/lib/routing'
 import { scopeCandidates, shouldOfferModelPicker, type ScopeCandidate } from '@/lib/model-scope-selection'
-import { invalidateSearchQueries, SEARCH_PROVIDERS } from '@/lib/search'
 import { GetKeyLink, LISTED_PLATFORMS, PLATFORMS, SpecialistKeyHelp } from './shared'
 
 /** A key that just landed, plus the models the picker should offer for it.
@@ -39,8 +38,6 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
   const queryClient = useQueryClient()
   const [platform, setPlatform] = useState<Platform | ''>(initialPlatform ?? '')
   const [apiKey, setApiKey] = useState('')
-  const [accountId, setAccountId] = useState('')
-  const [projectId, setProjectId] = useState('')
   const [label, setLabel] = useState('')
   const [addAttempted, setAddAttempted] = useState(false)
   // Several credentials for one provider in one go (#705). Pooling keys is the
@@ -102,12 +99,8 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
     return { keyId, platformLabel: provider.label, candidates }
   }
 
-  // Search providers (#1174) lead the list under their own heading: they hold
-  // keys like any provider but never serve chat, so they must not read as one
-  // more model host further down.
   const platformOptions = useMemo(
     () => [
-      ...SEARCH_PROVIDERS.map(p => ({ ...p, group: t('search.pickerSearch') })),
       ...LISTED_PLATFORMS.map(p => ({ ...p, group: t('search.pickerModels') })),
     ]
       // The selected provider always stays listed, so hiding added ones never
@@ -129,7 +122,6 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
       apiFetch<{ id: number; notice?: string | null }>('/api/keys', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
       queryClient.invalidateQueries({ queryKey: ['health'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
       queryClient.invalidateQueries({ queryKey: ['keys-providers'] })
@@ -159,15 +151,12 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
     },
   })
 
-  const speechFlow = platform === 'speechflow'
-  const needsAccountId = speechFlow || platform === 'cloudflare'
-  const needsProjectId = platform === 'jamai'
   // Key-optional providers (Kilo, OVH, AI Horde) work anonymously, but accept a
   // real key too (#1331): the field stays editable and may be left blank.
-  const isKeyless = [...SEARCH_PROVIDERS, ...PLATFORMS].find(p => p.value === platform)?.keyless ?? false
+  const isKeyless = [...PLATFORMS].find(p => p.value === platform)?.keyless ?? false
   // Cloudflare pairs each token with an account id, and a key-optional
   // provider keeps a single anonymous row, so neither takes a list.
-  const canPasteSeveral = !isKeyless && !needsAccountId && !needsProjectId
+  const canPasteSeveral = !isKeyless
   const severalMode = several && canPasteSeveral
   // One per line or comma-separated, deduped, blanks dropped.
   const keyList = severalMode
@@ -180,13 +169,11 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
   const keyError = severalMode
     ? (keyList.length === 0 ? t('validation.required') : null)
     : (!isKeyless && !apiKey.trim() ? t('validation.required') : null)
-  const accountIdError = needsAccountId && !accountId.trim() ? t('validation.required') : null
-  const projectIdError = needsProjectId && !projectId.trim() ? t('validation.required') : null
   const pending = addKey.isPending || addSeveral.isPending
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (platformError || keyError || accountIdError || projectIdError) {
+    if (platformError || keyError) {
       setAddAttempted(true)
       return
     }
@@ -199,8 +186,7 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
     }
     // A blank key on a key-optional provider enables its anonymous tier; the
     // backend stores a sentinel and sends no Authorization header.
-    const key = needsProjectId ? `${projectId.trim()}:${apiKey.trim()}`
-      : isKeyless ? apiKey.trim() : (needsAccountId ? `${accountId.trim()}:${apiKey.trim()}` : apiKey)
+    const key = apiKey.trim()
     addKey.mutate({ platform, key, label: label || undefined })
   }
 
@@ -213,7 +199,7 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
             value={platform}
             options={platformOptions}
             onSelect={v => {
-              if (v !== platform && (speechFlow || v === 'speechflow' || ['cloudinary', 'nyckel', 'replicavox'].includes(platform) || ['cloudinary', 'nyckel', 'replicavox'].includes(v))) { setApiKey(''); setAccountId('') }
+              if (v !== platform) { setApiKey('') }
               setPlatform(v as Platform)
             }}
             ariaLabel={t('keys.platform')}
@@ -240,35 +226,13 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
           />
           {addAttempted && <FieldError error={platformError} />}
           {(() => {
-            const sel = [...SEARCH_PROVIDERS, ...PLATFORMS].find(p => p.value === platform)
+            const sel = [...PLATFORMS].find(p => p.value === platform)
             return sel?.url ? <div className="pt-0.5"><GetKeyLink url={sel.url} /></div> : null
           })()}
         </div>
-        {needsProjectId && (
-          <div className="space-y-1.5">
-            <Label htmlFor="jamai-project-id" className="text-xs">{t('keys.projectId')}</Label>
-            <Input id="jamai-project-id" value={projectId} onChange={e => setProjectId(e.target.value)}
-              placeholder="proj_…" autoComplete="off" className="w-[220px] font-mono text-xs"
-              aria-invalid={addAttempted && !!projectIdError} />
-            {addAttempted && <FieldError error={projectIdError} />}
-          </div>
-        )}
-        {needsAccountId && (
-          <div className="space-y-1.5">
-            <Label className="text-xs">{speechFlow ? 'keyId' : t('keys.accountId')}</Label>
-            <Input
-              value={accountId}
-              onChange={e => setAccountId(e.target.value)}
-              placeholder={speechFlow ? 'keyId' : 'a1b2c3d4…'}
-              className="w-[200px] font-mono text-xs"
-              aria-invalid={addAttempted && !!accountIdError}
-            />
-            {addAttempted && <FieldError error={accountIdError} />}
-          </div>
-        )}
         <div className="space-y-1.5 flex-1 min-w-[240px]">
           <div className="flex items-center justify-between gap-2">
-            <Label className="text-xs">{needsProjectId ? `${t('keys.apiToken')} (PAT)` : speechFlow ? 'keySecret' : needsAccountId ? t('keys.apiToken') : t('keys.customApiKey')}</Label>
+            <Label className="text-xs">{t('keys.customApiKey')}</Label>
             {canPasteSeveral && (
               <button
                 type="button"
@@ -294,7 +258,7 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
               type="password"
               value={apiKey}
               onChange={e => setApiKey(e.target.value)}
-              placeholder={needsProjectId ? 'jamai_pat_…' : isKeyless ? t('keys.keyOptionalPlaceholder') : (speechFlow ? 'keySecret' : needsAccountId ? t('keys.bearerTokenPlaceholder') : t('keys.pasteKeyPlaceholder'))}
+              placeholder={isKeyless ? t('keys.keyOptionalPlaceholder') : t('keys.pasteKeyPlaceholder')}
               className="font-mono text-xs"
               aria-invalid={addAttempted && !!keyError}
             />
@@ -302,7 +266,7 @@ export function AddKeyForm({ onSuccess, initialPlatform }: { onSuccess: (offer?:
           {addAttempted && <FieldError error={keyError} />}
           {isKeyless && (
             <p className="text-[11px] text-muted-foreground">
-              {t(platform === 'hfspaces' ? 'keys.spacesTokenHint' : 'keys.keyOptionalHint')}
+              {t('keys.keyOptionalHint')}
             </p>
           )}
         </div>

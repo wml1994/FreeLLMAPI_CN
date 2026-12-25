@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
-import { invalidateSearchQueries } from '@/lib/search'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { FieldError } from '@/components/ui/field-error'
@@ -94,7 +93,6 @@ export function EditKeyDialog({
   const queryClient = useQueryClient()
   const [label, setLabel] = useState(apiKey.label)
   const [apiKeyValue, setApiKeyValue] = useState('')
-  const [accountId, setAccountId] = useState('')
   const [attempted, setAttempted] = useState(false)
   // Custom-endpoint group label (#1176): '' = the single legacy Custom group.
   const [groupLabel, setGroupLabel] = useState(apiKey.groupLabel ?? '')
@@ -109,22 +107,13 @@ export function EditKeyDialog({
   const [proxyUrl, setProxyUrl] = useState('')
   const [clearProxy, setClearProxy] = useState(false)
 
-  const speechFlow = apiKey.platform === 'speechflow'
-  const needsAccountId = speechFlow || apiKey.platform === 'cloudflare'
   // Every row takes a credential, including the anonymous row of a
   // key-optional platform (Kilo, OVH, AI Horde): a real key replaces the
   // sentinel there (#1331).
   const provider = PLATFORMS.find(p => p.value === apiKey.platform)
-  const credential = useMemo(() => {
-    if (!apiKeyValue.trim()) return ''
-    if (needsAccountId) return accountId.trim() ? `${accountId.trim()}:${apiKeyValue.trim()}` : ''
-    return apiKeyValue.trim()
-  }, [accountId, apiKeyValue, needsAccountId])
+  const credential = useMemo(() => apiKeyValue.trim(), [apiKeyValue])
 
-  const credentialError = needsAccountId &&
-    (accountId.trim() ? !apiKeyValue.trim() : Boolean(apiKeyValue.trim()))
-    ? t('keys.editCredentialPartsRequired')
-    : null
+  const credentialError = null
   const requestCapValue = parseCap(requestCap)
   const tokenCapValue = parseCap(tokenCap)
   const capError = requestCapValue === null || tokenCapValue === null
@@ -146,7 +135,6 @@ export function EditKeyDialog({
     },
     onSuccess: () => {
       for (const key of ['keys', 'health', 'fallback']) queryClient.invalidateQueries({ queryKey: [key] })
-      invalidateSearchQueries(queryClient)
       onOpenChange(false)
     },
   })
@@ -214,35 +202,26 @@ export function EditKeyDialog({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label className="text-xs" htmlFor="edit-key-value">
-                {speechFlow ? 'keySecret' : needsAccountId ? t('keys.apiToken') : t('keys.customApiKey')}
+                {t('keys.customApiKey')}
               </Label>
               {!apiKey.keyless && (
                 <code className="font-mono text-[11px] text-muted-foreground">{apiKey.maskedKey}</code>
               )}
             </div>
             <SpecialistKeyHelp platform={apiKey.platform} />
-            {needsAccountId && (
-              <Input
-                value={accountId}
-                onChange={e => setAccountId(e.target.value)}
-                placeholder={speechFlow ? 'keyId' : t('keys.accountId')}
-                className="font-mono text-xs"
-                aria-invalid={attempted && Boolean(credentialError)}
-              />
-            )}
             <Input
               id="edit-key-value"
               type="password"
               autoComplete="new-password"
               value={apiKeyValue}
               onChange={e => setApiKeyValue(e.target.value)}
-              placeholder={apiKey.keyless ? t('keys.keyOptionalPlaceholder') : (speechFlow ? 'keySecret' : needsAccountId ? t('keys.bearerTokenPlaceholder') : t('keys.pasteKeyPlaceholder'))}
+              placeholder={apiKey.keyless ? t('keys.keyOptionalPlaceholder') : t('keys.pasteKeyPlaceholder')}
               className="font-mono text-xs"
               aria-invalid={attempted && Boolean(credentialError)}
             />
             {attempted && <FieldError error={credentialError} />}
             <p className="text-[11px] text-muted-foreground">
-              {apiKey.platform === 'hfspaces' ? t('keys.spacesTokenHint') : apiKey.keyless ? t('keys.keyOptionalHint') : t('keys.editCredentialHint')}
+              {apiKey.keyless ? t('keys.keyOptionalHint') : t('keys.editCredentialHint')}
             </p>
           </div>
 

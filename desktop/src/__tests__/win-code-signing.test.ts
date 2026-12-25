@@ -29,7 +29,7 @@ const workflow = yaml.load(readFileSync(join(repoRoot, '.github/workflows/deskto
 
 describe('Windows electron-builder metadata and config', () => {
   it('sets PE metadata fields without hardcoding publisherName for unsigned builds', () => {
-    expect(ebConfig.productName).toBe('FreeLLMAPI');
+    expect(ebConfig.productName).toBe('MyFreeAPI');
     expect(ebConfig.copyright).toMatch(/Copyright/);
     expect(pkg.author?.name).toBe('Tash Ahmed');
     expect(pkg.description).toMatch(/^[\x20-\x7E]+$/);
@@ -66,10 +66,10 @@ describe('Windows electron-builder metadata and config', () => {
 
 describe('win-sign-hook.mjs two-pass SignPath signing', () => {
   it('classifies NSIS setup installers and uninstallers accurately', () => {
-    expect(isSetupInstaller('C:\\dist\\FreeLLMAPI-Setup-0.16.57.exe')).toBe(true);
-    expect(isSetupInstaller('/tmp/FreeLLMAPI.exe')).toBe(false);
-    expect(isUninstaller('C:\\dist\\__uninstaller-nsis-freellmapi-desktop.exe')).toBe(true);
-    expect(isUninstaller('C:\\dist\\FreeLLMAPI.exe')).toBe(false);
+    expect(isSetupInstaller('C:\\dist\\MyFreeAPI-Setup-0.16.57.exe')).toBe(true);
+    expect(isSetupInstaller('/tmp/MyFreeAPI.exe')).toBe(false);
+    expect(isUninstaller('C:\\dist\\__uninstaller-nsis-myfreeapi-desktop.exe')).toBe(true);
+    expect(isUninstaller('C:\\dist\\MyFreeAPI.exe')).toBe(false);
   });
 
   it('stages app + uninstaller in Pass 1, applies signed app, and injects signed uninstaller in Pass 2', async () => {
@@ -81,9 +81,9 @@ describe('win-sign-hook.mjs two-pass SignPath signing', () => {
       mkdirSync(unpackedDir, { recursive: true });
       mkdirSync(signedDir, { recursive: true });
 
-      const appExe = join(unpackedDir, 'FreeLLMAPI.exe');
-      const uninstExe = join(dir, '__uninstaller-nsis-freellmapi-desktop.exe');
-      const setupExe = join(dir, 'FreeLLMAPI-Setup-0.16.57.exe');
+      const appExe = join(unpackedDir, 'MyFreeAPI.exe');
+      const uninstExe = join(dir, '__uninstaller-nsis-myfreeapi-desktop.exe');
+      const setupExe = join(dir, 'MyFreeAPI-Setup-0.16.57.exe');
       writeFileSync(appExe, 'unsigned-app');
       writeFileSync(uninstExe, 'unsigned-uninstaller');
       writeFileSync(setupExe, 'unsigned-setup');
@@ -95,13 +95,13 @@ describe('win-sign-hook.mjs two-pass SignPath signing', () => {
       await sign({ path: uninstExe, isNest: false }, collectEnv);
       await sign({ path: setupExe, isNest: false }, collectEnv);
 
-      expect(readFileSync(join(stageDir, 'FreeLLMAPI.exe'), 'utf8')).toBe('unsigned-app');
-      expect(readFileSync(join(stageDir, '__uninstaller-nsis-freellmapi-desktop.exe'), 'utf8')).toBe('unsigned-uninstaller');
-      expect(() => readFileSync(join(stageDir, 'FreeLLMAPI-Setup-0.16.57.exe'))).toThrow();
+      expect(readFileSync(join(stageDir, 'MyFreeAPI.exe'), 'utf8')).toBe('unsigned-app');
+      expect(readFileSync(join(stageDir, '__uninstaller-nsis-myfreeapi-desktop.exe'), 'utf8')).toBe('unsigned-uninstaller');
+      expect(() => readFileSync(join(stageDir, 'MyFreeAPI-Setup-0.16.57.exe'))).toThrow();
 
       // Simulate SignPath returning signed copies
-      writeFileSync(join(signedDir, 'FreeLLMAPI.exe'), 'signed-app');
-      writeFileSync(join(signedDir, '__uninstaller-nsis-freellmapi-desktop.exe'), 'signed-uninstaller');
+      writeFileSync(join(signedDir, 'MyFreeAPI.exe'), 'signed-app');
+      writeFileSync(join(signedDir, '__uninstaller-nsis-myfreeapi-desktop.exe'), 'signed-uninstaller');
 
       // Between passes: copy signed inner app back into win-unpacked
       const applied = applySignedInnerFiles(signedDir, stageDir);
@@ -127,16 +127,16 @@ describe('win-sign-hook.mjs two-pass SignPath signing', () => {
       const stageDir = join(dir, 'stage');
       const signedDir = join(dir, 'signed');
       mkdirSync(signedDir, { recursive: true });
-      const appExe = join(dir, 'FreeLLMAPI.exe');
-      const uninstExe = join(dir, '__uninstaller-nsis-freellmapi-desktop.exe');
+      const appExe = join(dir, 'MyFreeAPI.exe');
+      const uninstExe = join(dir, '__uninstaller-nsis-myfreeapi-desktop.exe');
       writeFileSync(appExe, 'app');
       writeFileSync(uninstExe, 'uninst');
 
       collectSignableFile(appExe, stageDir);
       collectSignableFile(uninstExe, stageDir);
-      writeFileSync(join(signedDir, 'FreeLLMAPI.exe'), 'signed-app');
+      writeFileSync(join(signedDir, 'MyFreeAPI.exe'), 'signed-app');
       // Missing signed uninstaller
-      expect(() => applySignedInnerFiles(signedDir, stageDir)).toThrow(/missing __uninstaller-nsis-freellmapi-desktop\.exe/i);
+      expect(() => applySignedInnerFiles(signedDir, stageDir)).toThrow(/missing __uninstaller-nsis-myfreeapi-desktop\.exe/i);
       expect(() => injectSignedFile(uninstExe, signedDir)).toThrow(/no signed replacement/i);
       await expect(sign({ path: appExe }, {})).rejects.toThrow(/unsupported WIN_SIGN_MODE/i);
     } finally {
@@ -171,7 +171,7 @@ describe('desktop-release.yml Windows signing workflow', () => {
     const verifyScript = readFileSync(join(desktopRoot, 'scripts/verify-win-signatures.ps1'), 'utf8');
     expect(verifyScript).toContain('verify /pa /v');
     expect(verifyScript).toContain('Get-AuthenticodeSignature');
-    expect(verifyScript).toContain('Uninstall FreeLLMAPI.exe');
+    expect(verifyScript).toContain('Uninstall MyFreeAPI.exe');
     expect(verifyScript).toContain('publisherName:');
 
     // Microsoft Store MSIX build stays clean (never --prepackaged with a non-Store signature).

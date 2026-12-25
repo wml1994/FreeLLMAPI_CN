@@ -69,7 +69,7 @@ describe('max_tokens no longer starves routing (#470)', () => {
     const { encrypted, iv, authTag } = encrypt('groq-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
 
     // Only groq is keyed, so make groq the ONLY routable platform and give every
@@ -77,8 +77,8 @@ describe('max_tokens no longer starves routing (#470)', () => {
     // window, so the sole thing that can exclude a groq model is the token
     // estimate: a huge client max_tokens must NOT exceed 6k once the reserved
     // output is capped, while a huge INPUT still must.
-    db.prepare("UPDATE models SET enabled = 0 WHERE platform != 'groq'").run();
-    db.prepare("UPDATE models SET tpm_limit = 6000, tpd_limit = NULL, context_window = 200000 WHERE platform = 'groq'").run();
+    db.prepare("UPDATE models SET enabled = 0 WHERE platform != 'qiniu'").run();
+    db.prepare("UPDATE models SET tpm_limit = 6000, tpd_limit = NULL, context_window = 200000 WHERE platform = 'qiniu'").run();
   });
 
   beforeEach(() => {

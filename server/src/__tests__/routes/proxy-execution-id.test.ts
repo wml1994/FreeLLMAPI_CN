@@ -45,7 +45,7 @@ function mockUpstream(opts: { fail?: boolean; stream?: boolean } = {}) {
   const origFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (!urlStr.includes('api.groq.com/openai/v1/chat/completions')) return origFetch(url as any, init as any);
+    if (!urlStr.includes('api.qnaigc.com/v1/chat/completions')) return origFetch(url as any, init as any);
     if (opts.fail) {
       return {
         ok: false,
@@ -89,7 +89,7 @@ describe('execution_id on chat completion bodies (#1102)', () => {
     db.prepare('DELETE FROM requests').run();
     db.prepare('DELETE FROM rate_limit_cooldowns').run();
     const addKey = await request(app, 'POST', '/api/keys',
-      { platform: 'groq', key: 'gsk_execution_id_test_key', label: 'execution-id' });
+      { platform: 'qiniu', key: 'gsk_execution_id_test_key', label: 'execution-id' });
     expect(addKey.status).toBe(201);
   });
 

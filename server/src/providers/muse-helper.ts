@@ -10,7 +10,7 @@ import type {
   ChatToolChoice,
   ChatToolDefinition,
   Platform,
-} from '@freellmapi/shared/types.js';
+} from '@myfreeapi/shared/types.js';
 import { rescueInlineToolCalls } from '../lib/tool-call-rescue.js';
 import {
   BaseProvider,

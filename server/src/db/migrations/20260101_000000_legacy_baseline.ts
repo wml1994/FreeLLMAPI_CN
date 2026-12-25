@@ -87,6 +87,7 @@ export function up(db: Db): void {
   applyModelPricing(db);
   migrateEmbeddingsV1(db);
   migrateMediaV1(db);
+  sweepRemovedPlatforms(db);
   migrateQuirksV1(db);
   ensureUnifiedKey(db);
   migrateProfilesInit(db);
@@ -339,41 +340,41 @@ function seedModels(db: Db) {
   // NOTE: Limits current as of April 2026. See migrateModels() for in-place updates.
   const models = [
     // Google — gemini-2.5-flash free quotas were cut Dec 2025 (now ~20 RPD, budget much lower than before)
-    ['google', 'gemini-2.5-pro', 'Gemini 2.5 Pro', 1, 8, 'Frontier', 5, 100, 250000, null, '~12M', 1048576],
-    ['google', 'gemini-2.5-flash', 'Gemini 2.5 Flash', 4, 5, 'Large', 10, 20, 250000, null, '~3M', 1048576],
-    ['google', 'gemini-2.5-flash-lite', 'Gemini 2.5 Flash-Lite', 8, 3, 'Medium', 15, 1000, 250000, null, '~120M', 1048576],
+    ['zhipu', 'gemini-2.5-pro', 'Gemini 2.5 Pro', 1, 8, 'Frontier', 5, 100, 250000, null, '~12M', 1048576],
+    ['zhipu', 'gemini-2.5-flash', 'Gemini 2.5 Flash', 4, 5, 'Large', 10, 20, 250000, null, '~3M', 1048576],
+    ['zhipu', 'gemini-2.5-flash-lite', 'Gemini 2.5 Flash-Lite', 8, 3, 'Medium', 15, 1000, 250000, null, '~120M', 1048576],
     // OpenRouter — upgraded DeepSeek R1 -> V3.1 (stronger reasoning); default RPD ~200
-    ['openrouter', 'deepseek/deepseek-v3.1:free', 'DeepSeek V3.1 (free)', 2, 10, 'Frontier', 20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'moonshotai/kimi-k2:free', 'Kimi K2 (free)', 2, 9, 'Frontier', 20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'qwen/qwen3-coder:free', 'Qwen3 Coder (free)', 3, 9, 'Frontier', 20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'z-ai/glm-4.5-air:free', 'GLM-4.5 Air (free)', 4, 9, 'Large', 20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'deepseek/deepseek-v3.1:free', 'DeepSeek V3.1 (free)', 2, 10, 'Frontier', 20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'moonshotai/kimi-k2:free', 'Kimi K2 (free)', 2, 9, 'Frontier', 20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'qwen/qwen3-coder:free', 'Qwen3 Coder (free)', 3, 9, 'Frontier', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'z-ai/glm-4.5-air:free', 'GLM-4.5 Air (free)', 4, 9, 'Large', 20, 200, null, null, '~6M', 131072],
     // Cerebras — same 30 RPM / 1M TPD free pool; adding frontier coder, Llama 4 Maverick, GPT-OSS
-    ['cerebras', 'qwen-3-coder-480b', 'Qwen3-Coder 480B', 2, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
-    ['cerebras', 'llama-4-maverick-17b-128e-instruct', 'Llama 4 Maverick', 3, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
-    ['cerebras', 'qwen3-235b', 'Qwen3 235B', 3, 1, 'Large', 30, null, 60000, 1000000, '~30M', 8192],
-    ['cerebras', 'gpt-oss-120b', 'GPT-OSS 120B', 3, 1, 'Large', 30, null, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn', 'qwen-3-coder-480b', 'Qwen3-Coder 480B', 2, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn', 'llama-4-maverick-17b-128e-instruct', 'Llama 4 Maverick', 3, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn', 'qwen3-235b', 'Qwen3 235B', 3, 1, 'Large', 30, null, 60000, 1000000, '~30M', 8192],
+    ['siliconflowcn', 'gpt-oss-120b', 'GPT-OSS 120B', 3, 1, 'Large', 30, null, 60000, 1000000, '~30M', 131072],
     // GitHub Models — GPT-4o replaced with GPT-5 (same free tier key)
-    ['github', 'openai/gpt-5', 'GPT-5 (GitHub)', 1, 7, 'Frontier', 10, 50, null, null, '~18M', 128000],
+    ['modelscope', 'openai/gpt-5', 'GPT-5 (GitHub)', 1, 7, 'Frontier', 10, 50, null, null, '~18M', 128000],
     // SambaNova — 70B RPM bumped to 20
-    ['sambanova', 'Meta-Llama-3.3-70B-Instruct', 'Llama 3.3 70B', 6, 9, 'Large', 20, null, null, 200000, '~6M', 8192],
+    ['modelscope', 'Meta-Llama-3.3-70B-Instruct', 'Llama 3.3 70B', 6, 9, 'Large', 20, null, null, 200000, '~6M', 8192],
     // Mistral — Experiment pool ~1B tokens/mo shared across all models
-    ['mistral', 'mistral-large-latest', 'Mistral Large 3', 7, 8, 'Large', 2, null, 500000, null, '~50-100M', 131072],
-    ['mistral', 'magistral-medium-latest', 'Magistral Medium', 4, 8, 'Large', 2, null, 500000, null, '~50-100M', 40000],
-    ['mistral', 'codestral-latest', 'Codestral', 6, 6, 'Medium', 2, null, 500000, null, '~50-100M', 32000],
+    ['volcengine', 'mistral-large-latest', 'Mistral Large 3', 7, 8, 'Large', 2, null, 500000, null, '~50-100M', 131072],
+    ['volcengine', 'magistral-medium-latest', 'Magistral Medium', 4, 8, 'Large', 2, null, 500000, null, '~50-100M', 40000],
+    ['volcengine', 'codestral-latest', 'Codestral', 6, 6, 'Medium', 2, null, 500000, null, '~50-100M', 32000],
     // Groq — scout TPM corrected to 6k (not 30k)
-    ['groq', 'llama-3.3-70b-versatile', 'Llama 3.3 70B', 9, 2, 'Medium', 30, 1000, 6000, 500000, '~15M', 131072],
-    ['groq', 'llama-4-scout-17b-16e-instruct', 'Llama 4 Scout', 10, 2, 'Medium', 30, 1000, 6000, 1000000, '~30M', 131072],
+    ['qiniu', 'llama-3.3-70b-versatile', 'Llama 3.3 70B', 9, 2, 'Medium', 30, 1000, 6000, 500000, '~15M', 131072],
+    ['qiniu', 'llama-4-scout-17b-16e-instruct', 'Llama 4 Scout', 10, 2, 'Medium', 30, 1000, 6000, 1000000, '~30M', 131072],
     // NVIDIA NIM — moved to credit-based model in 2025; no longer truly recurring monthly. Disabled by default.
-    ['nvidia', 'meta/llama-3.1-70b-instruct', 'Llama 3.1 70B (NV)', 11, 6, 'Large', 40, null, null, null, 'credits-based', 131072],
+    ['modelscope', 'meta/llama-3.1-70b-instruct', 'Llama 3.1 70B (NV)', 11, 6, 'Large', 40, null, null, null, 'credits-based', 131072],
     // Cohere — trial tier is 1000 calls/mo total → realistic budget 1-2M
-    ['cohere', 'command-r-plus-08-2024', 'Command R+ (08-2024)', 12, 11, 'Large', 20, 33, null, null, '~1-2M', 131072],
-    ['cloudflare', '@cf/meta/llama-3.1-70b-instruct', 'Llama 3.1 70B (CF)', 13, 11, 'Medium', null, null, null, null, '~18-45M', 131072],
+    ['xfyun', 'command-r-plus-08-2024', 'Command R+ (08-2024)', 12, 11, 'Large', 20, 33, null, null, '~1-2M', 131072],
+    ['scnet', '@cf/meta/llama-3.1-70b-instruct', 'Llama 3.1 70B (CF)', 13, 11, 'Medium', null, null, null, null, '~18-45M', 131072],
     // Hugging Face — free Inference credits are ~$0.10/mo → budget closer to 1-3M on a 70B model
-    ['huggingface', 'accounts/fireworks/models/llama-v3p3-70b-instruct', 'Llama 3.3 70B (HF)', 14, 11, 'Medium', null, null, null, null, '~1-3M', 131072],
+    ['xfmaas', 'accounts/fireworks/models/llama-v3p3-70b-instruct', 'Llama 3.3 70B (HF)', 14, 11, 'Medium', null, null, null, null, '~1-3M', 131072],
     // New providers — recurring monthly free tiers, no card required
     ['zhipu', 'glm-4.5-flash', 'GLM-4.5 Flash', 5, 4, 'Large', null, null, null, 1000000, '~30M', 131072],
-    ['moonshot', 'kimi-latest', 'Kimi Latest', 4, 8, 'Large', 60, null, null, 500000, '~15M', 200000],
-    ['minimax', 'MiniMax-M1', 'MiniMax M1', 5, 8, 'Large', 20, null, 1000000, null, '~30M', 200000],
+    ['modelscope', 'kimi-latest', 'Kimi Latest', 4, 8, 'Large', 60, null, null, 500000, '~15M', 200000],
+    ['modelscope', 'MiniMax-M1', 'MiniMax M1', 5, 8, 'Large', 20, null, 1000000, null, '~30M', 200000],
   ];
 
   const insertMany = db.transaction(() => {
@@ -407,36 +408,36 @@ function migrateModels(db: Db) {
   const rename = (platform: string, from: string, to: string, apply: (db: Db) => void) =>
     renameModel(db, platform, from, to, apply);
   // DeepSeek R1 (free) -> DeepSeek V3.1 (free)
-  rename('openrouter', 'deepseek/deepseek-r1:free', 'deepseek/deepseek-v3.1:free', (d) => {
+  rename('siliconflow', 'deepseek/deepseek-r1:free', 'deepseek/deepseek-v3.1:free', (d) => {
     d.prepare(`
       UPDATE models
          SET model_id = 'deepseek/deepseek-v3.1:free', display_name = 'DeepSeek V3.1 (free)', intelligence_rank = 2,
              monthly_token_budget = '~6M', rpd_limit = COALESCE(200, rpd_limit),
              context_window = COALESCE(131072, context_window),
              size_label = COALESCE('Frontier', size_label)
-       WHERE platform = 'openrouter' AND model_id = 'deepseek/deepseek-r1:free'
+       WHERE platform = 'siliconflow' AND model_id = 'deepseek/deepseek-r1:free'
     `).run();
   });
   // GitHub GPT-4o -> GPT-5
-  rename('github', 'gpt-4o', 'openai/gpt-5', (d) => {
+  rename('modelscope', 'gpt-4o', 'openai/gpt-5', (d) => {
     d.prepare(`
       UPDATE models
          SET model_id = 'openai/gpt-5', display_name = 'GPT-5 (GitHub)', intelligence_rank = 1,
              monthly_token_budget = '~18M',
              context_window = COALESCE(128000, context_window),
              size_label = COALESCE('Frontier', size_label)
-       WHERE platform = 'github' AND model_id = 'gpt-4o'
+       WHERE platform = 'modelscope' AND model_id = 'gpt-4o'
     `).run();
   });
 
   // 2) Correct stale limits / budgets on existing rows
-  db.prepare(`UPDATE models SET rpd_limit = 20, monthly_token_budget = '~3M' WHERE platform = 'google' AND model_id = 'gemini-2.5-flash'`).run();
-  db.prepare(`UPDATE models SET rpm_limit = 20 WHERE platform = 'sambanova' AND model_id = 'Meta-Llama-3.3-70B-Instruct'`).run();
-  db.prepare(`UPDATE models SET tpm_limit = 6000 WHERE platform = 'groq' AND model_id = 'llama-4-scout-17b-16e-instruct'`).run();
-  db.prepare(`UPDATE models SET monthly_token_budget = '~1-2M' WHERE platform = 'cohere' AND model_id = 'command-r-plus-08-2024'`).run();
-  db.prepare(`UPDATE models SET monthly_token_budget = '~1-3M' WHERE platform = 'huggingface' AND model_id = 'accounts/fireworks/models/llama-v3p3-70b-instruct'`).run();
+  db.prepare(`UPDATE models SET rpd_limit = 20, monthly_token_budget = '~3M' WHERE platform = 'zhipu' AND model_id = 'gemini-2.5-flash'`).run();
+  db.prepare(`UPDATE models SET rpm_limit = 20 WHERE platform = 'modelscope' AND model_id = 'Meta-Llama-3.3-70B-Instruct'`).run();
+  db.prepare(`UPDATE models SET tpm_limit = 6000 WHERE platform = 'qiniu' AND model_id = 'llama-4-scout-17b-16e-instruct'`).run();
+  db.prepare(`UPDATE models SET monthly_token_budget = '~1-2M' WHERE platform = 'xfyun' AND model_id = 'command-r-plus-08-2024'`).run();
+  db.prepare(`UPDATE models SET monthly_token_budget = '~1-3M' WHERE platform = 'xfmaas' AND model_id = 'accounts/fireworks/models/llama-v3p3-70b-instruct'`).run();
   // NVIDIA moved to credit model — disable and label accordingly
-  db.prepare(`UPDATE models SET monthly_token_budget = 'credits-based', enabled = 0 WHERE platform = 'nvidia' AND model_id = 'meta/llama-3.1-70b-instruct'`).run();
+  db.prepare(`UPDATE models SET monthly_token_budget = 'credits-based', enabled = 0 WHERE platform = 'modelscope' AND model_id = 'meta/llama-3.1-70b-instruct'`).run();
 
   // 3) Insert new models (UNIQUE(platform, model_id) makes this idempotent)
   const insert = db.prepare(`
@@ -446,21 +447,21 @@ function migrateModels(db: Db) {
 
   const newModels: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
     // Cerebras — same free pool as qwen3-235b
-    ['cerebras', 'qwen-3-coder-480b', 'Qwen3-Coder 480B', 2, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
-    ['cerebras', 'llama-4-maverick-17b-128e-instruct', 'Llama 4 Maverick', 3, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
-    ['cerebras', 'gpt-oss-120b', 'GPT-OSS 120B', 3, 1, 'Large', 30, null, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn', 'qwen-3-coder-480b', 'Qwen3-Coder 480B', 2, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn', 'llama-4-maverick-17b-128e-instruct', 'Llama 4 Maverick', 3, 1, 'Frontier', 30, null, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn', 'gpt-oss-120b', 'GPT-OSS 120B', 3, 1, 'Large', 30, null, 60000, 1000000, '~30M', 131072],
     // OpenRouter free tier
-    ['openrouter', 'deepseek/deepseek-v3.1:free', 'DeepSeek V3.1 (free)', 2, 10, 'Frontier', 20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'moonshotai/kimi-k2:free', 'Kimi K2 (free)', 2, 9, 'Frontier', 20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'qwen/qwen3-coder:free', 'Qwen3 Coder (free)', 3, 9, 'Frontier', 20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'z-ai/glm-4.5-air:free', 'GLM-4.5 Air (free)', 4, 9, 'Large', 20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'deepseek/deepseek-v3.1:free', 'DeepSeek V3.1 (free)', 2, 10, 'Frontier', 20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'moonshotai/kimi-k2:free', 'Kimi K2 (free)', 2, 9, 'Frontier', 20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'qwen/qwen3-coder:free', 'Qwen3 Coder (free)', 3, 9, 'Frontier', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'z-ai/glm-4.5-air:free', 'GLM-4.5 Air (free)', 4, 9, 'Large', 20, 200, null, null, '~6M', 131072],
     // Mistral Experiment pool — shared ~1B/mo across models
-    ['mistral', 'magistral-medium-latest', 'Magistral Medium', 4, 8, 'Large', 2, null, 500000, null, '~50-100M', 40000],
-    ['mistral', 'codestral-latest', 'Codestral', 6, 6, 'Medium', 2, null, 500000, null, '~50-100M', 32000],
+    ['volcengine', 'magistral-medium-latest', 'Magistral Medium', 4, 8, 'Large', 2, null, 500000, null, '~50-100M', 40000],
+    ['volcengine', 'codestral-latest', 'Codestral', 6, 6, 'Medium', 2, null, 500000, null, '~50-100M', 32000],
     // New providers
     ['zhipu', 'glm-4.5-flash', 'GLM-4.5 Flash', 5, 4, 'Large', null, null, null, 1000000, '~30M', 131072],
-    ['moonshot', 'kimi-latest', 'Kimi Latest', 4, 8, 'Large', 60, null, null, 500000, '~15M', 200000],
-    ['minimax', 'MiniMax-M1', 'MiniMax M1', 5, 8, 'Large', 20, null, 1000000, null, '~30M', 200000],
+    ['modelscope', 'kimi-latest', 'Kimi Latest', 4, 8, 'Large', 60, null, null, 500000, '~15M', 200000],
+    ['modelscope', 'MiniMax-M1', 'MiniMax M1', 5, 8, 'Large', 20, null, 1000000, null, '~30M', 200000],
   ];
 
   const apply = db.transaction(() => {
@@ -502,12 +503,12 @@ function migrateModelsV2(db: Db) {
     // GitHub free tier does NOT include GPT-5 (only catalog-listed). Revert handled below.
     // Cerebras: qwen-3-coder-480b and llama-4-maverick not on free tier; gpt-oss-120b is listed
     // but requires special access — our key gets 404. Remove all three.
-    ['cerebras', 'qwen-3-coder-480b'],
-    ['cerebras', 'llama-4-maverick-17b-128e-instruct'],
-    ['cerebras', 'gpt-oss-120b'],
+    ['siliconflowcn', 'qwen-3-coder-480b'],
+    ['siliconflowcn', 'llama-4-maverick-17b-128e-instruct'],
+    ['siliconflowcn', 'gpt-oss-120b'],
     // These OpenRouter :free variants do not exist in the live catalog (April 2026)
-    ['openrouter', 'deepseek/deepseek-v3.1:free'],
-    ['openrouter', 'moonshotai/kimi-k2:free'],
+    ['siliconflow', 'deepseek/deepseek-v3.1:free'],
+    ['siliconflow', 'moonshotai/kimi-k2:free'],
   ];
   const applyRemovals = db.transaction(() => {
     for (const [p, m] of removals) {
@@ -519,17 +520,17 @@ function migrateModelsV2(db: Db) {
 
   // GitHub: gpt-5 is in the model catalog but returns "unavailable_model" on free tier
   // inference. Revert to gpt-4o which works. This only runs if the gpt-5 row exists.
-  renameModel(db, 'github', 'openai/gpt-5', 'gpt-4o', (d) => d.prepare(`
+  renameModel(db, 'modelscope', 'openai/gpt-5', 'gpt-4o', (d) => d.prepare(`
     UPDATE models
        SET model_id = 'gpt-4o', display_name = 'GPT-4o', intelligence_rank = 5,
            size_label = 'Large', context_window = 8000, monthly_token_budget = '~18M'
-     WHERE platform = 'github' AND model_id = 'openai/gpt-5'
+     WHERE platform = 'modelscope' AND model_id = 'openai/gpt-5'
   `).run());
 
   // Groq: scout requires the meta-llama/ publisher prefix
-  renameModel(db, 'groq', 'llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-scout-17b-16e-instruct', (d) => d.prepare(`
+  renameModel(db, 'qiniu', 'llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-scout-17b-16e-instruct', (d) => d.prepare(`
     UPDATE models SET model_id = 'meta-llama/llama-4-scout-17b-16e-instruct'
-     WHERE platform = 'groq' AND model_id = 'llama-4-scout-17b-16e-instruct'
+     WHERE platform = 'qiniu' AND model_id = 'llama-4-scout-17b-16e-instruct'
   `).run());
 
   // Add real OpenRouter :free models that exist in the live catalog
@@ -539,10 +540,10 @@ function migrateModelsV2(db: Db) {
   `);
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
     // Frontier-tier free models verified in OR catalog 2026-04
-    ['openrouter', 'nvidia/nemotron-3-super-120b-a12b:free', 'Nemotron 3 Super 120B (free)', 2, 9, 'Frontier', 20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'qwen/qwen3-next-80b-a3b-instruct:free', 'Qwen3-Next 80B (free)', 3, 9, 'Large', 20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'minimax/minimax-m2.5:free', 'MiniMax M2.5 (free)', 3, 9, 'Large', 20, 200, null, null, '~6M', 196608],
-    ['openrouter', 'google/gemma-4-31b-it:free', 'Gemma 4 31B (free)', 5, 9, 'Medium', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'nvidia/nemotron-3-super-120b-a12b:free', 'Nemotron 3 Super 120B (free)', 2, 9, 'Frontier', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'qwen/qwen3-next-80b-a3b-instruct:free', 'Qwen3-Next 80B (free)', 3, 9, 'Large', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'minimax/minimax-m2.5:free', 'MiniMax M2.5 (free)', 3, 9, 'Large', 20, 200, null, null, '~6M', 196608],
+    ['siliconflow', 'google/gemma-4-31b-it:free', 'Gemma 4 31B (free)', 5, 9, 'Medium', 20, 200, null, null, '~6M', 262144],
   ];
   const applyAdditions = db.transaction(() => {
     for (const a of additions) insert.run(...a);
@@ -570,36 +571,36 @@ function migrateModelsV3Ranks(db: Db) {
   const setRank = db.prepare(`UPDATE models SET intelligence_rank = ? WHERE platform = ? AND model_id = ?`);
   const ranks: Array<[number, string, string]> = [
     // #1-10 frontier coders / agents
-    [1,  'openrouter',  'minimax/minimax-m2.5:free'],                     // SWE-V ~80%, TB2 ~57%
-    [2,  'openrouter',  'qwen/qwen3-coder:free'],                         // SWE-V ~70%
-    [3,  'openrouter',  'qwen/qwen3-next-80b-a3b-instruct:free'],         // SWE-V ~70.6%
-    [4,  'moonshot',    'kimi-latest'],                                   // K2: SWE-V ~71%
-    [5,  'cerebras',    'qwen-3-235b-a22b-instruct-2507'],                // SWE-V ~65-72%
-    [6,  'google',      'gemini-2.5-pro'],                                // SWE-V 63.8%, Aider 83%
-    [7,  'openrouter',  'z-ai/glm-4.5-air:free'],                         // ~58% SWE-V (distill of 4.5)
-    [8,  'openrouter',  'openai/gpt-oss-120b:free'],                      // SWE-V 62.4%
-    [9,  'openrouter',  'nvidia/nemotron-3-super-120b-a12b:free'],        // SWE-V 53.7%
-    [10, 'minimax',     'MiniMax-M1'],                                    // M1 predecessor, ~45-55%
+    [1,  'siliconflow',  'minimax/minimax-m2.5:free'],                     // SWE-V ~80%, TB2 ~57%
+    [2,  'siliconflow',  'qwen/qwen3-coder:free'],                         // SWE-V ~70%
+    [3,  'siliconflow',  'qwen/qwen3-next-80b-a3b-instruct:free'],         // SWE-V ~70.6%
+    [4,  'modelscope',    'kimi-latest'],                                   // K2: SWE-V ~71%
+    [5,  'siliconflowcn',    'qwen-3-235b-a22b-instruct-2507'],                // SWE-V ~65-72%
+    [6,  'zhipu',      'gemini-2.5-pro'],                                // SWE-V 63.8%, Aider 83%
+    [7,  'siliconflow',  'z-ai/glm-4.5-air:free'],                         // ~58% SWE-V (distill of 4.5)
+    [8,  'siliconflow',  'openai/gpt-oss-120b:free'],                      // SWE-V 62.4%
+    [9,  'siliconflow',  'nvidia/nemotron-3-super-120b-a12b:free'],        // SWE-V 53.7%
+    [10, 'modelscope',     'MiniMax-M1'],                                    // M1 predecessor, ~45-55%
     // #11-15 mid-tier specialists
-    [11, 'mistral',     'codestral-latest'],                              // HumanEval 86.6%
-    [12, 'mistral',     'mistral-large-latest'],
-    [13, 'mistral',     'magistral-medium-latest'],                       // reasoning, not code-tuned
-    [14, 'google',      'gemini-2.5-flash'],
+    [11, 'volcengine',     'codestral-latest'],                              // HumanEval 86.6%
+    [12, 'volcengine',     'mistral-large-latest'],
+    [13, 'volcengine',     'magistral-medium-latest'],                       // reasoning, not code-tuned
+    [14, 'zhipu',      'gemini-2.5-flash'],
     [15, 'zhipu',       'glm-4.5-flash'],
     // #16 Llama 3.3 70B — identical weights across providers (tie)
-    [16, 'groq',        'llama-3.3-70b-versatile'],
-    [16, 'sambanova',   'Meta-Llama-3.3-70B-Instruct'],
-    [16, 'openrouter',  'meta-llama/llama-3.3-70b-instruct:free'],
-    [16, 'huggingface', 'accounts/fireworks/models/llama-v3p3-70b-instruct'],
+    [16, 'qiniu',        'llama-3.3-70b-versatile'],
+    [16, 'modelscope',   'Meta-Llama-3.3-70B-Instruct'],
+    [16, 'siliconflow',  'meta-llama/llama-3.3-70b-instruct:free'],
+    [16, 'xfmaas', 'accounts/fireworks/models/llama-v3p3-70b-instruct'],
     // #17-23 weaker
-    [17, 'openrouter',  'nousresearch/hermes-3-llama-3.1-405b:free'],     // L3.1 base with tool-use tune
-    [18, 'groq',        'meta-llama/llama-4-scout-17b-16e-instruct'],     // multimodal focus
-    [19, 'openrouter',  'google/gemma-4-31b-it:free'],
-    [20, 'google',      'gemini-2.5-flash-lite'],
-    [21, 'github',      'gpt-4o'],                                        // Aug 2024, SWE-V ~33%
-    [22, 'nvidia',      'meta/llama-3.1-70b-instruct'],                   // older Llama 3.1 tune
-    [22, 'cloudflare',  '@cf/meta/llama-3.1-70b-instruct'],               // same base weights
-    [23, 'cohere',      'command-r-plus-08-2024'],                        // RAG-focused, weakest on code
+    [17, 'siliconflow',  'nousresearch/hermes-3-llama-3.1-405b:free'],     // L3.1 base with tool-use tune
+    [18, 'qiniu',        'meta-llama/llama-4-scout-17b-16e-instruct'],     // multimodal focus
+    [19, 'siliconflow',  'google/gemma-4-31b-it:free'],
+    [20, 'zhipu',      'gemini-2.5-flash-lite'],
+    [21, 'modelscope',      'gpt-4o'],                                        // Aug 2024, SWE-V ~33%
+    [22, 'modelscope',      'meta/llama-3.1-70b-instruct'],                   // older Llama 3.1 tune
+    [22, 'scnet',  '@cf/meta/llama-3.1-70b-instruct'],               // same base weights
+    [23, 'xfyun',      'command-r-plus-08-2024'],                        // RAG-focused, weakest on code
   ];
   const apply = db.transaction(() => {
     for (const [rank, platform, modelId] of ranks) {
@@ -630,10 +631,10 @@ function migrateModelsV4(db: Db) {
     )
   `);
   const removals: Array<[string, string]> = [
-    ['moonshot', 'kimi-latest'],                                            // paid-only now ($1 min deposit)
-    ['minimax', 'MiniMax-M1'],                                              // superseded; use OR minimax-m2.5:free
-    ['openrouter', 'google/gemma-4-31b-it:free'],                           // weak at tool use
-    ['huggingface', 'accounts/fireworks/models/llama-v3p3-70b-instruct'],  // emits tool call as text content, not structured
+    ['modelscope', 'kimi-latest'],                                            // paid-only now ($1 min deposit)
+    ['modelscope', 'MiniMax-M1'],                                              // superseded; use OR minimax-m2.5:free
+    ['siliconflow', 'google/gemma-4-31b-it:free'],                           // weak at tool use
+    ['xfmaas', 'accounts/fireworks/models/llama-v3p3-70b-instruct'],  // emits tool call as text content, not structured
   ];
   const applyRemovals = db.transaction(() => {
     for (const [p, m] of removals) {
@@ -644,22 +645,22 @@ function migrateModelsV4(db: Db) {
   applyRemovals();
 
   // 2) Cloudflare: replace Llama 3.1 70B with the current-gen 3.3 70B fp8-fast
-  renameModel(db, 'cloudflare', '@cf/meta/llama-3.1-70b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', (d) => d.prepare(`
+  renameModel(db, 'scnet', '@cf/meta/llama-3.1-70b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', (d) => d.prepare(`
     UPDATE models
        SET model_id = '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
            display_name = 'Llama 3.3 70B fp8-fast (CF)',
            context_window = 131072
-     WHERE platform = 'cloudflare' AND model_id = '@cf/meta/llama-3.1-70b-instruct'
+     WHERE platform = 'scnet' AND model_id = '@cf/meta/llama-3.1-70b-instruct'
   `).run());
 
   // 3) Field corrections verified via primary sources + live probe
-  db.prepare(`UPDATE models SET tpm_limit = 12000 WHERE platform = 'groq' AND model_id = 'llama-3.3-70b-versatile'`).run();
-  db.prepare(`UPDATE models SET rpd_limit = 20 WHERE platform = 'sambanova' AND model_id = 'Meta-Llama-3.3-70B-Instruct'`).run();
-  db.prepare(`UPDATE models SET rpd_limit = 14400 WHERE platform = 'cerebras' AND model_id = 'qwen-3-235b-a22b-instruct-2507'`).run();
-  db.prepare(`UPDATE models SET rpd_limit = 250, monthly_token_budget = '~25M' WHERE platform = 'google' AND model_id = 'gemini-2.5-flash'`).run();
+  db.prepare(`UPDATE models SET tpm_limit = 12000 WHERE platform = 'qiniu' AND model_id = 'llama-3.3-70b-versatile'`).run();
+  db.prepare(`UPDATE models SET rpd_limit = 20 WHERE platform = 'modelscope' AND model_id = 'Meta-Llama-3.3-70B-Instruct'`).run();
+  db.prepare(`UPDATE models SET rpd_limit = 14400 WHERE platform = 'siliconflowcn' AND model_id = 'qwen-3-235b-a22b-instruct-2507'`).run();
+  db.prepare(`UPDATE models SET rpd_limit = 250, monthly_token_budget = '~25M' WHERE platform = 'zhipu' AND model_id = 'gemini-2.5-flash'`).run();
   // gemini-2.5-pro is at-risk: April 2026 Google moved Pro-class off free tier in practice.
   // Our live probe hit "quota exceeded" immediately. Cut rpd in half to reduce 429 blast radius.
-  db.prepare(`UPDATE models SET rpd_limit = 50, monthly_token_budget = '~6M' WHERE platform = 'google' AND model_id = 'gemini-2.5-pro'`).run();
+  db.prepare(`UPDATE models SET rpd_limit = 50, monthly_token_budget = '~6M' WHERE platform = 'zhipu' AND model_id = 'gemini-2.5-pro'`).run();
 
   // 4) Add live-probed, tool-capable models
   const insert = db.prepare(`
@@ -668,39 +669,39 @@ function migrateModelsV4(db: Db) {
   `);
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
     // OpenRouter :free — shared 20 RPM / 200 RPD / ~6M tokens across :free pool
-    ['openrouter', 'inclusionai/ling-2.6-flash:free',        'Ling 2.6 Flash (free)',         7,  9,  'Large',    20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'arcee-ai/trinity-large-preview:free',    'Trinity Large Preview (free)',  13, 9,  'Frontier', 20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'nvidia/nemotron-3-nano-30b-a3b:free',    'Nemotron 3 Nano 30B (free)',    22, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'openai/gpt-oss-120b:free',               'GPT-OSS 120B (free)',           6,  9,  'Large',    20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'openai/gpt-oss-20b:free',                'GPT-OSS 20B (free)',            18, 9,  'Medium',   20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'meta-llama/llama-3.3-70b-instruct:free', 'Llama 3.3 70B (free)',          17, 9,  'Medium',   20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'inclusionai/ling-2.6-flash:free',        'Ling 2.6 Flash (free)',         7,  9,  'Large',    20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'arcee-ai/trinity-large-preview:free',    'Trinity Large Preview (free)',  13, 9,  'Frontier', 20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'nvidia/nemotron-3-nano-30b-a3b:free',    'Nemotron 3 Nano 30B (free)',    22, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'openai/gpt-oss-120b:free',               'GPT-OSS 120B (free)',           6,  9,  'Large',    20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'openai/gpt-oss-20b:free',                'GPT-OSS 20B (free)',            18, 9,  'Medium',   20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'meta-llama/llama-3.3-70b-instruct:free', 'Llama 3.3 70B (free)',          17, 9,  'Medium',   20, 200, null, null, '~6M', 131072],
 
     // SambaNova — 20 RPM / 20 RPD / 200K TPD shared free Developer tier
-    ['sambanova',  'DeepSeek-V3.1',                          'DeepSeek V3.1',                 5,  9,  'Frontier', 20, 20,  null, 200000, '~3M', 131072],
-    ['sambanova',  'DeepSeek-V3.2',                          'DeepSeek V3.2',                 4,  9,  'Frontier', 20, 20,  null, 200000, '~3M', 131072],
-    ['sambanova',  'Llama-4-Maverick-17B-128E-Instruct',     'Llama 4 Maverick',              11, 9,  'Large',    20, 20,  null, 200000, '~3M', 8192],
-    ['sambanova',  'gpt-oss-120b',                           'GPT-OSS 120B (SambaNova)',      6,  9,  'Large',    20, 20,  null, 200000, '~3M', 131072],
+    ['modelscope',  'DeepSeek-V3.1',                          'DeepSeek V3.1',                 5,  9,  'Frontier', 20, 20,  null, 200000, '~3M', 131072],
+    ['modelscope',  'DeepSeek-V3.2',                          'DeepSeek V3.2',                 4,  9,  'Frontier', 20, 20,  null, 200000, '~3M', 131072],
+    ['modelscope',  'Llama-4-Maverick-17B-128E-Instruct',     'Llama 4 Maverick',              11, 9,  'Large',    20, 20,  null, 200000, '~3M', 8192],
+    ['modelscope',  'gpt-oss-120b',                           'GPT-OSS 120B (SambaNova)',      6,  9,  'Large',    20, 20,  null, 200000, '~3M', 131072],
 
     // Groq — very fast; 30 RPM per model, 1000 RPD on most, 14.4k on the 8B
-    ['groq',       'openai/gpt-oss-120b',                    'GPT-OSS 120B (Groq)',           6,  2,  'Large',    30, 1000, 8000, 200000,  '~6M',  131072],
-    ['groq',       'openai/gpt-oss-20b',                     'GPT-OSS 20B (Groq)',            18, 2,  'Medium',   30, 1000, 8000, 200000,  '~6M',  131072],
-    ['groq',       'qwen/qwen3-32b',                         'Qwen3 32B (Groq)',              19, 2,  'Medium',   60, 1000, 6000, 500000,  '~15M', 131072],
-    ['groq',       'llama-3.1-8b-instant',                   'Llama 3.1 8B Instant',          28, 2,  'Small',    30, 14400, 6000, 500000, '~15M', 131072],
+    ['qiniu',       'openai/gpt-oss-120b',                    'GPT-OSS 120B (Groq)',           6,  2,  'Large',    30, 1000, 8000, 200000,  '~6M',  131072],
+    ['qiniu',       'openai/gpt-oss-20b',                     'GPT-OSS 20B (Groq)',            18, 2,  'Medium',   30, 1000, 8000, 200000,  '~6M',  131072],
+    ['qiniu',       'qwen/qwen3-32b',                         'Qwen3 32B (Groq)',              19, 2,  'Medium',   60, 1000, 6000, 500000,  '~15M', 131072],
+    ['qiniu',       'llama-3.1-8b-instant',                   'Llama 3.1 8B Instant',          28, 2,  'Small',    30, 14400, 6000, 500000, '~15M', 131072],
 
     // Mistral Experiment tier — shared 2 RPM / 500k TPM / 1B tokens/mo across all models
-    ['mistral',    'devstral-latest',                        'Devstral',                      16, 8,  'Medium',   2, null, 500000, null, '~50-100M', 131072],
-    ['mistral',    'mistral-medium-latest',                  'Mistral Medium 3.5',            14, 8,  'Large',    2, null, 500000, null, '~50-100M', 131072],
+    ['volcengine',    'devstral-latest',                        'Devstral',                      16, 8,  'Medium',   2, null, 500000, null, '~50-100M', 131072],
+    ['volcengine',    'mistral-medium-latest',                  'Mistral Medium 3.5',            14, 8,  'Large',    2, null, 500000, null, '~50-100M', 131072],
 
     // GitHub Models — Low-tier category (15 RPM / 150 RPD, 8K in / 4K out per call)
-    ['github',     'openai/gpt-4.1',                         'GPT-4.1 (GitHub)',              20, 7,  'Large',    10, 50,  null, null, '~9M', 8000],
+    ['modelscope',     'openai/gpt-4.1',                         'GPT-4.1 (GitHub)',              20, 7,  'Large',    10, 50,  null, null, '~9M', 8000],
 
     // Cohere — shared 1000 calls/mo trial pool, 20 RPM Chat
-    ['cohere',     'command-a-03-2025',                      'Command-A (03-2025)',           27, 11, 'Large',    20, 33,  null, null, '~1-2M', 131072],
+    ['xfyun',     'command-a-03-2025',                      'Command-A (03-2025)',           27, 11, 'Large',    20, 33,  null, null, '~1-2M', 131072],
 
     // Cloudflare Workers AI — shared 10K Neurons/day free pool across all @cf/* models
-    ['cloudflare', '@cf/openai/gpt-oss-120b',                'GPT-OSS 120B (CF)',             6,  11, 'Large',    null, null, null, null, '~18-45M', 131072],
-    ['cloudflare', '@cf/zai-org/glm-4.7-flash',              'GLM-4.7 Flash (CF)',            10, 11, 'Large',    null, null, null, null, '~18-45M', 131072],
-    ['cloudflare', '@cf/meta/llama-4-scout-17b-16e-instruct', 'Llama 4 Scout (CF)',            12, 11, 'Large',    null, null, null, null, '~18-45M', 131072],
+    ['scnet', '@cf/openai/gpt-oss-120b',                'GPT-OSS 120B (CF)',             6,  11, 'Large',    null, null, null, null, '~18-45M', 131072],
+    ['scnet', '@cf/zai-org/glm-4.7-flash',              'GLM-4.7 Flash (CF)',            10, 11, 'Large',    null, null, null, null, '~18-45M', 131072],
+    ['scnet', '@cf/meta/llama-4-scout-17b-16e-instruct', 'Llama 4 Scout (CF)',            12, 11, 'Large',    null, null, null, null, '~18-45M', 131072],
   ];
 
   const apply = db.transaction(() => {
@@ -722,47 +723,47 @@ function migrateModelsV4(db: Db) {
   //    Grounded in April 2026 SWE-Bench Verified + BFCL v3 + Tau-Bench numbers.
   const setRank = db.prepare(`UPDATE models SET intelligence_rank = ? WHERE platform = ? AND model_id = ?`);
   const ranks: Array<[number, string, string]> = [
-    [1,  'openrouter',  'minimax/minimax-m2.5:free'],
-    [2,  'openrouter',  'qwen/qwen3-coder:free'],
-    [3,  'openrouter',  'qwen/qwen3-next-80b-a3b-instruct:free'],
-    [4,  'sambanova',   'DeepSeek-V3.2'],
-    [5,  'sambanova',   'DeepSeek-V3.1'],
-    [6,  'cerebras',    'qwen-3-235b-a22b-instruct-2507'],
-    [6,  'openrouter',  'openai/gpt-oss-120b:free'],
-    [6,  'groq',        'openai/gpt-oss-120b'],
-    [6,  'sambanova',   'gpt-oss-120b'],
-    [6,  'cloudflare',  '@cf/openai/gpt-oss-120b'],
-    [7,  'openrouter',  'inclusionai/ling-2.6-flash:free'],
-    [8,  'openrouter',  'z-ai/glm-4.5-air:free'],
-    [10, 'cloudflare',  '@cf/zai-org/glm-4.7-flash'],
-    [11, 'sambanova',   'Llama-4-Maverick-17B-128E-Instruct'],
-    [12, 'groq',        'meta-llama/llama-4-scout-17b-16e-instruct'],
-    [12, 'cloudflare',  '@cf/meta/llama-4-scout-17b-16e-instruct'],
-    [13, 'openrouter',  'arcee-ai/trinity-large-preview:free'],
-    [14, 'google',      'gemini-2.5-pro'],
-    [14, 'mistral',     'mistral-large-latest'],
-    [14, 'mistral',     'mistral-medium-latest'],
-    [16, 'mistral',     'devstral-latest'],
-    [16, 'mistral',     'codestral-latest'],
-    [17, 'groq',        'llama-3.3-70b-versatile'],
-    [17, 'sambanova',   'Meta-Llama-3.3-70B-Instruct'],
-    [17, 'cloudflare',  '@cf/meta/llama-3.3-70b-instruct-fp8-fast'],
-    [17, 'openrouter',  'meta-llama/llama-3.3-70b-instruct:free'],
-    [17, 'nvidia',      'meta/llama-3.1-70b-instruct'],
-    [18, 'openrouter',  'openai/gpt-oss-20b:free'],
-    [18, 'groq',        'openai/gpt-oss-20b'],
-    [19, 'groq',        'qwen/qwen3-32b'],
-    [20, 'google',      'gemini-2.5-flash'],
-    [20, 'github',      'openai/gpt-4.1'],
-    [21, 'mistral',     'magistral-medium-latest'],
-    [22, 'openrouter',  'nvidia/nemotron-3-super-120b-a12b:free'],
-    [23, 'openrouter',  'nvidia/nemotron-3-nano-30b-a3b:free'],
+    [1,  'siliconflow',  'minimax/minimax-m2.5:free'],
+    [2,  'siliconflow',  'qwen/qwen3-coder:free'],
+    [3,  'siliconflow',  'qwen/qwen3-next-80b-a3b-instruct:free'],
+    [4,  'modelscope',   'DeepSeek-V3.2'],
+    [5,  'modelscope',   'DeepSeek-V3.1'],
+    [6,  'siliconflowcn',    'qwen-3-235b-a22b-instruct-2507'],
+    [6,  'siliconflow',  'openai/gpt-oss-120b:free'],
+    [6,  'qiniu',        'openai/gpt-oss-120b'],
+    [6,  'modelscope',   'gpt-oss-120b'],
+    [6,  'scnet',  '@cf/openai/gpt-oss-120b'],
+    [7,  'siliconflow',  'inclusionai/ling-2.6-flash:free'],
+    [8,  'siliconflow',  'z-ai/glm-4.5-air:free'],
+    [10, 'scnet',  '@cf/zai-org/glm-4.7-flash'],
+    [11, 'modelscope',   'Llama-4-Maverick-17B-128E-Instruct'],
+    [12, 'qiniu',        'meta-llama/llama-4-scout-17b-16e-instruct'],
+    [12, 'scnet',  '@cf/meta/llama-4-scout-17b-16e-instruct'],
+    [13, 'siliconflow',  'arcee-ai/trinity-large-preview:free'],
+    [14, 'zhipu',      'gemini-2.5-pro'],
+    [14, 'volcengine',     'mistral-large-latest'],
+    [14, 'volcengine',     'mistral-medium-latest'],
+    [16, 'volcengine',     'devstral-latest'],
+    [16, 'volcengine',     'codestral-latest'],
+    [17, 'qiniu',        'llama-3.3-70b-versatile'],
+    [17, 'modelscope',   'Meta-Llama-3.3-70B-Instruct'],
+    [17, 'scnet',  '@cf/meta/llama-3.3-70b-instruct-fp8-fast'],
+    [17, 'siliconflow',  'meta-llama/llama-3.3-70b-instruct:free'],
+    [17, 'modelscope',      'meta/llama-3.1-70b-instruct'],
+    [18, 'siliconflow',  'openai/gpt-oss-20b:free'],
+    [18, 'qiniu',        'openai/gpt-oss-20b'],
+    [19, 'qiniu',        'qwen/qwen3-32b'],
+    [20, 'zhipu',      'gemini-2.5-flash'],
+    [20, 'modelscope',      'openai/gpt-4.1'],
+    [21, 'volcengine',     'magistral-medium-latest'],
+    [22, 'siliconflow',  'nvidia/nemotron-3-super-120b-a12b:free'],
+    [23, 'siliconflow',  'nvidia/nemotron-3-nano-30b-a3b:free'],
     [24, 'zhipu',       'glm-4.5-flash'],
-    [25, 'github',      'gpt-4o'],
-    [26, 'google',      'gemini-2.5-flash-lite'],
-    [27, 'cohere',      'command-a-03-2025'],
-    [27, 'cohere',      'command-r-plus-08-2024'],
-    [28, 'groq',        'llama-3.1-8b-instant'],
+    [25, 'modelscope',      'gpt-4o'],
+    [26, 'zhipu',      'gemini-2.5-flash-lite'],
+    [27, 'xfyun',      'command-a-03-2025'],
+    [27, 'xfyun',      'command-r-plus-08-2024'],
+    [28, 'qiniu',        'llama-3.1-8b-instant'],
   ];
   const applyRanks = db.transaction(() => {
     for (const [r, p, m] of ranks) setRank.run(r, p, m);
@@ -777,14 +778,14 @@ function migrateModelsV4(db: Db) {
  * at 8192 on free tier).
  */
 function migrateModelsV5(db: Db) {
-  db.prepare(`UPDATE models SET enabled = 0 WHERE platform = 'google' AND model_id = 'gemini-2.5-pro'`).run();
+  db.prepare(`UPDATE models SET enabled = 0 WHERE platform = 'zhipu' AND model_id = 'gemini-2.5-pro'`).run();
 
   const insert = db.prepare(`
     INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const apply = db.transaction(() => {
-    insert.run('cerebras', 'zai-glm-4.7', 'GLM-4.7 (Cerebras)', 7, 1, 'Frontier', 10, 100, null, null, '~3M', 8192);
+    insert.run('siliconflowcn', 'zai-glm-4.7', 'GLM-4.7 (Cerebras)', 7, 1, 'Frontier', 10, 100, null, null, '~3M', 8192);
     const missing = db.prepare(`
       SELECT m.id FROM models m
       LEFT JOIN fallback_config f ON m.id = f.model_db_id
@@ -826,7 +827,7 @@ function migrateModelsV6(db: Db) {
     )
   `);
   const removals: Array<[string, string]> = [
-    ['openrouter', 'arcee-ai/trinity-large-preview:free'],
+    ['siliconflow', 'arcee-ai/trinity-large-preview:free'],
   ];
   const applyRemovals = db.transaction(() => {
     for (const [p, m] of removals) {
@@ -839,11 +840,11 @@ function migrateModelsV6(db: Db) {
   // 2) Correct stale Google free-tier RPD numbers
   db.prepare(`
     UPDATE models SET rpd_limit = 20, monthly_token_budget = '~3M'
-     WHERE platform = 'google' AND model_id = 'gemini-2.5-flash'
+     WHERE platform = 'zhipu' AND model_id = 'gemini-2.5-flash'
   `).run();
   db.prepare(`
     UPDATE models SET rpd_limit = 20, monthly_token_budget = '~3M'
-     WHERE platform = 'google' AND model_id = 'gemini-2.5-flash-lite'
+     WHERE platform = 'zhipu' AND model_id = 'gemini-2.5-flash-lite'
   `).run();
 
   // 3) Add live-probed models
@@ -856,19 +857,19 @@ function migrateModelsV6(db: Db) {
     // burn output tokens fast, so per-call effective budget is small. Estimates
     // assume 1K-in/500-out typical: kimi-k2.5 ≈ 50/day, qwen3-30b ≈ 200/day,
     // r1-distill ≈ 5/day on the reasoning-heavy path.
-    ['cloudflare', '@cf/moonshotai/kimi-k2.5',                    'Kimi K2.5 (CF)',                  3,  11, 'Frontier', null, null, null, null, '~10-20M', 262144],
-    ['cloudflare', '@cf/qwen/qwen3-30b-a3b-fp8',                  'Qwen3 30B-A3B fp8 (CF)',          7,  11, 'Large',    null, null, null, null, '~18-45M', 131072],
-    ['cloudflare', '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', 'DeepSeek R1 Distill Qwen 32B (CF)', 9, 11, 'Large',  null, null, null, null, '~3-5M',   131072],
+    ['scnet', '@cf/moonshotai/kimi-k2.5',                    'Kimi K2.5 (CF)',                  3,  11, 'Frontier', null, null, null, null, '~10-20M', 262144],
+    ['scnet', '@cf/qwen/qwen3-30b-a3b-fp8',                  'Qwen3 30B-A3B fp8 (CF)',          7,  11, 'Large',    null, null, null, null, '~18-45M', 131072],
+    ['scnet', '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', 'DeepSeek R1 Distill Qwen 32B (CF)', 9, 11, 'Large',  null, null, null, null, '~3-5M',   131072],
 
     // Google preview tier — shares the 20 RPD per-model free pool. Pro confirmed
     // free-tier-eligible by the `free_tier_requests` quota metric in 429 errors.
-    ['google',     'gemini-3.1-flash-lite-preview',               'Gemini 3.1 Flash-Lite Preview',   18, 3,  'Medium',   15, 20,  250000, null, '~3M',  1048576],
-    ['google',     'gemini-3-flash-preview',                       'Gemini 3 Flash Preview',          11, 5,  'Large',    10, 20,  250000, null, '~3M',  1048576],
-    ['google',     'gemini-3.1-pro-preview',                       'Gemini 3.1 Pro Preview',          1,  8,  'Frontier',  5, 20,  250000, null, '~3M',  1048576],
+    ['zhipu',     'gemini-3.1-flash-lite-preview',               'Gemini 3.1 Flash-Lite Preview',   18, 3,  'Medium',   15, 20,  250000, null, '~3M',  1048576],
+    ['zhipu',     'gemini-3-flash-preview',                       'Gemini 3 Flash Preview',          11, 5,  'Large',    10, 20,  250000, null, '~3M',  1048576],
+    ['zhipu',     'gemini-3.1-pro-preview',                       'Gemini 3.1 Pro Preview',          1,  8,  'Frontier',  5, 20,  250000, null, '~3M',  1048576],
 
     // OpenRouter :free pool — 20 RPM / 50 RPD (1000 once $10 credits bought).
-    ['openrouter', 'google/gemma-4-31b-it:free',                   'Gemma 4 31B (free)',             19, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'liquid/lfm-2.5-1.2b-instruct:free',            'Liquid LFM 2.5 1.2B (free)',     30, 10, 'Small',    20, 200, null, null, '~6M', 32768],
+    ['siliconflow', 'google/gemma-4-31b-it:free',                   'Gemma 4 31B (free)',             19, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'liquid/lfm-2.5-1.2b-instruct:free',            'Liquid LFM 2.5 1.2B (free)',     30, 10, 'Small',    20, 200, null, null, '~6M', 32768],
   ];
   const apply = db.transaction(() => {
     for (const a of additions) insert.run(...a);
@@ -903,7 +904,7 @@ function migrateModelsV7(db: Db) {
     )
   `);
   const removals: Array<[string, string]> = [
-    ['openrouter', 'inclusionai/ling-2.6-flash:free'],
+    ['siliconflow', 'inclusionai/ling-2.6-flash:free'],
   ];
   const applyRemovals = db.transaction(() => {
     for (const [p, m] of removals) {
@@ -920,14 +921,14 @@ function migrateModelsV7(db: Db) {
   // OpenRouter :free quotas: 20 RPM / 50 RPD without credits, 1000 RPD with $10 lifetime topup.
   // Catalog convention is rpd=200 (matches existing rows).
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
-    ['openrouter', 'inclusionai/ling-2.6-1t:free',                           'Ling 2.6 1T (free)',                       4,  9,  'Frontier', 20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'tencent/hy3-preview:free',                               'Tencent HY3 Preview (free)',               7,  9,  'Frontier', 20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'poolside/laguna-m.1:free',                               'Poolside Laguna M.1 (free)',               13, 9,  'Large',    20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'google/gemma-4-26b-a4b-it:free',                         'Gemma 4 26B-A4B (free)',                   22, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',     'Nemotron 3 Nano 30B Reasoning (free)',     23, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'poolside/laguna-xs.2:free',                              'Poolside Laguna XS.2 (free)',              26, 10, 'Medium',   20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'nvidia/nemotron-nano-9b-v2:free',                        'Nemotron Nano 9B v2 (free)',               28, 10, 'Medium',   20, 200, null, null, '~6M', 128000],
-    ['openrouter', 'liquid/lfm-2.5-1.2b-thinking:free',                      'Liquid LFM 2.5 1.2B Thinking (free)',      30, 10, 'Small',    20, 200, null, null, '~6M', 32768],
+    ['siliconflow', 'inclusionai/ling-2.6-1t:free',                           'Ling 2.6 1T (free)',                       4,  9,  'Frontier', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'tencent/hy3-preview:free',                               'Tencent HY3 Preview (free)',               7,  9,  'Frontier', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'poolside/laguna-m.1:free',                               'Poolside Laguna M.1 (free)',               13, 9,  'Large',    20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'google/gemma-4-26b-a4b-it:free',                         'Gemma 4 26B-A4B (free)',                   22, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',     'Nemotron 3 Nano 30B Reasoning (free)',     23, 9,  'Medium',   20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'poolside/laguna-xs.2:free',                              'Poolside Laguna XS.2 (free)',              26, 10, 'Medium',   20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'nvidia/nemotron-nano-9b-v2:free',                        'Nemotron Nano 9B v2 (free)',               28, 10, 'Medium',   20, 200, null, null, '~6M', 128000],
+    ['siliconflow', 'liquid/lfm-2.5-1.2b-thinking:free',                      'Liquid LFM 2.5 1.2B Thinking (free)',      30, 10, 'Small',    20, 200, null, null, '~6M', 32768],
     // Zhipu (Z.ai) — free pool. glm-4.7-flash quotas unpublished; mirror glm-4.5-flash row shape.
     ['zhipu',      'glm-4.7-flash',                                          'GLM-4.7 Flash',                            18, 4,  'Large',    null, null, null, 1000000, '~30M', 131072],
   ];
@@ -961,11 +962,11 @@ function migrateModelsV8(db: Db) {
   `);
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
     // SambaNova free pool: 20 RPM / 20 RPD / 200K TPD shared across all free models.
-    ['sambanova',  'DeepSeek-V3.1-cb',                          'DeepSeek V3.1 (CB)',             5,  9,  'Frontier', 20, 20, null, 200000, '~3M',     131072],
-    ['sambanova',  'gemma-3-12b-it',                            'Gemma 3 12B (SambaNova)',        22, 9,  'Medium',   20, 20, null, 200000, '~3M',     131072],
+    ['modelscope',  'DeepSeek-V3.1-cb',                          'DeepSeek V3.1 (CB)',             5,  9,  'Frontier', 20, 20, null, 200000, '~3M',     131072],
+    ['modelscope',  'gemma-3-12b-it',                            'Gemma 3 12B (SambaNova)',        22, 9,  'Medium',   20, 20, null, 200000, '~3M',     131072],
     // Cloudflare @cf — 10K Neurons/day shared pool.
-    ['cloudflare', '@cf/moonshotai/kimi-k2.6',                  'Kimi K2.6 (CF)',                 2,  11, 'Frontier', null, null, null, null, '~10-20M', 262144],
-    ['cloudflare', '@cf/ibm-granite/granite-4.0-h-micro',       'Granite 4.0 H Micro (CF)',       29, 11, 'Small',    null, null, null, null, '~5-10M',  131072],
+    ['scnet', '@cf/moonshotai/kimi-k2.6',                  'Kimi K2.6 (CF)',                 2,  11, 'Frontier', null, null, null, null, '~10-20M', 262144],
+    ['scnet', '@cf/ibm-granite/granite-4.0-h-micro',       'Granite 4.0 H Micro (CF)',       29, 11, 'Small',    null, null, null, null, '~5-10M',  131072],
   ];
   const apply = db.transaction(() => {
     for (const a of additions) insert.run(...a);
@@ -993,7 +994,7 @@ function migrateModelsV8(db: Db) {
  */
 function migrateModelsV9(db: Db) {
   db.prepare(
-    "UPDATE models SET enabled = 0 WHERE platform = 'cerebras' AND model_id = 'zai-glm-4.7'"
+    "UPDATE models SET enabled = 0 WHERE platform = 'siliconflowcn' AND model_id = 'zai-glm-4.7'"
   ).run();
 }
 
@@ -1058,7 +1059,6 @@ function migrateModelsV10(db: Db) {
  *    when NIM moved to credits. Per May 2026 audit it's free again (~1,000
  *    starter credits never expire, 40 RPM/model).
  * 3. Add three new aggregator/anon-friendly platforms confirmed live May 2026:
- *    Kilo Gateway, Pollinations, LLM7.io — all three accept anonymous
  *    requests on at least one model.
  *    - The user still needs a placeholder key entry (any non-empty string
  *      works) because the router filters on `keys.length === 0` to decide
@@ -1071,15 +1071,15 @@ function migrateModelsV10(db: Db) {
 function migrateModelsV11(db: Db) {
   // 1) Rename cerebras qwen3-235b → qwen-3-235b-a22b-instruct-2507 if the
   //    old id still exists on this DB. Safe to re-run because of the WHERE.
-  renameModel(db, 'cerebras', 'qwen3-235b', 'qwen-3-235b-a22b-instruct-2507', (d) => d.prepare(`
+  renameModel(db, 'siliconflowcn', 'qwen3-235b', 'qwen-3-235b-a22b-instruct-2507', (d) => d.prepare(`
     UPDATE models SET model_id = 'qwen-3-235b-a22b-instruct-2507'
-     WHERE platform = 'cerebras' AND model_id = 'qwen3-235b'
+     WHERE platform = 'siliconflowcn' AND model_id = 'qwen3-235b'
   `).run());
 
   // 2) Re-enable NVIDIA NIM (still has 1,000+ starter credits free-tier).
   db.prepare(`
     UPDATE models SET enabled = 1, monthly_token_budget = '~3M (1k credits)'
-     WHERE platform = 'nvidia' AND model_id = 'meta/llama-3.1-70b-instruct'
+     WHERE platform = 'modelscope' AND model_id = 'meta/llama-3.1-70b-instruct'
   `).run();
 
   // 3) Add catalog rows for the four new platforms. Numeric limits are
@@ -1093,44 +1093,38 @@ function migrateModelsV11(db: Db) {
     // 200 + content. Limits are per-model: 40 RPM, shared 1k starter credits
     // (never-expire) used for the rough budget estimate. The existing
     // meta/llama-3.1-70b-instruct row stays (re-enabled above).
-    ['nvidia',       'meta/llama-3.3-70b-instruct',                       'Llama 3.3 70B (NV)',                17, 6, 'Large',    40, null, null, null, '~3M (credits)', 131072],
-    ['nvidia',       'meta/llama-4-maverick-17b-128e-instruct',           'Llama 4 Maverick (NV)',             11, 6, 'Large',    40, null, null, null, '~3M (credits)', 131072],
-    ['nvidia',       'deepseek-ai/deepseek-v4-pro',                       'DeepSeek V4 Pro (NV)',               3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 131072],
-    ['nvidia',       'mistralai/mistral-large-3-675b-instruct-2512',      'Mistral Large 3 675B (NV)',          3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 131072],
-    ['nvidia',       'minimaxai/minimax-m2.7',                            'MiniMax M2.7 (NV)',                  3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 196608],
-    ['nvidia',       'nvidia/nemotron-3-super-120b-a12b',                 'Nemotron 3 Super 120B (NV)',        22, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 262144],
-    ['nvidia',       'nvidia/nemotron-3-nano-30b-a3b',                    'Nemotron 3 Nano 30B (NV)',          22, 9, 'Medium',   40, null, null, null, '~3M (credits)', 262144],
-    ['nvidia',       'google/gemma-4-31b-it',                             'Gemma 4 31B (NV)',                  19, 9, 'Medium',   40, null, null, null, '~3M (credits)', 262144],
-    ['nvidia',       'moonshotai/kimi-k2.6',                              'Kimi K2.6 (NV)',                     3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 131072],
+    ['modelscope',       'meta/llama-3.3-70b-instruct',                       'Llama 3.3 70B (NV)',                17, 6, 'Large',    40, null, null, null, '~3M (credits)', 131072],
+    ['modelscope',       'meta/llama-4-maverick-17b-128e-instruct',           'Llama 4 Maverick (NV)',             11, 6, 'Large',    40, null, null, null, '~3M (credits)', 131072],
+    ['modelscope',       'deepseek-ai/deepseek-v4-pro',                       'DeepSeek V4 Pro (NV)',               3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 131072],
+    ['modelscope',       'mistralai/mistral-large-3-675b-instruct-2512',      'Mistral Large 3 675B (NV)',          3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 131072],
+    ['modelscope',       'minimaxai/minimax-m2.7',                            'MiniMax M2.7 (NV)',                  3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 196608],
+    ['modelscope',       'nvidia/nemotron-3-super-120b-a12b',                 'Nemotron 3 Super 120B (NV)',        22, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 262144],
+    ['modelscope',       'nvidia/nemotron-3-nano-30b-a3b',                    'Nemotron 3 Nano 30B (NV)',          22, 9, 'Medium',   40, null, null, null, '~3M (credits)', 262144],
+    ['modelscope',       'google/gemma-4-31b-it',                             'Gemma 4 31B (NV)',                  19, 9, 'Medium',   40, null, null, null, '~3M (credits)', 262144],
+    ['modelscope',       'moonshotai/kimi-k2.6',                              'Kimi K2.6 (NV)',                     3, 9, 'Frontier', 40, null, null, null, '~2M (credits)', 131072],
 
     // Cerebras — live-probed May 2026 with a free-tier key. Both 200 + content.
     // gpt-oss-120b was removed in V2 ("requires special access, 404 on our
     // key") but is reachable on the current free tier — re-add. llama3.1-8b
     // is the fast small-model alternative (no hyphen, distinct from Groq's
     // llama-3.1-8b-instant id). Free-pool limits match qwen-3-235b row.
-    ['cerebras',     'gpt-oss-120b',                              'GPT-OSS 120B (Cerebras)',        6,  1, 'Large',    30, 1000, 60000, 1000000, '~30M', 131072],
-    ['cerebras',     'llama3.1-8b',                               'Llama 3.1 8B (Cerebras)',       28,  1, 'Small',    30, 1000, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn',     'gpt-oss-120b',                              'GPT-OSS 120B (Cerebras)',        6,  1, 'Large',    30, 1000, 60000, 1000000, '~30M', 131072],
+    ['siliconflowcn',     'llama3.1-8b',                               'Llama 3.1 8B (Cerebras)',       28,  1, 'Small',    30, 1000, 60000, 1000000, '~30M', 131072],
 
     // Groq compound — agent system that internally routes through gpt-oss
     // models and exposes the trace in usage metadata. Standard chat-completions
     // shape works (200 + content). Same free-tier limits as other Groq rows.
-    ['groq',         'groq/compound',                             'Compound (Groq)',                6,  2, 'Large',    30, 1000, 8000, 200000, '~6M', 131072],
-    ['groq',         'groq/compound-mini',                        'Compound Mini (Groq)',          18,  2, 'Medium',   30, 1000, 8000, 200000, '~6M', 131072],
+    ['qiniu',         'groq/compound',                             'Compound (Groq)',                6,  2, 'Large',    30, 1000, 8000, 200000, '~6M', 131072],
+    ['qiniu',         'groq/compound-mini',                        'Compound Mini (Groq)',          18,  2, 'Medium',   30, 1000, 8000, 200000, '~6M', 131072],
 
     // Kilo Gateway — 200 req/hr per IP anon. Most named :free routes have
     // transitioned to paid ("free period ended"); probe-confirmed live:
-    ['kilo',         'nvidia/nemotron-3-super-120b-a12b:free',  'Nemotron 3 Super 120B (Kilo)',  22, 9,  'Frontier', null, null, null, null, '~2-3M (200/hr)', 262144],
+    ['longcat',         'nvidia/nemotron-3-super-120b-a12b:free',  'Nemotron 3 Super 120B (Kilo)',  22, 9,  'Frontier', null, null, null, null, '~2-3M (200/hr)', 262144],
 
     // Pollinations — anonymous /openai endpoint. Public model list returns
     // just one anonymous-tier entry. Tool calls supported per their metadata.
-    ['pollinations', 'openai-fast',                              'GPT-OSS 20B (Pollinations)',    18, 10, 'Medium',   null, null, null, null, '~? (anon)',      131072],
+    ['teleai', 'openai-fast',                              'GPT-OSS 20B (Pollinations)',    18, 10, 'Medium',   null, null, null, null, '~? (anon)',      131072],
 
-    // LLM7.io — 100 req/hr free (anonymous works). Probe-confirmed list:
-    ['llm7',         'gpt-oss-20b',                              'GPT-OSS 20B (LLM7)',            18, 10, 'Medium',   100, null, null, null, '~2-3M (100/hr)', 131072],
-    ['llm7',         'meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo', 'Llama 3.1 8B Turbo (LLM7)', 28, 10, 'Small',    100, null, null, null, '~2-3M (100/hr)', 131072],
-    ['llm7',         'codestral-latest',                          'Codestral (LLM7)',              16, 8,  'Medium',   100, null, null, null, '~2-3M (100/hr)',  32000],
-    ['llm7',         'ministral-8b-2512',                         'Ministral 8B (LLM7)',           28, 10, 'Small',    100, null, null, null, '~2-3M (100/hr)', 131072],
-    ['llm7',         'GLM-4.6V-Flash',                            'GLM-4.6V Flash (LLM7)',         15, 9,  'Large',    100, null, null, null, '~2-3M (100/hr)', 131072],
   ];
 
   const apply = db.transaction(() => {
@@ -1188,8 +1182,8 @@ function migrateModelsV12(db: Db) {
     )
   `);
   const removals: Array<[string, string]> = [
-    ['openrouter', 'inclusionai/ling-2.6-1t:free'],
-    ['openrouter', 'tencent/hy3-preview:free'],
+    ['siliconflow', 'inclusionai/ling-2.6-1t:free'],
+    ['siliconflow', 'tencent/hy3-preview:free'],
   ];
   const applyRemovals = db.transaction(() => {
     for (const [p, m] of removals) {
@@ -1202,11 +1196,11 @@ function migrateModelsV12(db: Db) {
   // Context-window upgrades for existing rows.
   db.prepare(`
     UPDATE models SET context_window = 1000000
-     WHERE platform = 'openrouter' AND model_id = 'nvidia/nemotron-3-super-120b-a12b:free'
+     WHERE platform = 'siliconflow' AND model_id = 'nvidia/nemotron-3-super-120b-a12b:free'
   `).run();
   db.prepare(`
     UPDATE models SET context_window = 1048576
-     WHERE platform = 'openrouter' AND model_id = 'qwen/qwen3-coder:free'
+     WHERE platform = 'siliconflow' AND model_id = 'qwen/qwen3-coder:free'
   `).run();
 
   const insert = db.prepare(`
@@ -1217,10 +1211,10 @@ function migrateModelsV12(db: Db) {
   // openrouter/owl-alpha sits on the non-:free zero-priced pool — quotas
   // unpublished; mirror :free numbers conservatively so it cools down on 429.
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
-    ['openrouter', 'arcee-ai/trinity-large-thinking:free',         'Trinity Large Thinking (free)',  5,  9, 'Frontier', 20, 200, null, null, '~6M', 262144],
-    ['openrouter', 'baidu/cobuddy:free',                           'CoBuddy (free)',                 6,  9, 'Large',    20, 200, null, null, '~6M', 131072],
-    ['openrouter', 'openrouter/owl-alpha',                         'Owl Alpha (OR-house)',           5,  9, 'Frontier', 20, 200, null, null, '~6M', 1048576],
-    ['openrouter', 'nousresearch/hermes-3-llama-3.1-405b:free',    'Hermes 3 405B (free)',          17,  9, 'Large',    20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'arcee-ai/trinity-large-thinking:free',         'Trinity Large Thinking (free)',  5,  9, 'Frontier', 20, 200, null, null, '~6M', 262144],
+    ['siliconflow', 'baidu/cobuddy:free',                           'CoBuddy (free)',                 6,  9, 'Large',    20, 200, null, null, '~6M', 131072],
+    ['siliconflow', 'openrouter/owl-alpha',                         'Owl Alpha (OR-house)',           5,  9, 'Frontier', 20, 200, null, null, '~6M', 1048576],
+    ['siliconflow', 'nousresearch/hermes-3-llama-3.1-405b:free',    'Hermes 3 405B (free)',          17,  9, 'Large',    20, 200, null, null, '~6M', 131072],
   ];
   const apply = db.transaction(() => {
     for (const a of additions) insert.run(...a);
@@ -1318,7 +1312,7 @@ function migrateModelsV13(db: Db) {
   // 1) Disables (row kept; can be re-enabled without losing fallback history).
   const disable = db.prepare(`UPDATE models SET enabled = 0 WHERE platform = ? AND model_id = ?`);
   const disables: Array<[string, string]> = [
-    ['google', 'gemini-3.1-pro-preview'],
+    ['zhipu', 'gemini-3.1-pro-preview'],
     ['ollama', 'kimi-k2-thinking'],
     ['ollama', 'mistral-large-3:675b'],
     ['ollama', 'deepseek-v3.2'],
@@ -1333,8 +1327,8 @@ function migrateModelsV13(db: Db) {
     )
   `);
   const removals: Array<[string, string]> = [
-    ['sambanova', 'DeepSeek-V3.1-cb'],
-    ['cloudflare', '@cf/moonshotai/kimi-k2.5'],
+    ['modelscope', 'DeepSeek-V3.1-cb'],
+    ['scnet', '@cf/moonshotai/kimi-k2.5'],
   ];
   const applyRemovals = db.transaction(() => {
     for (const [p, m] of removals) {
@@ -1349,27 +1343,27 @@ function migrateModelsV13(db: Db) {
   db.prepare(`
     UPDATE models
        SET rpm_limit = 5, rpd_limit = 2400, tpm_limit = 30000, tpd_limit = 1000000
-     WHERE platform = 'cerebras'
+     WHERE platform = 'siliconflowcn'
        AND model_id IN ('qwen-3-235b-a22b-instruct-2507', 'gpt-oss-120b', 'llama3.1-8b')
   `).run();
 
   // 4) Groq limit corrections.
-  db.prepare(`UPDATE models SET tpd_limit = 100000 WHERE platform = 'groq' AND model_id = 'llama-3.3-70b-versatile'`).run();
-  db.prepare(`UPDATE models SET tpm_limit = 30000 WHERE platform = 'groq' AND model_id = 'meta-llama/llama-4-scout-17b-16e-instruct'`).run();
+  db.prepare(`UPDATE models SET tpd_limit = 100000 WHERE platform = 'qiniu' AND model_id = 'llama-3.3-70b-versatile'`).run();
+  db.prepare(`UPDATE models SET tpm_limit = 30000 WHERE platform = 'qiniu' AND model_id = 'meta-llama/llama-4-scout-17b-16e-instruct'`).run();
   db.prepare(`
     UPDATE models SET rpd_limit = 250, tpm_limit = 70000, tpd_limit = NULL
-     WHERE platform = 'groq' AND model_id IN ('groq/compound', 'groq/compound-mini')
+     WHERE platform = 'qiniu' AND model_id IN ('groq/compound', 'groq/compound-mini')
   `).run();
 
   // 5) Single-row context-window corrections.
-  db.prepare(`UPDATE models SET context_window = 32768 WHERE platform = 'sambanova' AND model_id = 'DeepSeek-V3.2'`).run();
-  db.prepare(`UPDATE models SET context_window = 24000 WHERE platform = 'cloudflare' AND model_id = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'`).run();
+  db.prepare(`UPDATE models SET context_window = 32768 WHERE platform = 'modelscope' AND model_id = 'DeepSeek-V3.2'`).run();
+  db.prepare(`UPDATE models SET context_window = 24000 WHERE platform = 'scnet' AND model_id = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'`).run();
 
   // 6) Mistral context-window corrections.
-  db.prepare(`UPDATE models SET context_window = 256000 WHERE platform = 'mistral' AND model_id = 'codestral-latest'`).run();
-  db.prepare(`UPDATE models SET context_window = 262144 WHERE platform = 'mistral' AND model_id = 'devstral-latest'`).run();
-  db.prepare(`UPDATE models SET context_window = 131072 WHERE platform = 'mistral' AND model_id = 'magistral-medium-latest'`).run();
-  db.prepare(`UPDATE models SET context_window = 262144 WHERE platform = 'mistral' AND model_id = 'mistral-large-latest'`).run();
+  db.prepare(`UPDATE models SET context_window = 256000 WHERE platform = 'volcengine' AND model_id = 'codestral-latest'`).run();
+  db.prepare(`UPDATE models SET context_window = 262144 WHERE platform = 'volcengine' AND model_id = 'devstral-latest'`).run();
+  db.prepare(`UPDATE models SET context_window = 131072 WHERE platform = 'volcengine' AND model_id = 'magistral-medium-latest'`).run();
+  db.prepare(`UPDATE models SET context_window = 262144 WHERE platform = 'volcengine' AND model_id = 'mistral-large-latest'`).run();
 
   // 7) Additions across providers (chat-probed; tools verified where claimed).
   const insert = db.prepare(`
@@ -1378,35 +1372,35 @@ function migrateModelsV13(db: Db) {
   `);
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
     // Groq — shared 30 RPM / 1K RPD / 8K TPM / 200K TPD per-model pool.
-    ['groq',       'openai/gpt-oss-safeguard-20b',          'GPT-OSS Safeguard 20B (Groq)',   18, 2, 'Medium',   30, 1000, 8000, 200000, '~6M', 131072],
+    ['qiniu',       'openai/gpt-oss-safeguard-20b',          'GPT-OSS Safeguard 20B (Groq)',   18, 2, 'Medium',   30, 1000, 8000, 200000, '~6M', 131072],
 
     // Cloudflare — 10K Neurons/day shared free pool.
-    ['cloudflare', '@cf/nvidia/nemotron-3-120b-a12b',       'Nemotron 3 120B (CF)',            9, 11, 'Frontier', null, null, null, null, '~5-10M',  262144],
-    ['cloudflare', '@cf/google/gemma-4-26b-a4b-it',         'Gemma 4 26B-A4B it (CF)',        22, 11, 'Medium',   null, null, null, null, '~10-20M', 262144],
+    ['scnet', '@cf/nvidia/nemotron-3-120b-a12b',       'Nemotron 3 120B (CF)',            9, 11, 'Frontier', null, null, null, null, '~5-10M',  262144],
+    ['scnet', '@cf/google/gemma-4-26b-a4b-it',         'Gemma 4 26B-A4B it (CF)',        22, 11, 'Medium',   null, null, null, null, '~10-20M', 262144],
 
     // Google — same 20 RPD per-model free pool. 3.5 Flash is the current Flash flagship.
-    ['google',     'gemini-3.5-flash',                      'Gemini 3.5 Flash',                3, 5, 'Large',    10, 20,  250000, null, '~3M', 1048576],
+    ['zhipu',     'gemini-3.5-flash',                      'Gemini 3.5 Flash',                3, 5, 'Large',    10, 20,  250000, null, '~3M', 1048576],
 
     // NVIDIA NIM — credits-based; per-model 40 RPM.
-    ['nvidia',     'deepseek-ai/deepseek-v4-flash',         'DeepSeek V4 Flash (NV)',          4, 9, 'Frontier', 40, null, null, null, '~3M (credits)', 131072],
-    ['nvidia',     'z-ai/glm-5.1',                          'GLM-5.1 (NV, slow cold-start)',   5, 9, 'Frontier', 40, null, null, null, '~3M (credits)', 200000],
-    ['nvidia',     'qwen/qwen3-coder-480b-a35b-instruct',   'Qwen3-Coder 480B (NV)',           2, 9, 'Frontier', 40, null, null, null, '~3M (credits)', 262144],
+    ['modelscope',     'deepseek-ai/deepseek-v4-flash',         'DeepSeek V4 Flash (NV)',          4, 9, 'Frontier', 40, null, null, null, '~3M (credits)', 131072],
+    ['modelscope',     'z-ai/glm-5.1',                          'GLM-5.1 (NV, slow cold-start)',   5, 9, 'Frontier', 40, null, null, null, '~3M (credits)', 200000],
+    ['modelscope',     'qwen/qwen3-coder-480b-a35b-instruct',   'Qwen3-Coder 480B (NV)',           2, 9, 'Frontier', 40, null, null, null, '~3M (credits)', 262144],
 
     // Mistral — Experiment plan 2 RPM / 500K TPM / shared ~1B/mo.
-    ['mistral',    'mistral-small-latest',                  'Mistral Small 4',                14, 8, 'Medium',   2, null, 500000, null, '~50-100M', 262144],
-    ['mistral',    'ministral-8b-latest',                   'Ministral 3 8B',                 28, 8, 'Small',    2, null, 500000, null, '~50-100M', 262144],
+    ['volcengine',    'mistral-small-latest',                  'Mistral Small 4',                14, 8, 'Medium',   2, null, 500000, null, '~50-100M', 262144],
+    ['volcengine',    'ministral-8b-latest',                   'Ministral 3 8B',                 28, 8, 'Small',    2, null, 500000, null, '~50-100M', 262144],
 
     // Cohere — trial 20 RPM / 1000 RPM total. ToS table marks ❌ Avoid for personal use.
-    ['cohere',     'command-a-reasoning-08-2025',           'Command A Reasoning (08-2025)',  13, 11, 'Large',   20, 33, null, null, '~1-2M', 256000],
-    ['cohere',     'command-r-08-2024',                     'Command R (08-2024)',            25, 11, 'Medium',  20, 33, null, null, '~1-2M', 131072],
+    ['xfyun',     'command-a-reasoning-08-2025',           'Command A Reasoning (08-2025)',  13, 11, 'Large',   20, 33, null, null, '~1-2M', 256000],
+    ['xfyun',     'command-r-08-2024',                     'Command R (08-2024)',            25, 11, 'Medium',  20, 33, null, null, '~1-2M', 131072],
 
     // Ollama Cloud — GPU-time quota.
     ['ollama',     'qwen3-coder-next',                      'Qwen3-Coder Next (Ollama)',       3, 9, 'Large',   null, null, null, null, '~10-20M', 262144],
 
     // HuggingFace router (new platform) — recurring $0.10/mo credit, no card.
-    ['huggingface', 'deepseek-ai/DeepSeek-V4-Flash',        'DeepSeek V4 Flash (HF)',          4, 9, 'Frontier', null, null, null, null, '~1-3M', 131072],
-    ['huggingface', 'moonshotai/Kimi-K2.6',                 'Kimi K2.6 (HF)',                  3, 9, 'Frontier', null, null, null, null, '~1-3M', 262144],
-    ['huggingface', 'Qwen/Qwen3-Coder-Next',                'Qwen3-Coder Next (HF)',           3, 9, 'Large',    null, null, null, null, '~1-3M', 262144],
+    ['xfmaas', 'deepseek-ai/DeepSeek-V4-Flash',        'DeepSeek V4 Flash (HF)',          4, 9, 'Frontier', null, null, null, null, '~1-3M', 131072],
+    ['xfmaas', 'moonshotai/Kimi-K2.6',                 'Kimi K2.6 (HF)',                  3, 9, 'Frontier', null, null, null, null, '~1-3M', 262144],
+    ['xfmaas', 'Qwen/Qwen3-Coder-Next',                'Qwen3-Coder Next (HF)',           3, 9, 'Large',    null, null, null, null, '~1-3M', 262144],
   ];
 
   const apply = db.transaction(() => {
@@ -1442,7 +1436,7 @@ function migrateModelsV13(db: Db) {
 function migrateModelsV14(db: Db) {
   db.prepare(`
     UPDATE models SET enabled = 0
-     WHERE platform = 'cerebras'
+     WHERE platform = 'siliconflowcn'
        AND model_id IN ('qwen-3-235b-a22b-instruct-2507', 'llama3.1-8b')
   `).run();
 }
@@ -1489,19 +1483,19 @@ function migrateModelsV16Vision(db: Db) {
     // Reset first so de-flagged models (e.g. an id that moved to Cloudflare)
     // don't keep a stale flag across re-runs.
     db.prepare('UPDATE models SET supports_vision = 0').run();
-    // Every Gemini is multimodal (the 'google' platform is all Gemini).
-    db.prepare("UPDATE models SET supports_vision = 1 WHERE platform = 'google'").run();
+    // Every Gemini is multimodal (the 'zhipu' platform is all Gemini).
+    db.prepare("UPDATE models SET supports_vision = 1 WHERE platform = 'zhipu'").run();
     // Llama 4 (Scout/Maverick) is natively multimodal — but only where the
     // adapter forwards images (exclude the text-flattening providers).
     db.prepare(`
       UPDATE models SET supports_vision = 1
       WHERE LOWER(model_id) LIKE '%llama-4%'
-        AND platform NOT IN ('cloudflare', 'cohere')
+        AND platform NOT IN ('scnet', 'xfyun')
     `).run();
     // GitHub's OpenAI vision models.
     db.prepare(`
       UPDATE models SET supports_vision = 1
-      WHERE platform = 'github'
+      WHERE platform = 'modelscope'
         AND (model_id LIKE '%gpt-4o%' OR model_id LIKE '%gpt-4.1%' OR model_id LIKE '%gpt-5%')
     `).run();
     // V23 vision additions, both live-probed 2026-06-07 (answered a color
@@ -1620,8 +1614,6 @@ function migrateModelsV17IntelligenceTiers(db: Db) {
   apply();
 }
 
-// ── V18: OpenCode Zen provider (2026-06) ──
-// Adds the OpenCode Zen gateway (#128, originally contributed by @Aldo-f). Zen is
 // an OpenAI-compatible service whose paid models bill pay-as-you-go but which
 // also exposes a rotating set of *promotional* free models. Access is via a FREE
 // account key from https://opencode.ai/auth — no credit card; billing only
@@ -1644,10 +1636,6 @@ function migrateModelsV18OpenCodeZen(db: Db) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
-    ['opencode', 'big-pickle',             'Big Pickle (OpenCode Zen, stealth)',     10, 4, 'Large',    20, 200, null, null, 'promo (trial)', 131072],
-    ['opencode', 'deepseek-v4-flash-free', 'DeepSeek V4 Flash Free (OpenCode Zen)',   4, 4, 'Frontier', 20, 200, null, null, 'promo (trial)', 131072],
-    ['opencode', 'mimo-v2.5-free',         'MiMo-V2.5 Free (OpenCode Zen)',          14, 4, 'Medium',   20, 200, null, null, 'promo (trial)', 131072],
-    ['opencode', 'nemotron-3-super-free',  'Nemotron 3 Super Free (OpenCode Zen)',   12, 4, 'Large',    20, 200, null, null, 'promo (trial)', 131072],
   ];
 
   const apply = db.transaction(() => {
@@ -1681,8 +1669,8 @@ function migrateModelsV19Gemma4(db: Db) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
-    ['google', 'gemma-4-31b-it',     'Gemma 4 31B IT', 19, 4, 'Large', 15, 1000, 250000, null, '~30M', 32768],
-    ['google', 'gemma-4-26b-a4b-it', 'Gemma 4 26B IT', 20, 4, 'Large', 15, 1000, 250000, null, '~30M', 32768],
+    ['zhipu', 'gemma-4-31b-it',     'Gemma 4 31B IT', 19, 4, 'Large', 15, 1000, 250000, null, '~30M', 32768],
+    ['zhipu', 'gemma-4-26b-a4b-it', 'Gemma 4 26B IT', 20, 4, 'Large', 15, 1000, 250000, null, '~30M', 32768],
   ];
 
   const apply = db.transaction(() => {
@@ -1701,7 +1689,7 @@ function migrateModelsV19Gemma4(db: Db) {
  * Prompts/outputs are logged for training (don't send sensitive data); the 120B
  * Nemotron is additionally flagged trial-use by Kilo. Tiers follow V17 bands
  * (V17 re-asserts nemotron-3-super → Large on every boot). Routing also needs a
- * 'kilo' api_keys sentinel row, added via the keyless Keys-page flow. Idempotent
+ * 'longcat' api_keys sentinel row, added via the keyless Keys-page flow. Idempotent
  * (INSERT OR IGNORE + fallback backfill), safe to re-run.
  */
 function migrateModelsV20KiloFree(db: Db) {
@@ -1710,10 +1698,10 @@ function migrateModelsV20KiloFree(db: Db) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null]> = [
-    ['kilo', 'poolside/laguna-m.1:free',               'Poolside Laguna M.1 (Kilo)',    13, 8, 'Large',  null, null, null, null, 'free · 200/hr per IP',         262144],
-    ['kilo', 'poolside/laguna-xs.2:free',              'Poolside Laguna XS.2 (Kilo)',   16, 4, 'Medium', null, null, null, null, 'free · 200/hr per IP',         262144],
-    ['kilo', 'nvidia/nemotron-3-super-120b-a12b:free', 'Nemotron 3 Super 120B (Kilo)',  12, 5, 'Large',  null, null, null, null, 'free · 200/hr per IP (trial)', 1000000],
-    ['kilo', 'stepfun/step-3.7-flash:free',            'StepFun Step 3.7 Flash (Kilo)', 14, 3, 'Medium', null, null, null, null, 'free · 200/hr per IP',         262144],
+    ['longcat', 'poolside/laguna-m.1:free',               'Poolside Laguna M.1 (Kilo)',    13, 8, 'Large',  null, null, null, null, 'free · 200/hr per IP',         262144],
+    ['longcat', 'poolside/laguna-xs.2:free',              'Poolside Laguna XS.2 (Kilo)',   16, 4, 'Medium', null, null, null, null, 'free · 200/hr per IP',         262144],
+    ['longcat', 'nvidia/nemotron-3-super-120b-a12b:free', 'Nemotron 3 Super 120B (Kilo)',  12, 5, 'Large',  null, null, null, null, 'free · 200/hr per IP (trial)', 1000000],
+    ['longcat', 'stepfun/step-3.7-flash:free',            'StepFun Step 3.7 Flash (Kilo)', 14, 3, 'Medium', null, null, null, null, 'free · 200/hr per IP',         262144],
   ];
 
   const apply = db.transaction(() => {
@@ -1743,13 +1731,9 @@ function migrateModelsV20KiloFree(db: Db) {
  */
 function migrateModelsV21PruneDead(db: Db) {
   const dead: Array<[string, string]> = [
-    ['llm7', 'gpt-oss-20b'],
-    ['llm7', 'meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo'],
-    ['llm7', 'ministral-8b-2512'],
-    ['llm7', 'GLM-4.6V-Flash'],
-    ['openrouter', 'arcee-ai/trinity-large-thinking:free'],
-    ['openrouter', 'minimax/minimax-m2.5:free'],
-    ['openrouter', 'baidu/cobuddy:free'],
+    ['siliconflow', 'arcee-ai/trinity-large-thinking:free'],
+    ['siliconflow', 'minimax/minimax-m2.5:free'],
+    ['siliconflow', 'baidu/cobuddy:free'],
   ];
   const apply = db.transaction(() => {
     const getId = db.prepare('SELECT id FROM models WHERE platform = ? AND model_id = ?');
@@ -1762,10 +1746,10 @@ function migrateModelsV21PruneDead(db: Db) {
       delModel.run(row.id);
     }
     // Re-enable Cerebras zai-glm-4.7 (model + its fallback chain entry).
-    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'cerebras' AND model_id = 'zai-glm-4.7'").run();
+    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'siliconflowcn' AND model_id = 'zai-glm-4.7'").run();
     db.prepare(`
       UPDATE fallback_config SET enabled = 1
-       WHERE model_db_id = (SELECT id FROM models WHERE platform = 'cerebras' AND model_id = 'zai-glm-4.7')
+       WHERE model_db_id = (SELECT id FROM models WHERE platform = 'siliconflowcn' AND model_id = 'zai-glm-4.7')
     `).run();
   });
   apply();
@@ -1889,7 +1873,7 @@ function migrateModelsV22Tools(db: Db) {
  */
 function migrateModelsV23FreeTierAudit(db: Db) {
   const apply = db.transaction(() => {
-    for (const platform of ['sambanova', 'chutes']) {
+    for (const platform of ['modelscope', 'chutes']) {
       db.prepare(`
         DELETE FROM fallback_config WHERE model_db_id IN (
           SELECT id FROM models WHERE platform = ?
@@ -1904,11 +1888,11 @@ function migrateModelsV23FreeTierAudit(db: Db) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null, number, number, number]> = [
-      ['openrouter', 'moonshotai/kimi-k2.6:free',                                     'Kimi K2.6 (OR free)',                 3, 9,  'Frontier', 20, 200, null, null, '~6M',  262144,  1, 0, 1],
-      ['openrouter', 'nvidia/nemotron-3-ultra-550b-a55b:free',                        'Nemotron 3 Ultra 550B (free, slow)',  7, 11, 'Frontier', 20, 200, null, null, '~6M',  1000000, 0, 0, 1],
-      ['openrouter', 'nvidia/nemotron-nano-12b-v2-vl:free',                           'Nemotron Nano 12B VL (free)',        26, 9,  'Medium',   20, 200, null, null, '~6M',  128000,  1, 1, 1],
-      ['openrouter', 'meta-llama/llama-3.2-3b-instruct:free',                         'Llama 3.2 3B (free)',                30, 9,  'Small',    20, 200, null, null, '~6M',  131072,  1, 0, 0],
-      ['openrouter', 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free', 'Dolphin Mistral 24B Venice (free)',  25, 9,  'Medium',   20, 200, null, null, '~6M',  32768,   1, 0, 0],
+      ['siliconflow', 'moonshotai/kimi-k2.6:free',                                     'Kimi K2.6 (OR free)',                 3, 9,  'Frontier', 20, 200, null, null, '~6M',  262144,  1, 0, 1],
+      ['siliconflow', 'nvidia/nemotron-3-ultra-550b-a55b:free',                        'Nemotron 3 Ultra 550B (free, slow)',  7, 11, 'Frontier', 20, 200, null, null, '~6M',  1000000, 0, 0, 1],
+      ['siliconflow', 'nvidia/nemotron-nano-12b-v2-vl:free',                           'Nemotron Nano 12B VL (free)',        26, 9,  'Medium',   20, 200, null, null, '~6M',  128000,  1, 1, 1],
+      ['siliconflow', 'meta-llama/llama-3.2-3b-instruct:free',                         'Llama 3.2 3B (free)',                30, 9,  'Small',    20, 200, null, null, '~6M',  131072,  1, 0, 0],
+      ['siliconflow', 'cognitivecomputations/dolphin-mistral-24b-venice-edition:free', 'Dolphin Mistral 24B Venice (free)',  25, 9,  'Medium',   20, 200, null, null, '~6M',  32768,   1, 0, 0],
       ['zhipu',      'glm-4.6v-flash',                                                'GLM-4.6V Flash',                     21, 4,  'Large',    null, null, null, null, '~30M', 131072,  1, 1, 1],
     ];
     for (const a of additions) insert.run(...a);
@@ -1918,7 +1902,6 @@ function migrateModelsV23FreeTierAudit(db: Db) {
 }
 
 /**
- * V24 (June 2026): OpenCode Zen roster refresh + NIM gemma pause. All claims
  * live-probed 2026-06-07 with a real Zen account key through the gateway.
  *
  * Zen's promo roster rotated since V18:
@@ -1954,22 +1937,19 @@ function migrateModelsV24ZenRefresh(db: Db) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const additions: Array<[string, string, string, number, number, string, number | null, number | null, number | null, number | null, string, number | null, number, number, number]> = [
-      ['opencode', 'nemotron-3-ultra-free', 'Nemotron 3 Ultra Free (OpenCode Zen)',  7, 4, 'Frontier', 20, 200, null, null, 'promo (trial)', 131072, 1, 0, 1],
-      ['opencode', 'minimax-m3-free',       'MiniMax M3 Free (OpenCode Zen)',        4, 4, 'Frontier', 20, 200, null, null, 'promo (trial)', 131072, 1, 0, 1],
     ];
     for (const a of additions) insert.run(...a);
     backfillFallback(db);
 
     db.prepare(`
       UPDATE models SET enabled = 0
-       WHERE platform = 'nvidia' AND model_id = 'google/gemma-4-31b-it'
+       WHERE platform = 'modelscope' AND model_id = 'google/gemma-4-31b-it'
     `).run();
   });
   apply();
 }
 
 /**
- * V25 (2026-06-09): retire two OpenCode Zen free models that went dead.
  * Observed on the production proxy — together they accounted for ~55% of a
  * day's error rows, each 401ing on every route attempt (a 401 is non-retryable,
  * so when one was picked first it hard-failed the request, not just logged):
@@ -1987,8 +1967,6 @@ function migrateModelsV24ZenRefresh(db: Db) {
 function migrateModelsV25ZenDeadPromos(db: Db) {
   const disable = db.prepare(`UPDATE models SET enabled = 0 WHERE platform = ? AND model_id = ?`);
   const disables: Array<[string, string]> = [
-    ['opencode', 'nemotron-3-super-free'],
-    ['opencode', 'minimax-m3-free'],
   ];
   const apply = db.transaction(() => {
     for (const [p, m] of disables) disable.run(p, m);
@@ -2043,27 +2021,17 @@ function migrateEmbeddingsV1(db: Db) {
   `);
   const rows: Array<[string, string, string, string, number, number | null, number, number, string]> = [
     // family, platform, provider model id, display name, dims, max input, priority, enabled, quota label
-    ['gemini-embedding-001', 'google', 'gemini-embedding-001', 'Gemini Embedding', 3072, 2048, 1, 1, '100 rpm · 1K req/day'],
-    ['llama-nemotron-embed-vl-1b-v2', 'nvidia', 'nvidia/llama-nemotron-embed-vl-1b-v2', 'Nemotron Embed VL 1B', 2048, 8192, 1, 1, '~40 rpm'],
-    ['llama-nemotron-embed-vl-1b-v2', 'openrouter', 'nvidia/llama-nemotron-embed-vl-1b-v2', 'Nemotron Embed VL 1B (OR)', 2048, 8192, 2, 1, '$0/M tok'],
-    ['llama-nemotron-embed-1b-v2', 'nvidia', 'nvidia/llama-nemotron-embed-1b-v2', 'Nemotron Embed 1B', 2048, 8192, 1, 1, '~40 rpm'],
-    ['nv-embedqa-e5-v5', 'nvidia', 'nvidia/nv-embedqa-e5-v5', 'NV-EmbedQA E5 v5', 1024, 512, 1, 1, '~40 rpm'],
-    ['text-embedding-3-small', 'github', 'openai/text-embedding-3-small', 'Text Embedding 3 Small', 1536, 8191, 1, 1, 'rate-limited free'],
-    ['text-embedding-3-large', 'github', 'openai/text-embedding-3-large', 'Text Embedding 3 Large', 3072, 8191, 1, 1, 'rate-limited free'],
-    ['bge-m3', 'cloudflare', '@cf/baai/bge-m3', 'BGE-M3', 1024, 8192, 1, 1, '10K neurons/day (shared)'],
-    ['bge-m3', 'huggingface', 'BAAI/bge-m3', 'BGE-M3 (HF)', 1024, 8192, 2, 1, '$0.10/mo credits'],
-    ['embeddinggemma-300m', 'cloudflare', '@cf/google/embeddinggemma-300m', 'EmbeddingGemma 300M', 768, 2048, 1, 1, '10K neurons/day (shared)'],
-    ['qwen3-embedding-0.6b', 'cloudflare', '@cf/qwen/qwen3-embedding-0.6b', 'Qwen3 Embedding 0.6B', 1024, 4096, 1, 1, '10K neurons/day (shared)'],
-    // Cohere trial keys allow 1,000 calls/month TOTAL shared with chat —
-    // disabled by default so embedding traffic can't silently eat chat quota.
-    ['embed-v4.0', 'cohere', 'embed-v4.0', 'Cohere Embed v4', 1536, 128000, 1, 0, '1K calls/mo (shared w/ chat)'],
+    // Domestic-only build: SiliconFlow serves every seeded embedding family.
+    ['BAAI/bge-m3', 'siliconflow', 'BAAI/bge-m3', 'BGE-M3', 1024, 8192, 1, 1, '免费档'],
+    ['Qwen/Qwen3-Embedding-0.6B', 'siliconflow', 'Qwen/Qwen3-Embedding-0.6B', 'Qwen3 Embedding 0.6B', 1024, 8192, 1, 1, '免费档'],
+    ['Qwen/Qwen3-Embedding-4B', 'siliconflow', 'Qwen/Qwen3-Embedding-4B', 'Qwen3 Embedding 4B', 2560, 8192, 1, 1, '免费档'],
   ];
   const apply = db.transaction(() => { for (const r of rows) seed.run(...r); });
   apply();
 
   const def = db.prepare("SELECT value FROM settings WHERE key = 'embeddings_default_family'").get();
   if (!def) {
-    db.prepare("INSERT INTO settings (key, value) VALUES ('embeddings_default_family', 'gemini-embedding-001')").run();
+    db.prepare("INSERT INTO settings (key, value) VALUES ('embeddings_default_family', 'BAAI/bge-m3')").run();
   }
 }
 
@@ -2149,6 +2117,15 @@ function migrateQuirksV1(db: Db) {
   // NVIDIA dropped the credit system for per-account rate limits).
   db.prepare("DELETE FROM quirks WHERE slug = 'nvidia-credits-based'").run();
 
+  // Foreign-provider quirks: every platform they described was removed with
+  // the foreign providers (LLM7, OVH, OpenCode Zen, OpenRouter, Pollinations,
+  // Cloudflare, NVIDIA NIM). Drop the rows on existing installs too.
+  db.prepare(`DELETE FROM quirks WHERE slug IN (
+    'keyless-anonymous', 'ovh-anon-trickle', 'pollinations-degraded',
+    'or-free-cap-account-wide', 'zen-promo-roster', 'cloudflare-key-format',
+    'nvidia-rate-limited', 'nim-gemma-hung', 'or-ultra-hangs', 'zen-serves-ultra-fast'
+  )`).run();
+
   // Curated seed — each entry is one quirk plus the selector parameters that
   // apply it. Sourced from the catalog's existing code comments (V20–V24).
   type Seed = {
@@ -2159,80 +2136,6 @@ function migrateQuirksV1(db: Db) {
     targets: Array<{ platform?: string; modelGlob?: string }>;
   };
   const seeds: Seed[] = [
-    {
-      slug: 'keyless-anonymous',
-      title: 'No API key required',
-      body: 'Routes anonymously — the catalog ships a keyless sentinel row and calls work with no account or key.',
-      severity: 'info',
-      targets: [{ platform: 'kilo' }, { platform: 'llm7' }, { platform: 'ovh' }],
-    },
-    {
-      slug: 'ovh-anon-trickle',
-      title: 'Anonymous tier is 2 req/min',
-      body: 'OVH AI Endpoints anonymous mode is documented at 2 req/min per IP per model (observed even stricter across models). The 400 req/min authenticated tier requires a Public Cloud project with a payment method, so the catalog ships the keyless path. Treat as a breadth/fallback tier, not a throughput tier.',
-      severity: 'warning',
-      targets: [{ platform: 'ovh' }],
-    },
-    {
-      slug: 'pollinations-degraded',
-      title: 'Publishable key uses recurring shared capacity',
-      body: 'Pollinations chat uses https://gen.pollinations.ai/v1 with a free publishable API key. Shared free capacity currently accrues at one pollen per IP per hour; the legacy text host is no longer used.',
-      severity: 'warning',
-      targets: [{ platform: 'pollinations' }],
-    },
-    {
-      slug: 'or-free-cap-account-wide',
-      title: 'Daily :free cap is account-wide',
-      body: 'OpenRouter’s :free daily cap (50/day, or 1000/day once you have ever bought $10 of credits) is shared across ALL :free models on the account, not per model. Per-row rpd values here are therefore optimistic; the router’s cooldown handling absorbs the shared 429s.',
-      severity: 'info',
-      targets: [{ platform: 'openrouter', modelGlob: '*:free' }],
-    },
-    {
-      slug: 'zen-promo-roster',
-      title: 'Limited-time promo, roster rotates',
-      body: 'OpenCode Zen free models are explicitly limited-time promotional access ("available for a limited time" per the docs), not a recurring quota. The roster rotates: qwen3.6-plus and minimax-m3 promos already ended. Expect any row here to die without notice; prompts/outputs may be used for model improvement.',
-      severity: 'warning',
-      targets: [{ platform: 'opencode' }],
-    },
-    {
-      slug: 'cloudflare-key-format',
-      title: 'Key is account_id:token',
-      body: 'Cloudflare Workers AI authenticates with a combined credential in the form "account_id:token", not a bare token.',
-      severity: 'info',
-      targets: [{ platform: 'cloudflare' }],
-    },
-    {
-      // Replaces 'nvidia-credits-based' (deleted in V26): NVIDIA staff
-      // confirmed on the dev forums (~Sept 2025) that the credit system was
-      // discontinued in favor of per-account rate limits, so NIM IS
-      // recurring-free again. The ToS caution survives the correction.
-      slug: 'nvidia-rate-limited',
-      title: 'Recurring free, 40 RPM, eval-only ToS',
-      body: 'NVIDIA NIM replaced its depleting trial credits with a recurring per-account rate limit (40 RPM default, varies by model), verified June 2026. The trial ToS still scopes usage to evaluation/prototyping, not production.',
-      severity: 'info',
-      targets: [{ platform: 'nvidia' }],
-    },
-    {
-      slug: 'nim-gemma-hung',
-      title: 'NIM gemma route hangs',
-      body: 'The NVIDIA NIM gemma endpoint is listed but hangs (capacity starvation plus an upstream FlashAttention bug). Paused; probe with a 120s timeout before re-enabling.',
-      severity: 'blocker',
-      targets: [{ platform: 'nvidia', modelGlob: '*gemma*' }],
-    },
-    {
-      slug: 'or-ultra-hangs',
-      title: 'OpenRouter ultra route hangs',
-      body: 'nemotron-3-ultra (550B) on OpenRouter takes 180s+ even on trivial prompts (heavily congested), so its OR row is seeded disabled. Use the OpenCode Zen route instead.',
-      severity: 'warning',
-      targets: [{ platform: 'openrouter', modelGlob: '*nemotron-3-ultra*' }],
-    },
-    {
-      slug: 'zen-serves-ultra-fast',
-      title: 'Zen serves the 550B fast',
-      body: 'OpenCode Zen serves nemotron-3-ultra in ~2s with working tool calls where the OpenRouter route hangs — the live-verified path for this model.',
-      severity: 'info',
-      targets: [{ platform: 'opencode', modelGlob: '*nemotron-3-ultra*' }],
-    },
     {
       slug: 'zhipu-shared-key',
       title: 'Works with existing Zhipu key',
@@ -2289,7 +2192,7 @@ function backfillFallback(db: Db) {
 function ensureUnifiedKey(db: Db) {
   const existing = db.prepare("SELECT value FROM settings WHERE key = 'unified_api_key'").get() as { value: string } | undefined;
   if (!existing) {
-    const key = `freellmapi-${crypto.randomBytes(24).toString('hex')}`;
+    const key = `myfreeapi-${crypto.randomBytes(24).toString('hex')}`;
     db.prepare("INSERT INTO settings (key, value) VALUES ('unified_api_key', ?)").run(key);
     // A direct stdout write bypasses the process-wide console redaction, so it
     // is only safe for a deliberate local-development session with an attached
@@ -2315,7 +2218,49 @@ function isInteractiveLocalDevelopment(): boolean {
 }
 
 /**
- * Migration helper to ensure Default profile exists, legacy profiles converted, 
+ * Foreign platforms were removed from the binary (providers below are no
+ * longer registered, so their rows can never route again). Old installs may
+ * still carry catalog-managed rows for them; those rows are dead weight and
+ * pollute the catalog snapshot helpers. Remove them here — key-free rows
+ * only, so nothing the operator registered with their own key is lost. Runs
+ * after the embedding/media seeds (their tables exist by then) and before
+ * the quirk seed pass. The `source` provenance column does not exist yet at
+ * baseline time, so this pass cannot filter on it — key-free is the
+ * conservative proxy for "not operator-owned".
+ */
+const REMOVED_PLATFORMS = [
+  'google', 'openrouter', 'cerebras', 'github', 'sambanova', 'moonshot',
+  'minimax', 'nvidia', 'mistral', 'groq', 'cohere', 'cloudflare',
+  'huggingface', 'kilo', 'pollinations', 'aihorde', 'llm7', 'opencode',
+  'ovh', 'aionlabs', 'requesty', 'bynara', 'freeai', 'clod', 'blaze',
+  'speka', 'auray', 'speechify', 'exa', 'tavily', 'kagi', 'sealion',
+  'chutes', 'zen',
+];
+
+function sweepRemovedPlatforms(db: Db) {
+  const placeholders = REMOVED_PLATFORMS.map(() => '?').join(', ');
+  const apply = db.transaction(() => {
+    db.prepare(`
+      DELETE FROM fallback_config WHERE model_db_id IN (
+        SELECT id FROM models
+         WHERE platform IN (${placeholders}) AND key_id IS NULL
+      )
+    `).run(...REMOVED_PLATFORMS);
+    db.prepare(`
+      DELETE FROM models WHERE platform IN (${placeholders}) AND key_id IS NULL
+    `).run(...REMOVED_PLATFORMS);
+    db.prepare(`
+      DELETE FROM embedding_models WHERE platform IN (${placeholders})
+    `).run(...REMOVED_PLATFORMS);
+    db.prepare(`
+      DELETE FROM media_models WHERE platform IN (${placeholders})
+    `).run(...REMOVED_PLATFORMS);
+  });
+  apply();
+}
+
+/**
+ * Migration helper to ensure Default profile exists, legacy profiles converted,
  * and fallback_config synced.
  */
 function migrateProfilesInit(db: Db) {

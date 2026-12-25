@@ -47,7 +47,7 @@ describe('revocable URL-token aliases', () => {
     const key = encrypt('gsk_url_token_test');
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'url-token-test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'url-token-test', ?, ?, ?, 'healthy', 1)
     `).run(key.encrypted, key.iv, key.authTag);
   });
 
@@ -62,7 +62,7 @@ describe('revocable URL-token aliases', () => {
 
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         return {
           ok: true,
           headers: new Headers(),

@@ -2,7 +2,7 @@
 
 # 使用 OpenID Connect (OIDC) 进行控制台单点登录
 
-FreeLLMAPI 支持为控制台启用可选的 **OpenID Connect (OIDC)** 单点登录，采用标准的 **Authorization Code + PKCE (S256)** 流程（基于 `openid-client` v6）。兼容 **Authentik**、**Authelia**、**Pocket ID**、**Keycloak** 等自托管身份提供方，也支持 **Okta**、**Microsoft Entra ID**、**Google** 等托管 IdP。
+MyFreeAPI 支持为控制台启用可选的 **OpenID Connect (OIDC)** 单点登录，采用标准的 **Authorization Code + PKCE (S256)** 流程（基于 `openid-client` v6）。兼容 **Authentik**、**Authelia**、**Pocket ID**、**Keycloak** 等自托管身份提供方，也支持 **Okta**、**Microsoft Entra ID**、**Google** 等托管 IdP。
 
 OIDC 完全是**可选功能**。未配置 `OIDC_ISSUER_URL` 与 `OIDC_CLIENT_ID` 时，本地、Docker 与桌面端安装的行为与此前完全一致，不会发起任何外部请求。
 
@@ -11,7 +11,7 @@ OIDC 完全是**可选功能**。未配置 `OIDC_ISSUER_URL` 与 `OIDC_CLIENT_ID
 ## 工作方式
 
 - **控制台登录：** 启用 OIDC 后，登录页会显示 **使用 \<提供方\> 登录** 按钮，默认与邮箱密码登录并存；若设置 `OIDC_DISABLE_PASSWORD_LOGIN=true`，则会隐藏并禁用本地密码登录。
-- **API 密钥不受影响：** OIDC 仅用于控制台登录。`/v1/*`、`/v1beta/*`、`/mcp` 与 Ollama 接口仍继续使用你的 FreeLLMAPI API 密钥鉴权。
+- **API 密钥不受影响：** OIDC 仅用于控制台登录。`/v1/*`、`/v1beta/*`、`/mcp` 与 Ollama 接口仍继续使用你的 MyFreeAPI API 密钥鉴权。
 - **默认拒绝（Fail-Closed）访问控制：** 控制台内的每个用户都拥有全部上游 API 密钥的完整管理权限。因此，除非配置了 `OIDC_ALLOWED_EMAILS` / `OIDC_ALLOWED_GROUPS`，或显式设置 `OIDC_ALLOW_ANY_USER=true`（由 IdP 侧控制应用访问权限），否则默认拒绝自动创建新账号。
 - **已有本地账号关联：** 若已存在本地控制台账号，通过 OIDC 使用相同且已验证的邮箱登录时，系统会自动关联你的 `(issuer, sub)` 身份。你可以保留密码登录作为备用，也可以用 `OIDC_DISABLE_PASSWORD_LOGIN=true` 仅允许 SSO。
 - **敏感操作（查看/导出密钥）：** 通过 OIDC 自动创建的无密码账号在查看或导出上游密钥时无法输入本地密码。弹窗会显示 **使用 \<提供方\> 重新验证** 按钮，触发一次即时 OIDC 校验（`prompt=login`、`max_age=60`），验证通过后 5 分钟内允许查看或导出密钥。
@@ -53,13 +53,13 @@ OIDC 完全是**可选功能**。未配置 `OIDC_ISSUER_URL` 与 `OIDC_CLIENT_ID
 ```json
 {
   "oidc": {
-    "issuerUrl": "https://auth.example.com/application/o/freellmapi/",
-    "clientId": "freellmapi",
+    "issuerUrl": "https://auth.example.com/application/o/myfreeapi/",
+    "clientId": "myfreeapi",
     "clientSecret": "replace-with-client-secret",
     "redirectUri": "https://llm.example.com/api/auth/oidc/callback",
     "providerName": "Authentik",
     "scopes": "openid email profile groups",
-    "allowedGroups": ["freellmapi-admins"],
+    "allowedGroups": ["myfreeapi-admins"],
     "disablePasswordLogin": true
   }
 }
@@ -72,24 +72,24 @@ OIDC 完全是**可选功能**。未配置 `OIDC_ISSUER_URL` 与 `OIDC_CLIENT_ID
 在 IdP 中注册的回调地址统一为：
 
 ```text
-https://<你的-freellmapi-域名>/api/auth/oidc/callback
+https://<你的-myfreeapi-域名>/api/auth/oidc/callback
 ```
 
 ### Authentik
 
 1. 在 Authentik 中创建 **OAuth2/OpenID Provider**（`Client type: Confidential`，`Signing Key: authentik Self-signed Certificate`，`Redirect URI: https://llm.example.com/api/auth/oidc/callback`）。
-2. 将其绑定到新的 **Application**（如 slug 为 `freellmapi`）。
-3. 配置 FreeLLMAPI：
+2. 将其绑定到新的 **Application**（如 slug 为 `myfreeapi`）。
+3. 配置 MyFreeAPI：
 
 ```env
 TRUST_PROXY=1
-OIDC_ISSUER_URL=https://auth.example.com/application/o/freellmapi/
+OIDC_ISSUER_URL=https://auth.example.com/application/o/myfreeapi/
 OIDC_CLIENT_ID=<client-id>
 OIDC_CLIENT_SECRET=<client-secret>
 OIDC_REDIRECT_URI=https://llm.example.com/api/auth/oidc/callback
 OIDC_PROVIDER_NAME=Authentik
 OIDC_SCOPES=openid email profile
-OIDC_ALLOWED_GROUPS=freellmapi-admins
+OIDC_ALLOWED_GROUPS=myfreeapi-admins
 ```
 
 *（Authentik 默认的 `profile` Scope 已包含 `groups`；若使用自定义的用户组过滤，请检查你的属性映射。）*
@@ -99,8 +99,8 @@ OIDC_ALLOWED_GROUPS=freellmapi-admins
 1. 在 Authelia 的 `configuration.yml` 中 `identity_providers.oidc.clients` 下添加客户端：
 
 ```yaml
-- client_id: freellmapi
-  client_name: FreeLLMAPI
+- client_id: myfreeapi
+  client_name: MyFreeAPI
   client_secret: '$pbkdf2-sha512$...'
   public: false
   authorization_policy: two_factor
@@ -115,12 +115,12 @@ OIDC_ALLOWED_GROUPS=freellmapi-admins
     - groups
 ```
 
-2. 配置 FreeLLMAPI：
+2. 配置 MyFreeAPI：
 
 ```env
 TRUST_PROXY=1
 OIDC_ISSUER_URL=https://auth.example.com
-OIDC_CLIENT_ID=freellmapi
+OIDC_CLIENT_ID=myfreeapi
 OIDC_CLIENT_SECRET=<明文-client-secret>
 OIDC_REDIRECT_URI=https://llm.example.com/api/auth/oidc/callback
 OIDC_PROVIDER_NAME=Authelia
@@ -133,7 +133,7 @@ OIDC_ALLOWED_GROUPS=admins
 Pocket ID 支持 Passkey 与纯 PKCE 公开客户端（无需 Client Secret）：
 
 1. 在 Pocket ID 中新建 **OIDC Client**，勾选 **Public Client (PKCE)**，回调地址填 `https://llm.example.com/api/auth/oidc/callback`。
-2. 配置 FreeLLMAPI：
+2. 配置 MyFreeAPI：
 
 ```env
 TRUST_PROXY=1
@@ -148,14 +148,14 @@ OIDC_ALLOWED_EMAILS=you@example.com
 
 1. 在目标 Realm（如 `myrealm`）中创建 **OpenID Connect** 客户端，开启 **Client authentication** 与 **Standard flow**，PKCE 方法设为 **S256**，回调地址填 `https://llm.example.com/api/auth/oidc/callback`。
 2. 如需使用 `OIDC_ALLOWED_GROUPS`，请添加 **Group Membership** 类型的客户端 Scope Mapper，Token Claim Name 设为 `groups`（若要匹配不带路径的组名，请关闭 **Full group path**）。
-3. 配置 FreeLLMAPI：
+3. 配置 MyFreeAPI：
 
 ```env
 TRUST_PROXY=1
 OIDC_ISSUER_URL=https://keycloak.example.com/realms/myrealm
-OIDC_CLIENT_ID=freellmapi
+OIDC_CLIENT_ID=myfreeapi
 OIDC_CLIENT_SECRET=<client-secret>
 OIDC_REDIRECT_URI=https://llm.example.com/api/auth/oidc/callback
 OIDC_PROVIDER_NAME=Keycloak
-OIDC_ALLOWED_GROUPS=freellmapi-admins
+OIDC_ALLOWED_GROUPS=myfreeapi-admins
 ```

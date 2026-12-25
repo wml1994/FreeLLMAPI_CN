@@ -47,7 +47,7 @@ describe('OpenAI multimodal array content', () => {
     db.prepare('DELETE FROM requests').run();
 
     const addKey = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_array_content_test',
       label: 'array-content',
     });
@@ -101,7 +101,7 @@ describe('OpenAI multimodal array content', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         // Sanity check that the array shape made it through to the upstream call.
         const body = JSON.parse(String((init as RequestInit).body));
         expect(Array.isArray(body.messages[0].content)).toBe(true);
@@ -143,7 +143,7 @@ describe('OpenAI multimodal array content', () => {
     const origFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         upstream = JSON.parse(String((init as RequestInit).body));
         return {
           ok: true,
@@ -176,7 +176,7 @@ describe('OpenAI multimodal array content', () => {
     // vision-capable model (the precheck 422s otherwise) and the adapter must
     // forward the block rather than flattening it to text.
     const routed = getDb()
-      .prepare("SELECT supports_vision FROM models WHERE platform = 'groq' AND model_id = ?")
+      .prepare("SELECT supports_vision FROM models WHERE platform = 'qiniu' AND model_id = ?")
       .get(upstream.model) as { supports_vision: number } | undefined;
     expect(routed?.supports_vision).toBe(1);
 
@@ -369,7 +369,7 @@ describe('OpenAI multimodal array content', () => {
       const origFetch = global.fetch;
       vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
         const urlStr = typeof url === 'string' ? url : url.toString();
-        if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+        if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
           const body = JSON.parse(String((init as RequestInit).body));
           // Strict upstreams reject tool_calls: null AND tool_calls: [] —
           // neither may survive normalization.

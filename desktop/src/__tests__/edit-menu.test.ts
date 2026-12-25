@@ -94,11 +94,11 @@ describe('main process wiring', () => {
 });
 
 describe('Dock icon in unpackaged runs', () => {
-  it('points npm run dev at the FreeLLMAPI icon, and leaves packaged builds alone', () => {
+  it('points npm run dev at the MyFreeAPI icon, and leaves packaged builds alone', () => {
     const icon = devDockIconPath(false, path.join(here, '../../build'));
     expect(icon).toBe(path.join(here, '../../assets/appicon_1024.png'));
     expect(fs.existsSync(icon!)).toBe(true);
-    expect(devDockIconPath(true, '/Applications/FreeLLMAPI.app/Contents/Resources/app.asar/build')).toBeNull();
+    expect(devDockIconPath(true, '/Applications/MyFreeAPI.app/Contents/Resources/app.asar/build')).toBeNull();
   });
 
   it('sets it before the Dock icon is shown', () => {

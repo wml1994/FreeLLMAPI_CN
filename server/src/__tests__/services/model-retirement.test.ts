@@ -15,7 +15,7 @@ import { applyCatalog } from '../../services/catalog-sync.js';
 // conservative end-of-life CLASSIFIER (transient 404s must never match), and a
 // corroboration threshold before the model is actually auto-disabled.
 
-const PLATFORM = 'groq';
+const PLATFORM = 'qiniu';
 const MODEL_ID = 'eol-test-model';
 
 beforeAll(() => {

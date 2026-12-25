@@ -51,7 +51,7 @@ describe('Provider error redaction', () => {
     db.prepare('DELETE FROM requests').run();
 
     const addKey = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_proxy_redaction_test_key',
       label: 'proxy-redaction',
     });
@@ -65,11 +65,11 @@ describe('Provider error redaction', () => {
   it('redacts provider secrets from proxy responses and stored analytics', async () => {
     const origFetch = global.fetch;
     const leakedKey = 'gsk_live_should_not_escape_123456789';
-    const leakedUrl = 'https://api.groq.com/openai/v1/chat/completions?api_key=sk-live-query-secret';
+    const leakedUrl = 'https://api.qnaigc.com/v1/chat/completions?api_key=sk-live-query-secret';
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return {
           ok: false,
           status: 401,
@@ -85,7 +85,7 @@ describe('Provider error redaction', () => {
     });
 
     const completion = await request(app, 'POST', '/v1/chat/completions', {
-      model: 'groq/compound-mini',
+      model: 'qiniu/compound-mini',
       messages: [{ role: 'user', content: 'hello' }],
     }, authHeaders());
 
@@ -108,7 +108,7 @@ describe('Provider error redaction', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return {
           ok: false,
           status: 400,
@@ -125,7 +125,7 @@ describe('Provider error redaction', () => {
     });
 
     const completion = await request(app, 'POST', '/v1/chat/completions', {
-      model: 'groq/compound-mini',
+      model: 'qiniu/compound-mini',
       messages: [{ role: 'user', content: 'hello' }],
     }, authHeaders());
 

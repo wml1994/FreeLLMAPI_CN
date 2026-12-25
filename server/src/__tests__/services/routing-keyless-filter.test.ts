@@ -62,11 +62,11 @@ describe('keyless-platform prefilter', () => {
     db.prepare('DELETE FROM api_keys').run();
 
     // google is keyed; cohere and mistral are in the catalog with no key at all.
-    insertModel('google', 'gemini-1.5-pro', 1);
-    insertModel('cohere', 'command-r', 2);
-    insertModel('mistral', 'mistral-small', 3);
+    insertModel('zhipu', 'gemini-1.5-pro', 1);
+    insertModel('xfyun', 'command-r', 2);
+    insertModel('volcengine', 'mistral-small', 3);
     db.prepare(
-      "INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('google', 'Key A', 'enc', 'iv', 'tag', 'healthy', 1)"
+      "INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('zhipu', 'Key A', 'enc', 'iv', 'tag', 'healthy', 1)"
     ).run();
 
     vi.clearAllMocks();
@@ -124,7 +124,7 @@ describe('keyless-platform prefilter', () => {
     } catch (e) {
       err = e;
     }
-    expect(err.diagnostics.some((d: string) => d.includes('cohere/command-r'))).toBe(true);
+    expect(err.diagnostics.some((d: string) => d.includes('xfyun/command-r'))).toBe(true);
     expect(err.message).toContain('1 no usable key configured');
     // mistral stays filtered; only cohere was exempted.
     expect(err.message).toContain('1 model skipped: no key configured for their platform.');

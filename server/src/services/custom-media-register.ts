@@ -9,21 +9,13 @@ import { endpointScopeOfKey } from '../lib/endpoint-scope.js';
 // through the SAME upsert, exactly like custom-model-register.ts does for chat
 // models. This used to live inline in routes/media.ts.
 
-// 'search' registers a custom web search relay speaking Tavily's wire shape at
-// POST {base_url}/search (#1174); services/search.ts routes it first.
-// 'decision' registers a custom decision endpoint speaking the proposed
-// generic contract at POST {base_url}/decide (#1777), or System One at
-// POST {base_url}/systemone (#2148); services/decision.ts routes it.
-export type CustomMediaModality = 'image' | 'audio' | 'transcription' | 'search' | 'decision';
+export type CustomMediaModality = 'image' | 'audio' | 'transcription';
 
 export interface CustomMediaEntry {
   modelId: string;
   displayName: string | null;
   modality: CustomMediaModality;
   quotaLabel?: string;
-  /** Decision rows only (#2148). Undefined keeps a stored format; a new row
-   *  without one is 'decide' (stored NULL, read as 'decide'). */
-  decisionFormat?: 'decide' | 'systemone';
 }
 
 export interface RegisteredCustomMediaModel {
@@ -47,8 +39,6 @@ export function registerCustomMediaModel(
   const endpointScope = endpointScopeOfKey(db, keyId);
   const modelId = entry.modelId;
   const quotaLabel = entry.quotaLabel?.trim() || 'custom endpoint';
-  const isDecision = entry.modality === 'decision';
-  const decisionFormat = isDecision ? entry.decisionFormat ?? null : null;
 
   const existingModel = db.prepare(`
     SELECT id, modality, priority, key_id
@@ -73,17 +63,16 @@ export function registerCustomMediaModel(
              enabled = 1,
              quota_label = ?,
              key_id = ?,
-             source = 'user',
-             decision_format = CASE WHEN ? = 1 THEN COALESCE(?, decision_format) ELSE NULL END
+             source = 'user'
        WHERE id = ?
-    `).run(entry.displayName, entry.modality, priority, quotaLabel, bindKeyId, isDecision ? 1 : 0, decisionFormat, existingModel.id);
+    `).run(entry.displayName, entry.modality, priority, quotaLabel, bindKeyId, existingModel.id);
     return { modelDbId: existingModel.id, model: modelId, modality: entry.modality, created: false };
   }
 
   const model = db.prepare(`
     INSERT INTO media_models
-      (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id, endpoint_scope, source, decision_format)
-    VALUES ('custom', ?, ?, ?, ?, 1, ?, ?, ?, 'user', ?)
-  `).run(modelId, entry.displayName ?? modelId, entry.modality, priority, quotaLabel, bindKeyId, endpointScope, decisionFormat);
+      (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id, endpoint_scope, source)
+    VALUES ('custom', ?, ?, ?, ?, 1, ?, ?, ?, 'user')
+  `).run(modelId, entry.displayName ?? modelId, entry.modality, priority, quotaLabel, bindKeyId, endpointScope);
   return { modelDbId: Number(model.lastInsertRowid), model: modelId, modality: entry.modality, created: true };
 }

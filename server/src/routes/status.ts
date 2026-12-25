@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import type { Platform } from '@freellmapi/shared/types.js';
+import type { Platform } from '@myfreeapi/shared/types.js';
 import { getDb, getUnifiedApiKey, isKeyStoreDecryptable } from '../db/index.js';
 import { isEncryptionKeyInitialized } from '../lib/crypto.js';
-import { extractApiToken, timingSafeStringEqual } from './proxy.js';
+import { extractApiToken, timingSafeStringEqual } from '../lib/system-prompt.js';
 import { getProvider } from '../providers/index.js';
 import { hasUsableKeyForModel, routableKeyIdsForModel } from '../services/router.js';
 import { getSoonestCooldownExpiry } from '../services/ratelimit.js';

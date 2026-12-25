@@ -15,6 +15,6 @@
 | **在途窗口（In-flight window）** | 并发请求去重窗口 —— **不**为幂等去重（`95bc46f`，`services/idempotency.ts:16-20`）—— 使用相同 `Idempotency-Key` 的并发重试可能产生竞态。 |
 | **TRUST_PROXY** | 环境变量（`.env.example:446-455`，`lib/config.ts:117-135`），转发给 Express `trust proxy`，以便分析/限流通过 `X-Forwarded-For`/`Proto` 看到真实客户端 IP。默认 `false`（不信任伪造）。 |
 | **`FREEAPI_SHOT`** | 桌面端截图模式标志，位于 `desktop/src/main.ts`。 |
-| **`freellmapi-…`** | 统一 API 密钥的前缀（`db/index.ts`），客户端在 `/v1` 路由上以 `Authorization: Bearer` 发送。 |
+| **`myfreeapi-…`** | 统一 API 密钥的前缀（`db/index.ts`），客户端在 `/v1` 路由上以 `Authorization: Bearer` 发送。 |
 
 另见：[架构](../architecture/OVERVIEW.md)、[路由与老虎机评分](../architecture/01-routing-and-bandit-scoring.md)、[额度与冷却引擎](../architecture/02-quota-and-cooldown-engine.md)。

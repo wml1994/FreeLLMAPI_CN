@@ -1,36 +1,36 @@
 <div align="center">
 
-# FreeLLMAPI
+# MyFreeAPI
 
 **무료 LLM 제공자 87곳의 모델 엔드포인트 1,313개를 OpenAI 호환 API 하나로 이용하세요. 무료 플랜을 합치면 월 101억 토큰입니다.**
 
-FreeLLMAPI는 여러 제공자의 무료 플랜을 하나의 `/v1` API로 묶습니다. OpenAI 호환 채팅, 임베딩, 이미지, 오디오 엔드포인트를 직접 등록할 수도 있습니다. 라우터가 요청에 맞는 모델을 고릅니다. 제공자 한도에 걸리면 다음 후보를 시도합니다. API 키는 암호화해 저장하고, 무료 한도를 넘지 않도록 키별 사용량을 추적합니다.
+MyFreeAPI는 여러 제공자의 무료 플랜을 하나의 `/v1` API로 묶습니다. OpenAI 호환 채팅, 임베딩, 이미지, 오디오 엔드포인트를 직접 등록할 수도 있습니다. 라우터가 요청에 맞는 모델을 고릅니다. 제공자 한도에 걸리면 다음 후보를 시도합니다. API 키는 암호화해 저장하고, 무료 한도를 넘지 않도록 키별 사용량을 추적합니다.
 
-[![CI](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml/badge.svg)](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml)
-[![GitHub 스타](https://img.shields.io/github/stars/tashfeenahmed/freellmapi?style=flat&logo=github&color=yellow)](https://github.com/tashfeenahmed/freellmapi/stargazers)
+[![CI](https://github.com/tashfeenahmed/myfreeapi/actions/workflows/ci.yml/badge.svg)](https://github.com/tashfeenahmed/myfreeapi/actions/workflows/ci.yml)
+[![GitHub 스타](https://img.shields.io/github/stars/tashfeenahmed/myfreeapi?style=flat&logo=github&color=yellow)](https://github.com/tashfeenahmed/myfreeapi/stargazers)
 [![MIT 라이선스](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![PR 환영](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#기여하기)
-[![Docker 이미지](https://img.shields.io/badge/ghcr.io-freellmapi-2496ED?logo=docker&logoColor=white)](https://github.com/tashfeenahmed/freellmapi/pkgs/container/freellmapi)
-[![DeepWiki에 질문하기](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/tashfeenahmed/freellmapi)
+[![Docker 이미지](https://img.shields.io/badge/ghcr.io-myfreeapi-2496ED?logo=docker&logoColor=white)](https://github.com/tashfeenahmed/myfreeapi/pkgs/container/myfreeapi)
+[![DeepWiki에 질문하기](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/tashfeenahmed/myfreeapi)
 
-모델 계열 736개와 무료 엔드포인트 1,313개가 담긴 전체 카탈로그를 둘러보세요. **[freellmapi.co](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)**
+모델 계열 736개와 무료 엔드포인트 1,313개가 담긴 전체 카탈로그를 둘러보세요. **[myfreeapi.co](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)**
 
 [English](README.md) · [简体中文](README.zh-cn.md) · [العربية](README.ar.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [廣東話](README.zh-HK.md) · **한국어** · [O'zbekcha](README.uz.md) · [Беларуская](README.be.md)
 
 <p align="center">
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="macOS용 다운로드"></a>
+  <a href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="macOS용 다운로드"></a>
   <a href="https://apps.microsoft.com/detail/9PBN6G8K2B7F"><img src="repo-assets/badges/microsoft-store.svg" height="48" alt="Microsoft Store에서 받기"></a>
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Windows용 다운로드"></a>
+  <a href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Windows용 다운로드"></a>
   <a href="docs/en/install/01-install.md#docker-compose"><img src="repo-assets/badges/docker.svg" height="48" alt="Docker로 직접 호스팅"></a>
-  <a href="https://play.google.com/store/apps/details?id=co.freellmapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Google Play에서 받기"></a>
+  <a href="https://play.google.com/store/apps/details?id=co.myfreeapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Google Play에서 받기"></a>
   <a href="https://apps.apple.com/app/id6804648934"><img src="repo-assets/badges/app-store.svg" height="48" alt="App Store에서 다운로드"></a>
 </p>
 
-![FreeLLMAPI 대시보드의 모델 페이지와 월간 토큰 한도](repo-assets/github-hero.png)
+![MyFreeAPI 대시보드의 모델 페이지와 월간 토큰 한도](repo-assets/github-hero.png)
 
 라우터는 서명된 피드에서 모델 카탈로그를 자동으로 갱신합니다. 무료 모델 추가, 할당량 변경, 호환성 수정 사항은 `git pull` 없이 반영됩니다. 무료 버전에는 월간 스냅샷을 통해 새 모델이 30일 뒤에 반영되고, 프리미엄 버전에는 피드에 올라온 날 반영됩니다.
 
-**[실시간 카탈로그 이용하기](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_top#pricing)** (연 19달러, 언제든 해지 가능)
+**[실시간 카탈로그 이용하기](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_top#pricing)** (연 19달러, 언제든 해지 가능)
 
 </div>
 
@@ -64,9 +64,9 @@ FreeLLMAPI는 여러 제공자의 무료 플랜을 하나의 `/v1` API로 묶습
 
 주요 AI 제공자들은 한 달에 수백만 토큰이나 하루에 수천 건의 요청을 무료로 제공합니다. 하나씩 쓰면 금방 한도에 닿지만, 모아 보면 **월 약 101억 토큰**을 쓸 수 있습니다. 작고 빠른 모델부터 성능이 좋은 모델까지 **모델 계열 736개와 제공자별 엔드포인트 1,313개**를 대상으로 합니다.
 
-이걸 직접 연동하려면 87곳의 SDK와 요청 한도, 오류 처리 방식에 맞춰야 합니다. FreeLLMAPI에는 제공자 키를 등록하고 기존 OpenAI 클라이언트 라이브러리를 로컬 서버에 연결하면 됩니다. 어느 제공자에 요청을 보낼지는 라우터가 알아서 정합니다.
+이걸 직접 연동하려면 87곳의 SDK와 요청 한도, 오류 처리 방식에 맞춰야 합니다. MyFreeAPI에는 제공자 키를 등록하고 기존 OpenAI 클라이언트 라이브러리를 로컬 서버에 연결하면 됩니다. 어느 제공자에 요청을 보낼지는 라우터가 알아서 정합니다.
 
-무료 플랜은 수시로 바뀝니다. 새 모델이 나오기도 하고, 쓰던 모델이나 할당량이 예고 없이 바뀌기도 합니다. 라우터가 freellmapi.co에서 서명된 카탈로그를 받아 오므로 `git pull`을 하지 않아도 변경 사항을 따라갈 수 있습니다. 반영 시점은 아래 프리미엄 항목에 정리했습니다. [freellmapi.co](https://freellmapi.co) · [프리미엄과 실시간 카탈로그](#프리미엄과-실시간-카탈로그)
+무료 플랜은 수시로 바뀝니다. 새 모델이 나오기도 하고, 쓰던 모델이나 할당량이 예고 없이 바뀌기도 합니다. 라우터가 myfreeapi.co에서 서명된 카탈로그를 받아 오므로 `git pull`을 하지 않아도 변경 사항을 따라갈 수 있습니다. 반영 시점은 아래 프리미엄 항목에 정리했습니다. [myfreeapi.co](https://myfreeapi.co) · [프리미엄과 실시간 카탈로그](#프리미엄과-실시간-카탈로그)
 
 ![87개 제공자의 무료 플랜을 합쳐 월 약 101억 토큰](repo-assets/free-tier.png)
 
@@ -104,7 +104,7 @@ FreeLLMAPI는 여러 제공자의 무료 플랜을 하나의 `/v1` API로 묶습
 
 **Keys**(한국어 화면에서는 **열쇠**)에서 **사용자 지정 제공자**를 추가할 수 있습니다. llama.cpp, LM Studio, vLLM, 로컬 Ollama, 원격 게이트웨이 등 OpenAI 호환 엔드포인트가 있다면 채팅, 임베딩, 이미지, 오디오 모델을 연결할 수 있습니다.
 
-최신 모델 목록과 모델별 사용 한도, 컨텍스트 창 크기, 무료 토큰 수를 확인할 수 있습니다. **[freellmapi.co/models](https://freellmapi.co/models.html)**
+최신 모델 목록과 모델별 사용 한도, 컨텍스트 창 크기, 무료 토큰 수를 확인할 수 있습니다. **[myfreeapi.co/models](https://myfreeapi.co/models.html)**
 
 <a name="compatible-clis--coding-agents"></a>
 
@@ -133,7 +133,7 @@ FreeLLMAPI는 여러 제공자의 무료 플랜을 하나의 `/v1` API로 묶습
 대부분의 에이전트는 명령 한 줄로 설정할 수 있습니다. 설정 명령은 현재 카탈로그를 읽고, 기존 설정 파일을 백업한 뒤 필요한 내용을 추가합니다.
 
 ```bash
-npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
+npx myfreeapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 ```
 
 **[지원 에이전트 전체 목록과 설정 명령](docs/en/clients/02-supported-agents.md)** · [도구별 설정, MCP 서버, URL 토큰](docs/en/clients/01-agent-clients.md)
@@ -150,7 +150,7 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 
 ## 주요 기능
 
-![FreeLLMAPI 주요 기능](repo-assets/features.png)
+![MyFreeAPI 주요 기능](repo-assets/features.png)
 
 - **OpenAI 호환 API.** `/v1/chat/completions`, `/v1/responses`(Codex CLI), `/v1/completions`(코드 편집기의 인라인 자동 완성), `/v1/images/generations`, `/v1/videos/generations`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/embeddings`, `/v1/models`를 지원합니다. 공식 SDK와 OpenAI 호환 클라이언트에서 스트리밍과 일반 응답을 쓸 수 있습니다. [API 레퍼런스](docs/en/api/01-rest-api.md)
 - **Anthropic Messages API.** `/v1/messages`는 같은 라우터를 거치면서 Anthropic의 요청과 응답 형식을 따릅니다. **Claude Code**와 공식 Anthropic SDK에서도 등록한 무료 모델을 쓸 수 있습니다. [Anthropic 클라이언트 연결](docs/en/api/01-rest-api.md#anthropic--claude-clients)
@@ -161,10 +161,10 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 - **라우팅 전략 7가지.** 모델별 속도, 성능, 안정성 점수에 따라 체인 순서를 정합니다. 429나 5xx 응답이 오면 해당 키에 재시도 대기 시간을 두고, 키를 교체하며 다음 모델을 시도합니다. [라우팅 동작](docs/en/architecture/00-high-level-index.md#how-it-works)
 - **모델 통합과 프로필.** 여러 곳에서 제공하는 같은 모델은 목록에 하나로 표시하며, 실패하면 같은 그룹 안에서 다른 제공자를 시도합니다. 코딩용이나 이미지 입력용처럼 이름을 붙인 폴백 체인은 대시보드에서 바꾸거나 요청마다 `auto:<profile>`로 지정할 수 있습니다. 기존 사용자 지정 체인의 이름은 체인 관리자에서 바꿀 수 있습니다.
 - **키별 사용량 추적.** `(platform, model, key)` 조합별로 분당·일일 요청 수(RPM/RPD)와 토큰 수(TPM/TPD)를 집계합니다. 제공자가 알려 주는 한도를 반영해 어느 한도도 넘지 않도록 라우팅합니다.
-- **자동 카탈로그 갱신.** freellmapi.co의 서명된 카탈로그를 하루 두 번 동기화해 모델 추가, 할당량 변경, 제공자별 호환성 수정 사항을 반영합니다. 무료 버전에서는 실시간 피드에 올라온 모델을 30일 뒤 월간 스냅샷에서 받고, 프리미엄에서는 당일 받습니다. [프리미엄](#프리미엄과-실시간-카탈로그)
+- **자동 카탈로그 갱신.** myfreeapi.co의 서명된 카탈로그를 하루 두 번 동기화해 모델 추가, 할당량 변경, 제공자별 호환성 수정 사항을 반영합니다. 무료 버전에서는 실시간 피드에 올라온 모델을 30일 뒤 월간 스냅샷에서 받고, 프리미엄에서는 당일 받습니다. [프리미엄](#프리미엄과-실시간-카탈로그)
 - **대화 중 모델 유지 및 컨텍스트 전달.** 한 대화에서는 30분 동안 같은 모델을 씁니다. 대화 중간에 모델을 바꿔야 할 때는 이전 내용을 짧게 정리해 넘길 수 있습니다. [컨텍스트 전달](docs/en/clients/01-agent-clients.md#context-handoff)
 - **프롬프트 압축.** 기능을 켜면 공통 요청 처리 단계에서 캐시 조회와 라우팅에 앞서 중복 프롬프트를 걷어 내고, 도구 출력을 걸러 내고, 반복되는 JSON과 오래된 대화 컨텍스트를 줄입니다. 압축에 실패하면 원래 요청을 그대로 처리합니다. [프롬프트 압축 방식](docs/en/compression/01-compression-pipeline.md)
-- **키 암호화와 통합 토큰.** 제공자 키는 AES-256-GCM으로 암호화해 SQLite에 저장하고 요청을 처리할 때 메모리에서 복호화합니다. 클라이언트 앱에는 통합 Bearer 토큰 `freellmapi-…` 하나만 넣으면 됩니다.
+- **키 암호화와 통합 토큰.** 제공자 키는 AES-256-GCM으로 암호화해 SQLite에 저장하고 요청을 처리할 때 메모리에서 복호화합니다. 클라이언트 앱에는 통합 Bearer 토큰 `myfreeapi-…` 하나만 넣으면 됩니다.
 - **관리 대시보드와 분석.** React 대시보드에 로그인하면 키와 체인 순서를 관리하고 놀이터에서 모델을 시험해 볼 수 있습니다. 분석 페이지에는 24시간부터 90일까지의 p50·p95 응답 시간과 첫 토큰 응답 시간(TTFT)이 표시됩니다. 라이트·다크 테마와 60개 언어를 지원합니다. [지원 언어](#지원-언어)
 - **MCP 서버와 대화형 API 문서.** ChatGPT를 비롯한 MCP 클라이언트는 `/mcp`에서 추론 요청을 보내고, 사용 가능한 모델과 제공자 상태, 사용량, 캐시, 라우팅 정보를 조회하고, 라우팅 전략을 관리할 수 있습니다. `/v1/docs`에는 별도 의존성 없이 열리는 OpenAPI 뷰어가 있습니다. [ChatGPT와 코딩 에이전트 연결](docs/en/clients/01-agent-clients.md#mcp-server)
 - **운영 편의 기능.** 선택적으로 켤 수 있는 응답 캐시, 암호화된 DB 백업, 정기 키 상태 확인, 키 일괄 가져오기·내보내기, 선언형 시작 설정을 제공합니다. [설치 및 배포](docs/en/install/01-install.md)
@@ -176,19 +176,19 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 
 ## 빠른 시작
 
-**설치 명령 한 줄.** Docker가 필요합니다. 스크립트는 `~/freellmapi`를 만들고 암호화 키를 생성한 다음, 이미지를 받아 컨테이너를 시작합니다.
+**설치 명령 한 줄.** Docker가 필요합니다. 스크립트는 `~/myfreeapi`를 만들고 암호화 키를 생성한 다음, 이미지를 받아 컨테이너를 시작합니다.
 
 ```bash
-curl -fsSL https://freellmapi.co/install.sh | bash
+curl -fsSL https://myfreeapi.co/install.sh | bash
 ```
 
-실행 전에 내용을 확인하려면 설치 스크립트를 먼저 열어 보세요. 다시 실행해도 `.env`와 암호화 키는 그대로 두고 컨테이너만 `:latest`로 갱신합니다. [설치 스크립트](https://freellmapi.co/install.sh)
+실행 전에 내용을 확인하려면 설치 스크립트를 먼저 열어 보세요. 다시 실행해도 `.env`와 암호화 키는 그대로 두고 컨테이너만 `:latest`로 갱신합니다. [설치 스크립트](https://myfreeapi.co/install.sh)
 
 <http://localhost:3001>에 접속해 **열쇠(Keys)** 페이지에 제공자 키를 추가하세요. **폴백 체인**에서 모델 순서를 바꿀 수 있습니다. OpenAI SDK에는 **열쇠** 페이지 상단의 통합 API 키를 복사해 넣으세요.
 
-처음 접속하면 대시보드 계정을 만듭니다. 기본 설치는 포트를 이 컴퓨터(`127.0.0.1`)에만 공개하므로, 이 컴퓨터의 브라우저에서는 코드 없이 계정을 만들 수 있습니다. 포트를 LAN에 열었거나(`HOST_BIND=0.0.0.0`), `docker run`만 사용하거나, 앞에 리버스 프록시가 있으면 화면에서 일회용 설정 코드를 입력하라고 합니다. 서버는 시작할 때 이 코드를 로그에 남깁니다. `docker compose logs freellmapi`로 확인하세요. 이전에 설치했다면 예전 `docker-compose.yml`을 업데이트하기 전까지 코드를 요구합니다.
+처음 접속하면 대시보드 계정을 만듭니다. 기본 설치는 포트를 이 컴퓨터(`127.0.0.1`)에만 공개하므로, 이 컴퓨터의 브라우저에서는 코드 없이 계정을 만들 수 있습니다. 포트를 LAN에 열었거나(`HOST_BIND=0.0.0.0`), `docker run`만 사용하거나, 앞에 리버스 프록시가 있으면 화면에서 일회용 설정 코드를 입력하라고 합니다. 서버는 시작할 때 이 코드를 로그에 남깁니다. `docker compose logs myfreeapi`로 확인하세요. 이전에 설치했다면 예전 `docker-compose.yml`을 업데이트하기 전까지 코드를 요구합니다.
 
-Windows에서는 Microsoft Store 앱으로 시작하는 게 가장 쉽습니다. 서명된 앱이라 Smart App Control에 막히지 않고 자동으로 업데이트됩니다. GitHub Releases에 있는 `.exe`는 같은 앱의 서명 없는 설치 파일입니다. Android에서는 실험 단계인 Termux 설치를 써 볼 수 있습니다. **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** · [GitHub Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest) · [Termux 설치 안내](docs/en/install/02-android-termux.md)
+Windows에서는 Microsoft Store 앱으로 시작하는 게 가장 쉽습니다. 서명된 앱이라 Smart App Control에 막히지 않고 자동으로 업데이트됩니다. GitHub Releases에 있는 `.exe`는 같은 앱의 서명 없는 설치 파일입니다. Android에서는 실험 단계인 Termux 설치를 써 볼 수 있습니다. **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** · [GitHub Releases](https://github.com/tashfeenahmed/myfreeapi/releases/latest) · [Termux 설치 안내](docs/en/install/02-android-termux.md)
 
 Docker Compose, 로컬 개발, 선언형 시작 설정, 프로덕션 빌드, LAN 접속, 백업은 설치 문서에 정리되어 있습니다. **[설치 및 배포](docs/en/install/01-install.md)**
 
@@ -198,11 +198,11 @@ Docker Compose, 로컬 개발, 선언형 시작 설정, 프로덕션 빌드, LAN
 
 `desktop/`에는 메뉴 막대나 시스템 트레이에서 실행하는 네이티브 앱이 있습니다. 라우터와 대시보드가 모두 로컬에서 돌고, 트레이 아이콘을 누르면 실시간 요청 통계가 담긴 반투명 팝업이 열립니다. [데스크톱 앱 소스](./desktop)
 
-![FreeLLMAPI 데스크톱 앱](repo-assets/desktop.png)
+![MyFreeAPI 데스크톱 앱](repo-assets/desktop.png)
 
-GitHub 릴리스마다 macOS용 `.dmg`와 Windows용 `.exe`가 올라옵니다. Windows에서는 Smart App Control을 통과하고 자동 업데이트도 되는 Microsoft Store 버전을 권장합니다. 트레이 팝업에서 통합 API 키를 복사하면 바로 쓸 수 있습니다. 계정이나 비밀번호 설정은 필요 없습니다. **[릴리스에서 다운로드](https://github.com/tashfeenahmed/freellmapi/releases/latest)** · **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** · [소스에서 빌드하는 방법과 데이터 저장 위치](docs/en/install/01-install.md#desktop-app)
+GitHub 릴리스마다 macOS용 `.dmg`와 Windows용 `.exe`가 올라옵니다. Windows에서는 Smart App Control을 통과하고 자동 업데이트도 되는 Microsoft Store 버전을 권장합니다. 트레이 팝업에서 통합 API 키를 복사하면 바로 쓸 수 있습니다. 계정이나 비밀번호 설정은 필요 없습니다. **[릴리스에서 다운로드](https://github.com/tashfeenahmed/myfreeapi/releases/latest)** · **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** · [소스에서 빌드하는 방법과 데이터 저장 위치](docs/en/install/01-install.md#desktop-app)
 
-**Store 없이 Windows에 설치하기:** Store에서 설치가 안 되면("문제가 발생했습니다" 등) [최신 릴리스](https://github.com/tashfeenahmed/freellmapi/releases/latest)에서 `FreeLLMAPI-Setup-<version>.exe`(설치 파일, 자동 업데이트) 또는 `FreeLLMAPI-<version>-win.zip`(포터블: 압축을 풀고 `FreeLLMAPI.exe` 실행)을 받으세요. 둘 다 서명되지 않았으므로 SmartScreen에 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요. Smart App Control은 앱별 예외가 없으니, 막히면 Store 버전이나 [Docker](docs/en/install/01-install.md#docker-compose)를 쓰세요.
+**Store 없이 Windows에 설치하기:** Store에서 설치가 안 되면("문제가 발생했습니다" 등) [최신 릴리스](https://github.com/tashfeenahmed/myfreeapi/releases/latest)에서 `MyFreeAPI-Setup-<version>.exe`(설치 파일, 자동 업데이트) 또는 `MyFreeAPI-<version>-win.zip`(포터블: 압축을 풀고 `MyFreeAPI.exe` 실행)을 받으세요. 둘 다 서명되지 않았으므로 SmartScreen에 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요. Smart App Control은 앱별 예외가 없으니, 막히면 Store 버전이나 [Docker](docs/en/install/01-install.md#docker-compose)를 쓰세요.
 
 macOS 12 Monterey 이상에서는 **arm64(Apple Silicon)**와 **x64(Intel)** 중 Mac에 맞는 버전을 고르세요. 두 버전 모두 ZIP 파일로도 받을 수 있습니다.
 
@@ -210,13 +210,13 @@ macOS 12 Monterey 이상에서는 **arm64(Apple Silicon)**와 **x64(Intel)** 중
 
 ## OpenAI 호환 클라이언트 연결
 
-OpenAI 호환 기본 URL을 지정할 수 있는 클라이언트라면 `http://localhost:3001/v1`과 대시보드의 통합 API 키로 연결할 수 있습니다. 설정을 생성하는 모든 명령은 `--dry-run`을 지원합니다. `npx freellmapi launch`(Claude Code)와 `launch-codex`(Codex)를 쓰면 설정 파일에 인증 정보를 남기지 않습니다. 라우터는 MCP 서버로도 동작해, 에이전트가 작업 중에 모델 목록과 라우팅 정보를 조회할 수 있습니다.
+OpenAI 호환 기본 URL을 지정할 수 있는 클라이언트라면 `http://localhost:3001/v1`과 대시보드의 통합 API 키로 연결할 수 있습니다. 설정을 생성하는 모든 명령은 `--dry-run`을 지원합니다. `npx myfreeapi launch`(Claude Code)와 `launch-codex`(Codex)를 쓰면 설정 파일에 인증 정보를 남기지 않습니다. 라우터는 MCP 서버로도 동작해, 에이전트가 작업 중에 모델 목록과 라우팅 정보를 조회할 수 있습니다.
 
-**ChatGPT**는 비공개 Secure MCP Tunnel로 같은 로컬 라우터에 연결합니다. MCP 도구 `ask_freellmapi`는 ChatGPT의 요청을 `/v1/chat/completions`로 보내고, 답변과 함께 실제 사용한 모델, 폴백, 캐시, 실행, 토큰 정보를 돌려줍니다. 기본 URL과 Bearer 인증은 터널 클라이언트에서 설정합니다. 기본 모델은 `MCP_INFERENCE_DEFAULT_MODEL`로 지정하며, 값을 비워 두면 `auto`를 씁니다. Git 저장소나 MCP URL에 키를 넣지 마세요. **[ChatGPT 연결 방법](docs/en/clients/01-agent-clients.md#chatgpt-private-secure-mcp-tunnel)**
+**ChatGPT**는 비공개 Secure MCP Tunnel로 같은 로컬 라우터에 연결합니다. MCP 도구 `ask_myfreeapi`는 ChatGPT의 요청을 `/v1/chat/completions`로 보내고, 답변과 함께 실제 사용한 모델, 폴백, 캐시, 실행, 토큰 정보를 돌려줍니다. 기본 URL과 Bearer 인증은 터널 클라이언트에서 설정합니다. 기본 모델은 `MCP_INFERENCE_DEFAULT_MODEL`로 지정하며, 값을 비워 두면 `auto`를 씁니다. Git 저장소나 MCP URL에 키를 넣지 마세요. **[ChatGPT 연결 방법](docs/en/clients/01-agent-clients.md#chatgpt-private-secure-mcp-tunnel)**
 
-터미널에서 제공자 키를 관리하려면 `FREELLMAPI_DASHBOARD_TOKEN` 또는 `--token`으로 대시보드 세션 토큰을 전달하고 `npx freellmapi keys add|list|remove|test <platform>`을 사용하세요. `keys test`는 저장된 키가 아직 유효한지 다시 확인합니다. [CLI의 제공자 키 관리](cli/README.md#provider-keys)
+터미널에서 제공자 키를 관리하려면 `MYFREEAPI_DASHBOARD_TOKEN` 또는 `--token`으로 대시보드 세션 토큰을 전달하고 `npx myfreeapi keys add|list|remove|test <platform>`을 사용하세요. `keys test`는 저장된 키가 아직 유효한지 다시 확인합니다. [CLI의 제공자 키 관리](cli/README.md#provider-keys)
 
-FreeLLMAPI는 한 사람이 자기 기기에서 쓰는 것을 전제로 설계했습니다. 제공자 키는 로컬 SQLite 데이터베이스에 암호화해 저장합니다. 요청은 사용자 기기에서 활성화된 제공자에게 바로 보냅니다.
+MyFreeAPI는 한 사람이 자기 기기에서 쓰는 것을 전제로 설계했습니다. 제공자 키는 로컬 SQLite 데이터베이스에 암호화해 저장합니다. 요청은 사용자 기기에서 활성화된 제공자에게 바로 보냅니다.
 
 <a name="languages"></a>
 
@@ -236,19 +236,19 @@ FreeLLMAPI는 한 사람이 자기 기기에서 쓰는 것을 전제로 설계�
 
 ## 프리미엄과 실시간 카탈로그
 
-라우터는 하루 두 번 서명된 모델 카탈로그를 받아 새 모델, 할당량 변경, 제공자별 호환성 수정 사항을 로컬 DB에 반영합니다. 모델을 켜고 끈 설정과 사용자 지정 제공자는 그대로 유지됩니다. 카탈로그를 내려받을 때마다 미리 지정된 Ed25519 공개 키로 서명을 검증한 뒤 적용합니다. [freellmapi.co](https://freellmapi.co)
+라우터는 하루 두 번 서명된 모델 카탈로그를 받아 새 모델, 할당량 변경, 제공자별 호환성 수정 사항을 로컬 DB에 반영합니다. 모델을 켜고 끈 설정과 사용자 지정 제공자는 그대로 유지됩니다. 카탈로그를 내려받을 때마다 미리 지정된 Ed25519 공개 키로 서명을 검증한 뒤 적용합니다. [myfreeapi.co](https://myfreeapi.co)
 
-카탈로그에는 현재 **제공자 87곳**, **모델 계열 736개**, **제공자별 무료 모델 엔드포인트 1,313개**가 등록되어 있습니다. 종류별로는 채팅 1,137개, 이미지 29개, 오디오 41개, 임베딩 68개, 음성 전사 19개, 영상 6개, 의사결정 13개입니다. 등록된 무료 한도를 모두 더하면 **월 약 101억 토큰**입니다. **[전체 모델 목록](https://freellmapi.co/models.html)**
+카탈로그에는 현재 **제공자 87곳**, **모델 계열 736개**, **제공자별 무료 모델 엔드포인트 1,313개**가 등록되어 있습니다. 종류별로는 채팅 1,137개, 이미지 29개, 오디오 41개, 임베딩 68개, 음성 전사 19개, 영상 6개, 의사결정 13개입니다. 등록된 무료 한도를 모두 더하면 **월 약 101억 토큰**입니다. **[전체 모델 목록](https://myfreeapi.co/models.html)**
 
 무료 버전도 같은 서명된 카탈로그를 월간 스냅샷으로 받습니다. 새 모델이 실시간 피드에 올라오면 30일 뒤 스냅샷에 들어갑니다. 현재 두 카탈로그의 차이는 모델 약 303개입니다. 차이는 반영 시점뿐입니다. 무료 버전에서도 라우터의 모든 기능을 기간 제한 없이 쓸 수 있습니다.
 
 프리미엄을 쓰면 직접 운영하는 모든 라우터가 실시간 카탈로그를 받습니다. 제공자가 성능 좋은 무료 모델을 내놓거나, 할당량을 낮추거나, API 형식을 바꿔 기존 연동에 문제가 생겨도 카탈로그 수정본이 올라오는 날 바로 받습니다.
 
-**[실시간 카탈로그 이용하기](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_bottom#pricing)**
+**[실시간 카탈로그 이용하기](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_bottom#pricing)**
 
 - 연 19달러 또는 평생 이용권 49달러(1회 결제)입니다. Stripe로 결제하며, 구독은 언제든 직접 해지할 수 있습니다.
 - 데스크톱, 홈랩, Raspberry Pi 등 직접 운영하는 모든 라우터에 `fla_` 키 하나를 쓸 수 있습니다.
-- 대시보드의 **프리미엄** 메뉴에서 활성화하세요. 구독 해지와 결제 관리는 웹에서 직접 할 수 있습니다. [구독 관리](https://freellmapi.co/manage)
+- 대시보드의 **프리미엄** 메뉴에서 활성화하세요. 구독 해지와 결제 관리는 웹에서 직접 할 수 있습니다. [구독 관리](https://myfreeapi.co/manage)
 - 라우터는 앞으로도 MIT 라이선스로 무료 제공됩니다. 프리미엄 요금에는 실시간 피드만 포함되며, 수익은 매일 모델을 테스트하고 카탈로그를 관리하는 데 쓰입니다.
 
 프리미엄을 이용해도 라우터는 전부 직접 호스팅합니다. 카탈로그 서버로 프롬프트, 모델 응답, 제공자 키를 보내지 않습니다.
@@ -262,7 +262,7 @@ from openai import OpenAI
 
 client = OpenAI(
     base_url="http://localhost:3001/v1",
-    api_key="freellmapi-your-unified-key",
+    api_key="myfreeapi-your-unified-key",
 )
 
 response = client.chat.completions.with_raw_response.create(
@@ -318,11 +318,11 @@ API 문서에는 스트리밍, `auto:*` 라우팅 전략, 도구 호출, 이미�
 
 **비밀번호가 필요한가요?** 데스크톱 앱은 내부에서 관리하는 로컬 계정으로 자동 로그인합니다. 트레이 아이콘에서 **Open Dashboard**를 누르거나 같은 컴퓨터의 브라우저에서 대시보드(예: <http://127.0.0.1:31415>)를 열면 됩니다. LAN으로 다른 기기에서 접속하면 로그인 화면이 나옵니다. Docker, 한 줄 설치 명령, `npm run dev`로 서버를 띄운 경우에는 이메일과 비밀번호를 사용합니다.
 
-**서버 설치 후 비밀번호를 잊었어요.** 로그인 화면에서 **비밀번호를 잊으셨나요?**를 누르세요. 재설정 링크를 이메일로 보내는 대신 일회용 코드를 서버 로그에 남깁니다. `docker compose logs -f freellmapi`를 실행하거나 서버를 띄운 터미널 또는 데스크톱 앱 로그에서 코드를 찾아 재설정 화면에 입력하세요. 코드는 15분 동안 유효합니다.
+**서버 설치 후 비밀번호를 잊었어요.** 로그인 화면에서 **비밀번호를 잊으셨나요?**를 누르세요. 재설정 링크를 이메일로 보내는 대신 일회용 코드를 서버 로그에 남깁니다. `docker compose logs -f myfreeapi`를 실행하거나 서버를 띄운 터미널 또는 데스크톱 앱 로그에서 코드를 찾아 재설정 화면에 입력하세요. 코드는 15분 동안 유효합니다.
 
 **로그는 어디서 보나요?** Docker는 컨테이너 로그, 소스에서 실행한 서버는 터미널, 데스크톱 앱은 `<data dir>/logs/freeapi.log`에서 확인하세요. 데스크톱 앱에서는 트레이 메뉴의 **Open Logs Folder**를 누르면 로그 폴더가 열립니다.
 
-**어떻게 삭제하나요?** macOS에서는 앱을 휴지통에 넣고, Windows에서는 **설정 → 앱**에서 제거하세요. Docker는 `docker compose down -v`를 실행합니다. 설치 방식에 따라 `%APPDATA%\FreeLLMAPI\`, `~/Library/Application Support/FreeLLMAPI/`, `~/.config/FreeLLMAPI/`에 남은 데이터 폴더도 직접 삭제하세요. 앱을 제거해도 이 폴더는 자동으로 지워지지 않습니다.
+**어떻게 삭제하나요?** macOS에서는 앱을 휴지통에 넣고, Windows에서는 **설정 → 앱**에서 제거하세요. Docker는 `docker compose down -v`를 실행합니다. 설치 방식에 따라 `%APPDATA%\MyFreeAPI\`, `~/Library/Application Support/MyFreeAPI/`, `~/.config/MyFreeAPI/`에 남은 데이터 폴더도 직접 삭제하세요. 앱을 제거해도 이 폴더는 자동으로 지워지지 않습니다.
 
 설치 방식별 자세한 설명은 설치 문서에 있습니다. **[비밀번호, 로그, 제거 방법](docs/en/install/01-install.md#faq-passwords-logs-uninstall)**
 
@@ -560,7 +560,7 @@ API 문서에는 스트리밍, `auto:*` 라우팅 전략, 도구 호출, 이미�
 
 ## 면책 조항
 
-**이 프로젝트는 개인 실험과 학습용입니다.** 무료 플랜은 프로토타입을 시험하기 위한 용도입니다. 실제 서비스 운영에 필요한 안정성과 지원은 보장되지 않습니다. FreeLLMAPI로 제품을 만들었다면 출시 전에 유료 API로 바꾸세요. 이 프로젝트를 통해 요청을 보내더라도 각 제공자에 가입할 때 동의한 약관이 그대로 적용됩니다. 약관을 지킬 책임은 사용자에게 있습니다.
+**이 프로젝트는 개인 실험과 학습용입니다.** 무료 플랜은 프로토타입을 시험하기 위한 용도입니다. 실제 서비스 운영에 필요한 안정성과 지원은 보장되지 않습니다. MyFreeAPI로 제품을 만들었다면 출시 전에 유료 API로 바꾸세요. 이 프로젝트를 통해 요청을 보내더라도 각 제공자에 가입할 때 동의한 약관이 그대로 적용됩니다. 약관을 지킬 책임은 사용자에게 있습니다.
 
 개인용 단일 사용자 프록시에 각 제공자의 이용약관이 어떻게 적용되는지 2026년 5월에 제공자별로 검토했습니다. [이용약관 검토 결과](docs/en/architecture/00-high-level-index.md#terms-of-service-review)
 

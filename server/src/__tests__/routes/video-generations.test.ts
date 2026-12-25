@@ -33,12 +33,12 @@ describe('POST /v1/videos/generations', () => {
     const { encrypted, iv, authTag } = encrypt('sk_pollinations_video_test');
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('pollinations', 'video test', ?, ?, ?, 'healthy', 1)
+      VALUES ('teleai', 'video test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
     getDb().prepare(`
       INSERT INTO media_models
         (platform, model_id, display_name, modality, priority, enabled, quota_label)
-      VALUES ('pollinations', 'nova-reel', 'Nova Reel', 'video', 0, 1, 'Recurring daily Pollen refill')
+      VALUES ('teleai', 'nova-reel', 'Nova Reel', 'video', 0, 1, 'Recurring daily Pollen refill')
     `).run();
   });
 
@@ -54,7 +54,7 @@ describe('POST /v1/videos/generations', () => {
 
   it('returns the completed MP4 and routing headers', async () => {
     globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
-      if (String(input).startsWith('https://gen.pollinations.ai/video/')) {
+      if (String(input).startsWith('https://api-maas.teleai.com.cn/video/')) {
         return new Response(Buffer.from('VIDEO'), {
           status: 200,
           headers: { 'content-type': 'video/mp4' },
@@ -71,7 +71,7 @@ describe('POST /v1/videos/generations', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('video/mp4');
-    expect(response.headers.get('x-provider')).toBe('pollinations');
+    expect(response.headers.get('x-provider')).toBe('teleai');
     expect(response.headers.get('x-model')).toBe('nova-reel');
     expect(bytes.toString()).toBe('VIDEO');
   });

@@ -1,5 +1,4 @@
 import { getDb } from '../db/index.js';
-import { endpoints, megaRankId, parseMegaRanks } from '../providers/daily-gateways.js';
 import { decrypt } from '../lib/crypto.js';
 import { parseRetryAfterMs } from '../providers/base.js';
 import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
@@ -9,8 +8,8 @@ import { markKeyHealthyFromRequest } from './health.js';
 import { getClientContext } from '../lib/client-context.js';
 import { proxyFetch } from '../lib/proxy.js';
 
-// Default reranking uses Cohere and operator-provided Jina-compatible endpoints.
-// MegaNova is separate: its named ranker must be enabled in the user's catalog.
+// Reranking uses SiliconFlow's bge rankers plus operator-provided
+// Jina-compatible custom endpoints.
 
 export interface RerankResult {
   platform: string;
@@ -42,20 +41,17 @@ interface RerankCandidate {
 /** The model a candidate actually calls for a requested model (same resolution
  *  as callProvider), so the scope gate checks the id the key really serves. */
 function effectiveModel(cand: Pick<RerankCandidate, 'platform'>, model?: string): string {
-  return model || (cand.platform === 'cohere' ? 'rerank-v3.5' : 'rerank');
+  return model || (cand.platform === 'siliconflow' ? 'BAAI/bge-reranker-v2-m3' : 'rerank');
 }
 
 const FETCH_TIMEOUT_MS = 30_000;
 const MAX_DOCUMENTS = 100;
 
 function candidates(model?: string): RerankCandidate[] {
-  // MegaNova is explicit-only and must be present in this client's signed catalog.
-  const predicate = model === megaRankId
-    ? "platform = 'meganova' AND EXISTS (SELECT 1 FROM media_models WHERE platform='meganova' AND model_id=? AND modality='decision' AND enabled=1 AND source='catalog')"
-    : "platform IN ('cohere', 'custom')";
+  const predicate = "platform IN ('siliconflow', 'custom')";
   const rows = getDb().prepare(
     "SELECT id, platform, base_url, encrypted_key, iv, auth_tag, model_scope_json FROM api_keys WHERE enabled = 1 AND status IN ('healthy', 'unknown') AND " + predicate + " ORDER BY platform, created_at",
-  ).all(...(model === megaRankId ? [model] : [])) as { id: number; platform: string; base_url: string | null; encrypted_key: string; iv: string; auth_tag: string; model_scope_json: string | null }[];
+  ).all() as { id: number; platform: string; base_url: string | null; encrypted_key: string; iv: string; auth_tag: string; model_scope_json: string | null }[];
   const out: RerankCandidate[] = [];
   for (const row of rows) {
     if (row.platform === 'custom' && !row.base_url) continue;
@@ -98,27 +94,21 @@ function logRerankRequest(cand: { platform: string }, keyId: number, modelId: st
 async function callProvider(cand: RerankCandidate, model: string | undefined, query: string,
   documents: string[], topN: number): Promise<{ modelId: string; results: RerankResult['results'] }> {
   // Never send a built-in provider credential to a custom base URL.
-  const url = cand.platform === 'cohere'
-    ? 'https://api.cohere.com/v2/rerank'
-    : cand.platform === 'meganova' ? endpoints.meganova + '/rerank' : `${cand.baseUrl!.replace(/\/$/, '')}/rerank`;
+  const url = cand.platform === 'siliconflow'
+    ? 'https://api.siliconflow.com/v1/rerank'
+    : `${cand.baseUrl!.replace(/\/$/, '')}/rerank`;
   const modelId = model
-    || (cand.platform === 'cohere' ? 'rerank-v3.5' : 'rerank');
+    || (cand.platform === 'siliconflow' ? 'BAAI/bge-reranker-v2-m3' : 'rerank');
   // proxyFetch, like every other inference path (#1879): for a custom base URL
   // it re-checks the address on every request and refuses redirects, so a
   // stored base URL cannot send the bearer key to a metadata or internal
   // address. It also applies the configured outbound proxy.
   const res = await proxyFetch(url, {
-    method: 'POST', ...(cand.platform === 'meganova' ? {redirect:'error' as const} : {}),
+    method: 'POST',
     headers: { Authorization: `Bearer ${cand.key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: modelId, query, documents, top_n: topN }),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   }, cand.platform, 'unknown', FETCH_TIMEOUT_MS);
-  if (cand.platform === 'meganova') {
-    if (!res.ok) {await res.body?.cancel(); throw new RerankError('MegaNova rerank HTTP '+res.status,res.status);}
-    const ranks=parseMegaRanks(await res.json(),documents.length);
-    if (!ranks) throw new RerankError('Invalid MegaNova ranking',502);
-    return {modelId, results:ranks.slice(0,topN).map(r=>({...r,document:documents[r.index]!}))};
-  }
   if (!res.ok) throw await upstreamError(res);
   const body = await res.json() as { results?: { index?: number; relevance_score?: number; document?: { text?: string } | string }[] };
   if (!Array.isArray(body.results)) throw new RerankError('upstream returned malformed rerank results', 502);
@@ -145,7 +135,7 @@ export async function runRerank(model: string | undefined, query: string, docume
   // pretending the providers were tried and failed (502).
   const chain = candidates(model).filter(c => scopeAllows(c.scope, effectiveModel(c, model)));
   if (chain.length === 0) {
-    throw new RerankError(model === megaRankId ? 'MegaNova reranker is unavailable in this catalog or has no usable key.' : 'No rerank-capable key configured. Add a Cohere key or a custom rerank endpoint.', 503);
+    throw new RerankError('No rerank-capable key configured. Add a SiliconFlow key or a custom rerank endpoint.', 503);
   }
   const n = topN ?? documents.length;
   // Rough token estimate (query + documents, ~4 chars/token), the heuristic
@@ -174,7 +164,7 @@ export async function runRerank(model: string | undefined, query: string, docume
       return { platform: cand.platform, modelId: out.modelId, results: out.results };
     } catch (err: any) {
       lastError = err instanceof RerankError ? err : new RerankError(String(err?.message ?? err), 502);
-      logRerankRequest(cand, cand.id, model ?? (cand.platform === 'cohere' ? 'rerank-v3.5' : 'rerank'),
+      logRerankRequest(cand, cand.id, model ?? effectiveModel(cand, model),
         'error', 0, Date.now() - started, lastError.message.slice(0, 300));
     } finally {
       reservation.release();

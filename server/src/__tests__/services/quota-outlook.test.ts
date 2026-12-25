@@ -6,16 +6,18 @@ import { getQuotaStateForKeys, recordQuotaObservation, recordQuotaObservationsFr
 
 const NOW = Date.parse('2026-09-14T20:00:00Z');
 function signal(overrides: Partial<{ platform: string; pool: string; key: number; limit: number | null; remaining: number | null; reset: string | null; observed: string; metric: string; confidence: number }> = {}) {
-  const row = { platform: 'groq', pool: 'groq::account', key: 1, limit: 250, remaining: 35,
+  const row = { platform: 'qiniu', pool: 'qiniu::account', key: 1, limit: 250, remaining: 35,
     reset: '2026-09-15T00:00:00Z', observed: '2026-09-14 19:59:00', metric: 'requests', confidence: 1, ...overrides };
   getDb().prepare(`INSERT INTO provider_quota_state
     (platform,key_id,quota_pool_key,metric,limit_value,remaining_value,reset_at,observed_at,updated_at,confidence)
     VALUES (?,?,?,?,?,?,?,?,?,?)`).run(row.platform,row.key,row.pool,row.metric,row.limit,row.remaining,row.reset,row.observed,row.observed,row.confidence);
 }
-function traffic(count: number, key = 1, platform = 'groq', model = 'llama') {
+function traffic(count: number, key = 1, platform = 'qiniu', model = '') {
+  // An empty model_id makes inferPoolForPlatform yield the '<platform>::account'
+  // pool the assertions below reference.
   const insert = getDb().prepare(`INSERT INTO requests(platform,model_id,key_id,status,input_tokens,output_tokens,latency_ms,created_at)
     VALUES (?,?,?,'success',10,5,100,'2026-09-14 19:59:00')`);
-  for (let i = 0; i < count; i++) insert.run(platform,model,key);
+  for (let i = 0; i < count; i++) insert.run(platform, model, key);
 }
 beforeEach(() => {
   process.env.ENCRYPTION_KEY = '0'.repeat(64);
@@ -98,14 +100,18 @@ describe('dashboard quota outlook', () => {
 
 
 it('records usage independently for a provider with no quota readings or request limits', () => {
-  traffic(2,1,'kilo','free-model');
+  traffic(2,1,'longcat','free-model');
   expect(getQuotaOutlook()).toMatchObject({observationWindowMinutes:10,minimumRequests:3,pools:[{
-    platform:'kilo',recentRequestCount:2,ratePerMin:0.2,remaining:null,limit:null,
+    platform:'longcat',recentRequestCount:2,ratePerMin:0.2,remaining:null,limit:null,
     estimatedExhaustionAt:null,status:'unknown',unavailableReason:'quota_not_reported',
   }]});
-  traffic(8,1,'kilo','another-model');
-  expect(getQuotaOutlook().pools).toHaveLength(1);
-  expect(getQuotaOutlook().pools[0]).toMatchObject({recentRequestCount:10,ratePerMin:1,estimatedExhaustionAt:null});
+  traffic(8,1,'longcat','another-model');
+  // Non-shared platforms bucket per model id, so the two models stay separate pools.
+  const pools = getQuotaOutlook().pools;
+  expect(pools).toHaveLength(2);
+  const byPool = Object.fromEntries(pools.map(p => [p.pool, p]));
+  expect(byPool['longcat::free-model']).toMatchObject({recentRequestCount:2,ratePerMin:0.2,estimatedExhaustionAt:null});
+  expect(byPool['longcat::another-model']).toMatchObject({recentRequestCount:8,ratePerMin:0.8,estimatedExhaustionAt:null});
 });
 
 it('prefers a current observation over an exhausted stale legacy key and counts each request once', () => {
@@ -120,10 +126,10 @@ it('forecasts from real Groq duration headers and retains freshness after an emp
   try {
     recordQuotaObservationsFromResponse(new Response(null,{headers:{
       'x-ratelimit-limit-requests':'100','x-ratelimit-remaining-requests':'10','x-ratelimit-reset-requests':'1h30m',
-    }}),{platform:'groq',keyId:1});traffic(10);
+    }}),{platform:'qiniu',keyId:1});traffic(10);
     expect(getQuotaOutlook().pools[0]).toMatchObject({status:'forecast',warning:'low_balance',ratePerMin:1,estimatedExhaustionAt:'2026-09-14T20:10:00.000Z'});
     vi.setSystemTime(NOW+11*60000);
-    recordQuotaObservation({platform:'groq',keyId:1,source:'probe',confidence:0.1});
+    recordQuotaObservation({platform:'qiniu',keyId:1,source:'probe',confidence:0.1});
     expect(getQuotaOutlook().pools[0]).toMatchObject({status:'stale',unavailableReason:'stale_observation',warning:null,estimatedExhaustionAt:null});
   } finally {vi.useRealTimers();}
 });
@@ -136,7 +142,7 @@ it('retains the last actual zero after another panel reads expired headroom', ()
 
 
 it('includes keyless successful usage but excludes failed, old and future traffic', () => {
-  const insert=getDb().prepare(`INSERT INTO requests(platform,model_id,key_id,status,created_at) VALUES ('kilo','free',NULL,?,?)`);
+  const insert=getDb().prepare(`INSERT INTO requests(platform,model_id,key_id,status,created_at) VALUES ('longcat','free',NULL,?,?)`);
   insert.run('success','2026-09-14 19:59:00');
   insert.run('error','2026-09-14 19:59:00');
   insert.run('success','2026-09-14 19:00:00');

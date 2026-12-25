@@ -131,7 +131,7 @@ describe('declarative config: keyless custom providers (#2271)', () => {
 
   it('a custom keys entry without a baseUrl is refused at schema validation, before any write', () => {
     expect(() => applyDeclarativeConfig({
-      keys: [{ platform: 'groq', key: 'gsk_x' }, { platform: 'custom', key: 'sk-x' }],
+      keys: [{ platform: 'qiniu', key: 'gsk_x' }, { platform: 'custom', key: 'sk-x' }],
     })).toThrow(/invalid declarative config: keys\.1\.baseUrl/);
     expect((getDb().prepare('SELECT COUNT(*) AS n FROM api_keys').get() as { n: number }).n).toBe(0);
   });
@@ -167,7 +167,7 @@ describe('declarative config: entries that cannot apply are skipped at boot (#22
     process.env.FREEAPI_CONFIG_JSON = JSON.stringify({
       keys: [
         { platform: 'retired-provider', key: 'x' },
-        { platform: 'groq', key: 'gsk_config_key', label: 'config' },
+        { platform: 'qiniu', key: 'gsk_config_key', label: 'config' },
       ],
     });
     const result = applyDeclarativeConfigFromEnv();
@@ -175,7 +175,7 @@ describe('declarative config: entries that cannot apply are skipped at boot (#22
     expect(result.warnings).toHaveLength(1);
     expect(result.warnings[0]).toMatch(/keys\[0\].*unknown provider platform: retired-provider.*entry skipped/);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('retired-provider'));
-    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'groq'").get() as { n: number }).n).toBe(1);
+    expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE platform = 'qiniu'").get() as { n: number }).n).toBe(1);
   });
 
   it('a second relay added later in the dashboard does not stop the next boot', () => {
@@ -220,7 +220,7 @@ describe('declarative config: entries that cannot apply are skipped at boot (#22
 
   it('all-zero routing weights are refused at schema validation, before any write', () => {
     expect(() => applyDeclarativeConfig({
-      keys: [{ platform: 'groq', key: 'gsk_x', label: 'zero-weights' }],
+      keys: [{ platform: 'qiniu', key: 'gsk_x', label: 'zero-weights' }],
       routing: { strategy: 'custom', weights: { reliability: 0, speed: 0, intelligence: 0 } },
     })).toThrow(/invalid declarative config: routing\.weights/);
     expect((getDb().prepare("SELECT COUNT(*) AS n FROM api_keys WHERE label = 'zero-weights'").get() as { n: number }).n).toBe(0);

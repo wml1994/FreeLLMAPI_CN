@@ -84,7 +84,7 @@ function addSyntheticModel(
   modelId: string,
   priority: number,
   enabled = true,
-  platform = 'groq',
+  platform = 'qiniu',
   keyId: number | null = null,
 ): number {
   const db = getDb();
@@ -114,15 +114,15 @@ beforeEach(() => {
 
 describe('routing semantics', () => {
   it('Models page fallback edits update the active profile chain the router uses', async () => {
-    addKey('groq');
-    addKey('google');
+    addKey('qiniu');
+    addKey('zhipu');
 
     const db = getDb();
     const groq = db.prepare(`
       SELECT m.id
         FROM profile_models pm
         JOIN models m ON m.id = pm.model_db_id
-       WHERE pm.profile_id = ? AND m.platform = 'groq' AND m.enabled = 1
+       WHERE pm.profile_id = ? AND m.platform = 'qiniu' AND m.enabled = 1
        ORDER BY pm.priority
        LIMIT 1
     `).get(activeProfileId()) as { id: number };
@@ -130,7 +130,7 @@ describe('routing semantics', () => {
       SELECT m.id
         FROM profile_models pm
         JOIN models m ON m.id = pm.model_db_id
-       WHERE pm.profile_id = ? AND m.platform = 'google' AND m.enabled = 1
+       WHERE pm.profile_id = ? AND m.platform = 'zhipu' AND m.enabled = 1
        ORDER BY pm.priority
        LIMIT 1
     `).get(activeProfileId()) as { id: number };
@@ -172,7 +172,7 @@ describe('routing semantics', () => {
     db.prepare('DELETE FROM fallback_config').run();
     db.prepare('DELETE FROM profile_models').run();
     db.prepare('DELETE FROM models').run();
-    addKey('groq');
+    addKey('qiniu');
 
     const disabledId = addSyntheticModel('disabled-for-auto', 1, false);
     const enabledId = addSyntheticModel('enabled-for-auto', 2, true);
@@ -185,7 +185,7 @@ describe('routing semantics', () => {
 
   it('refuses model:"auto" on an empty active chain instead of routing the catalog (#1021)', () => {
     const db = getDb();
-    addKey('groq');
+    addKey('qiniu');
     // The chain the operator is on holds nothing — a chain created with
     // "start empty", or one pruned by hand. fallback_config still lists the
     // whole seeded catalog, which is exactly what must NOT be routed over.
@@ -204,7 +204,7 @@ describe('routing semantics', () => {
 
   it('routes an active chain whose models are all switched off nowhere either', () => {
     const db = getDb();
-    addKey('groq');
+    addKey('qiniu');
     db.prepare('UPDATE profile_models SET enabled = 0 WHERE profile_id = ?').run(activeProfileId());
 
     expect(() => resolveRoutingChain('auto')).toThrow(/no enabled models/i);
@@ -215,7 +215,7 @@ describe('routing semantics', () => {
     db.prepare('DELETE FROM fallback_config').run();
     db.prepare('DELETE FROM profile_models').run();
     db.prepare('DELETE FROM models').run();
-    addKey('groq');
+    addKey('qiniu');
 
     const disabledId = addSyntheticModel('direct-only-model', 1, false);
     addSyntheticModel('auto-model', 2, true);
@@ -235,9 +235,9 @@ describe('routing semantics', () => {
 // how much of their observed quota is left and tries the roomiest first, so the
 // key nearest its cap is held in reserve instead of being the next to 429.
 describe('key selection by remaining quota (#919)', () => {
-  // cerebras meters each key against its own budget ('cerebras::shared'), which
+  // cerebras meters each key against its own budget ('siliconflowcn::shared'), which
   // is what makes "which key has more left" a question with an answer.
-  const CEREBRAS_POOL = 'cerebras::shared';
+  const CEREBRAS_POOL = 'siliconflowcn::shared';
 
   /** Two cerebras keys — the drained one FIRST, so rowid order (and the
    *  round-robin cursor that starts on it) would pick exactly the wrong key.
@@ -245,11 +245,11 @@ describe('key selection by remaining quota (#919)', () => {
    *  outlives the in-memory DB. */
   function seedTwoKeys(modelId: string): { drained: number; roomy: number } {
     clearChain();
-    const drained = addKey('cerebras', 'drained');
-    const roomy = addKey('cerebras', 'roomy');
-    observeQuota('cerebras', drained, CEREBRAS_POOL, 20);
-    observeQuota('cerebras', roomy, CEREBRAS_POOL, 950);
-    addSyntheticModel(modelId, 1, true, 'cerebras');
+    const drained = addKey('siliconflowcn', 'drained');
+    const roomy = addKey('siliconflowcn', 'roomy');
+    observeQuota('siliconflowcn', drained, CEREBRAS_POOL, 20);
+    observeQuota('siliconflowcn', roomy, CEREBRAS_POOL, 950);
+    addSyntheticModel(modelId, 1, true, 'siliconflowcn');
     return { drained, roomy };
   }
 
@@ -259,7 +259,7 @@ describe('key selection by remaining quota (#919)', () => {
 
     const routed = routeRequest(100);
     routed.release?.();
-    expect(routed.platform).toBe('cerebras');
+    expect(routed.platform).toBe('siliconflowcn');
     expect(routed.keyId).toBe(roomy);
     expect(routed.keyId).not.toBe(drained);
   });
@@ -275,9 +275,9 @@ describe('key selection by remaining quota (#919)', () => {
 
   it('keeps the round-robin rotation when no key has a quota observation', () => {
     clearChain();
-    const first = addKey('cerebras', 'first');
-    const second = addKey('cerebras', 'second');
-    addSyntheticModel('unobserved-model', 1, true, 'cerebras');
+    const first = addKey('siliconflowcn', 'first');
+    const second = addKey('siliconflowcn', 'second');
+    addSyntheticModel('unobserved-model', 1, true, 'siliconflowcn');
     setKeySelectionStrategy('least-remaining');
 
     const picks: number[] = [];
@@ -292,14 +292,14 @@ describe('key selection by remaining quota (#919)', () => {
 
   it('does not reorder keys on an account-scoped quota pool', () => {
     clearChain();
-    // groq pools every key of the account into one budget ('groq::account'), so
+    // groq pools every key of the account into one budget ('qiniu::account'), so
     // per-key headroom is the same number for all of them and reordering would
     // only churn the rotation.
-    const firstKey = addKey('groq', 'first');
-    const secondKey = addKey('groq', 'second');
-    observeQuota('groq', firstKey, 'groq::account', 10);
-    observeQuota('groq', secondKey, 'groq::account', 990);
-    addSyntheticModel('account-pool-model', 1, true, 'groq');
+    const firstKey = addKey('qiniu', 'first');
+    const secondKey = addKey('qiniu', 'second');
+    observeQuota('qiniu', firstKey, 'qiniu::account', 10);
+    observeQuota('qiniu', secondKey, 'qiniu::account', 990);
+    addSyntheticModel('account-pool-model', 1, true, 'qiniu');
     setKeySelectionStrategy('least-remaining');
 
     const routed = routeRequest(100);
@@ -364,10 +364,10 @@ describe('key selection by remaining quota (#919)', () => {
 
   it('rotates evenly across multiple keys under round-robin key selection strategy (#2022)', () => {
     clearChain();
-    const k1 = addKey('groq', 'key-1');
-    const k2 = addKey('groq', 'key-2');
-    const k3 = addKey('groq', 'key-3');
-    addSyntheticModel('rr-model', 1, true, 'groq');
+    const k1 = addKey('qiniu', 'key-1');
+    const k2 = addKey('qiniu', 'key-2');
+    const k3 = addKey('qiniu', 'key-3');
+    addSyntheticModel('rr-model', 1, true, 'qiniu');
     setKeySelectionStrategy('round-robin');
 
     const picked: number[] = [];

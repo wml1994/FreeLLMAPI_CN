@@ -33,7 +33,7 @@ function seedGroq(): void {
   const key = encrypt('gsk_ollama_surface_test');
   getDb().prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-    VALUES ('groq', 'ollama-test', ?, ?, ?, 'healthy', 1)
+    VALUES ('qiniu', 'ollama-test', ?, ?, ?, 'healthy', 1)
   `).run(key.encrypted, key.iv, key.authTag);
 }
 
@@ -98,7 +98,7 @@ describe('Ollama emulation', () => {
     setSetting('ollama_emulation', 'open-loopback');
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         return new Response(
           'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":null}]}\n\n'
           + 'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1}}\n\n'
@@ -126,7 +126,7 @@ describe('Ollama emulation', () => {
     const originalFetch = global.fetch;
     let upstream: any;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         upstream = JSON.parse(String(init?.body));
         return new Response(JSON.stringify({
           id: 'x', object: 'chat.completion', created: 1, model: 'x',
@@ -157,7 +157,7 @@ describe('Ollama emulation', () => {
     const originalFetch = global.fetch;
     const upstream: any[] = [];
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         upstream.push(JSON.parse(String(init?.body)));
         return new Response(
           'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":{"content":"two cats"},"finish_reason":null}]}\n\n'
@@ -197,7 +197,7 @@ describe('Ollama emulation', () => {
     const originalFetch = global.fetch;
     const upstream: any[] = [];
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         upstream.push(JSON.parse(String(init?.body)));
         return new Response(JSON.stringify({
           id: 'x', object: 'chat.completion', created: 1, model: 'x',
@@ -275,7 +275,7 @@ describe('Ollama emulation', () => {
     setSetting('ollama_emulation', 'open-loopback');
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         return new Response(
           'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":{"content":"one"},"finish_reason":null}]}\n\n'
           + 'data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":{"content":" two"},"finish_reason":null}]}\n\n'
@@ -303,7 +303,7 @@ describe('Ollama emulation', () => {
     const originalFetch = global.fetch;
     const sent: unknown[] = [];
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         sent.push(JSON.parse(String(init?.body)).max_tokens);
         return Response.json({
           id: 'x', object: 'chat.completion', created: 1, model: 'x',
@@ -327,7 +327,7 @@ describe('Ollama emulation', () => {
     setSetting(REQUEST_MAX_TOKENS_BUDGET_SETTING, '4000');
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         return Response.json({
           id: 'x', object: 'chat.completion', created: 1, model: 'x',
           choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
@@ -350,7 +350,7 @@ describe('Ollama emulation', () => {
     let upstreamBody: any;
     const originalFetch = global.fetch;
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         upstreamBody = JSON.parse(String(init?.body));
         return new Response(JSON.stringify({
           id: 'chatcmpl-ollama-tool',
@@ -389,7 +389,7 @@ describe('Ollama emulation', () => {
         {
           role: 'tool',
           tool_name: 'read_file',
-          content: '# FreeLLMAPI',
+          content: '# MyFreeAPI',
         },
       ],
     });

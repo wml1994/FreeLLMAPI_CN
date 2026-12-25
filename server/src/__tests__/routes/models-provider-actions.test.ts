@@ -54,14 +54,6 @@ describe('Model Provider Actions API', () => {
   });
 
   describe('POST /api/models', () => {
-    it('explains why an existing non-chat model cannot be tested as chat', async () => {
-      const row = getDb().prepare(`INSERT INTO models(platform,model_id,display_name,intelligence_rank,speed_rank,enabled)
-        VALUES ('speechify','legacy-speech','Speech',1,1,1)`).run();
-      const result = await post(app, `/api/models/${Number(row.lastInsertRowid)}/test`);
-      expect(result.body.success).toBe(false);
-      expect(result.body.error).toContain('does not support chat');
-    });
-
     it('rejects unauthenticated requests', async () => {
       const server = app.listen(0, '127.0.0.1');
       if (!server.listening) await new Promise<void>(resolve => server.once('listening', () => resolve()));
@@ -69,14 +61,14 @@ describe('Model Provider Actions API', () => {
       const res = await fetch(`http://127.0.0.1:${addr.port}/api/models`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform: 'groq', modelId: 'test-unauth' }),
+        body: JSON.stringify({ platform: 'qiniu', modelId: 'test-unauth' }),
       });
       server.close();
       expect(res.status).toBe(401);
     });
 
     it('rejects invalid payload', async () => {
-      const res = await post(app, '/api/models', { platform: 'groq' });
+      const res = await post(app, '/api/models', { platform: 'qiniu' });
       expect(res.status).toBe(400);
     });
 
@@ -94,7 +86,7 @@ describe('Model Provider Actions API', () => {
       const modelId = `custom-native-${Date.now()}`;
 
       const res = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
         displayName: 'Custom Groq Model',
         contextWindow: 128000,
@@ -131,61 +123,17 @@ describe('Model Provider Actions API', () => {
       const modelId = `dup-model-${Date.now()}`;
 
       const first = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       expect(first.status).toBe(201);
 
       const second = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       expect(second.status).toBe(409);
       expect(second.body.error.message).toContain('already exists');
-    });
-
-    // #1741: search/speech/decision integrations are registered for key
-    // pooling and health, but their adapters refuse chat. A chat row would
-    // sit in the fallback chain burning a guaranteed failure per request.
-    it.each(['tavily', 'exa', 'firecrawl', 'linkup', 'parallel', 'keenable', 'serpsearch', 'brave'] as const)('rejects chat registration for search provider %s', async platform => {
-      const db = getDb();
-      const modelId = `${platform}-chat-${Date.now()}`;
-
-      const res = await post(app, '/api/models', {
-        platform,
-        modelId,
-      });
-
-      expect(res.status).toBe(400);
-      expect(res.body.error.message).toContain('does not support chat completions');
-
-      // No model row, no fallback entry, no profile membership.
-      const row = db.prepare('SELECT id FROM models WHERE platform = ? AND model_id = ?').get(platform, modelId);
-      expect(row).toBeUndefined();
-    });
-
-    it('rejects chat registration for speech and decision-only providers', async () => {
-      for (const platform of ['speechify', 'halx', 'aisense']) {
-        const res = await post(app, '/api/models', {
-          platform,
-          modelId: `${platform}-chat-${Date.now()}`,
-        });
-        expect(res.status).toBe(400);
-        expect(res.body.error.message).toContain('does not support chat completions');
-      }
-    });
-
-    it('allows BeatAPI chat registration after its chat adapter was added', async () => {
-      const modelId = `beatapi-chat-${Date.now()}`;
-      const res = await post(app, '/api/models', { platform: 'beatapi', modelId });
-
-      expect(getProvider('beatapi')!.supportsChat).toBe(true);
-      expect(res.status).toBe(201);
-      expect(res.body.model.modelId).toBe(modelId);
-      expect(getDb().prepare('SELECT platform FROM models WHERE id = ?').get(res.body.id))
-        .toEqual({ platform: 'beatapi' });
-      expect(getDb().prepare('SELECT enabled FROM fallback_config WHERE model_db_id = ?').get(res.body.id))
-        .toEqual({ enabled: 1 });
     });
 
     it('creates custom model for custom provider with endpointScope', async () => {
@@ -215,7 +163,7 @@ describe('Model Provider Actions API', () => {
 
       // Create model
       const res1 = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       const id = res1.body.id;
@@ -226,13 +174,13 @@ describe('Model Provider Actions API', () => {
 
       // Recreate it
       const res2 = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       expect(res2.status).toBe(201);
 
       // Tombstone should be cleared
-      const tomb = getCatalogModelTombstone(db, 'chat', 'groq', modelId);
+      const tomb = getCatalogModelTombstone(db, 'chat', 'qiniu', modelId);
       expect(tomb).toBeUndefined();
     });
   });
@@ -243,7 +191,7 @@ describe('Model Provider Actions API', () => {
       const modelId = `delete-target-${Date.now()}`;
 
       const createRes = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       const id = createRes.body.id;
@@ -273,14 +221,14 @@ describe('Model Provider Actions API', () => {
     it('returns structured failure when no enabled key is available', async () => {
       const modelId = `no-key-model-${Date.now()}`;
       const createRes = await post(app, '/api/models', {
-        platform: 'cohere',
+        platform: 'xfyun',
         modelId,
       });
       const id = createRes.body.id;
 
       // Ensure no keys for cohere
       const db = getDb();
-      db.prepare("DELETE FROM api_keys WHERE platform = 'cohere'").run();
+      db.prepare("DELETE FROM api_keys WHERE platform = 'xfyun'").run();
 
       const testRes = await post(app, `/api/models/${id}/test`);
       expect(testRes.status).toBe(200);
@@ -293,18 +241,18 @@ describe('Model Provider Actions API', () => {
       const db = getDb();
       const modelId = `paused-key-model-${Date.now()}`;
       const createRes = await post(app, '/api/models', {
-        platform: 'cohere',
+        platform: 'xfyun',
         modelId,
       });
       const id = createRes.body.id;
 
-      db.prepare("DELETE FROM api_keys WHERE platform = 'cohere'").run();
+      db.prepare("DELETE FROM api_keys WHERE platform = 'xfyun'").run();
       const enc = encrypt('test-key-cohere-paused');
       const keyId = Number(db.prepare(`
         INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, enabled, status)
-        VALUES ('cohere', 'Paused Cohere', ?, ?, ?, 1, 'healthy')
+        VALUES ('xfyun', 'Paused Cohere', ?, ?, ?, 1, 'healthy')
       `).run(enc.encrypted, enc.iv, enc.authTag).lastInsertRowid);
-      setCooldown('cohere', modelId, keyId, 6 * 60_000);
+      setCooldown('xfyun', modelId, keyId, 6 * 60_000);
 
       try {
         const testRes = await post(app, `/api/models/${id}/test`);
@@ -325,7 +273,7 @@ describe('Model Provider Actions API', () => {
       const db = getDb();
       const modelId = `test-run-${Date.now()}`;
       const createRes = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       const modelDbId = createRes.body.id;
@@ -334,10 +282,10 @@ describe('Model Provider Actions API', () => {
       const enc = encrypt('test-key-groq-secret');
       db.prepare(`
         INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, enabled, status)
-        VALUES ('groq', 'Test Groq Key', ?, ?, ?, 1, 'healthy')
+        VALUES ('qiniu', 'Test Groq Key', ?, ?, ?, 1, 'healthy')
       `).run(enc.encrypted, enc.iv, enc.authTag);
 
-      const groqProvider = getProvider('groq');
+      const groqProvider = getProvider('qiniu');
       expect(groqProvider).toBeDefined();
 
       const chatSpy = vi.spyOn(groqProvider!, 'chatCompletion').mockResolvedValueOnce({
@@ -362,20 +310,20 @@ describe('Model Provider Actions API', () => {
     it('uses PROVIDER_TIMEOUT_<PLATFORM> as the model test timeout', async () => {
       const db = getDb();
       const modelId = `timeout-override-${Date.now()}`;
-      const modelDbId = (await post(app, '/api/models', { platform: 'groq', modelId })).body.id;
+      const modelDbId = (await post(app, '/api/models', { platform: 'qiniu', modelId })).body.id;
       const enc = encrypt('test-key-groq-timeout');
       db.prepare(`
         INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, enabled, status)
-        VALUES ('groq', 'Timeout Groq Key', ?, ?, ?, 1, 'healthy')
+        VALUES ('qiniu', 'Timeout Groq Key', ?, ?, ?, 1, 'healthy')
       `).run(enc.encrypted, enc.iv, enc.authTag);
-      const chatSpy = vi.spyOn(getProvider('groq')!, 'chatCompletion').mockResolvedValueOnce({
+      const chatSpy = vi.spyOn(getProvider('qiniu')!, 'chatCompletion').mockResolvedValueOnce({
         id: 'timeout-completion-id',
         choices: [{ message: { role: 'assistant', content: 'pong' }, finish_reason: 'stop' }],
         usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
       } as any);
 
-      const previous = process.env.PROVIDER_TIMEOUT_GROQ;
-      process.env.PROVIDER_TIMEOUT_GROQ = '60000';
+      const previous = process.env.PROVIDER_TIMEOUT_QINIU;
+      process.env.PROVIDER_TIMEOUT_QINIU = '60000';
       try {
         const testRes = await post(app, `/api/models/${modelDbId}/test`);
         expect(testRes.body.success).toBe(true);
@@ -389,13 +337,13 @@ describe('Model Provider Actions API', () => {
     it('counts a reasoning-only reply as a live model', async () => {
       const db = getDb();
       const modelId = `reasoning-run-${Date.now()}`;
-      const modelDbId = (await post(app, '/api/models', { platform: 'groq', modelId })).body.id;
+      const modelDbId = (await post(app, '/api/models', { platform: 'qiniu', modelId })).body.id;
       const enc = encrypt('test-key-groq-reasoning');
       db.prepare(`
         INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, enabled, status)
-        VALUES ('groq', 'Reasoning Groq Key', ?, ?, ?, 1, 'healthy')
+        VALUES ('qiniu', 'Reasoning Groq Key', ?, ?, ?, 1, 'healthy')
       `).run(enc.encrypted, enc.iv, enc.authTag);
-      vi.spyOn(getProvider('groq')!, 'chatCompletion').mockResolvedValueOnce({
+      vi.spyOn(getProvider('qiniu')!, 'chatCompletion').mockResolvedValueOnce({
         id: 'reasoning-completion-id',
         choices: [{ message: { role: 'assistant', content: '', reasoning_content: 'The user said ping' }, finish_reason: 'length' }],
         usage: { prompt_tokens: 1, completion_tokens: 256, total_tokens: 257 },
@@ -409,7 +357,7 @@ describe('Model Provider Actions API', () => {
       const db = getDb();
       const modelId = `throttle-model-${Date.now()}`;
       const createRes = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       const modelDbId = createRes.body.id;
@@ -417,10 +365,10 @@ describe('Model Provider Actions API', () => {
       const enc = encrypt('test-key-throttle');
       db.prepare(`
         INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, enabled, status)
-        VALUES ('groq', 'Throttle Key', ?, ?, ?, 1, 'healthy')
+        VALUES ('qiniu', 'Throttle Key', ?, ?, ?, 1, 'healthy')
       `).run(enc.encrypted, enc.iv, enc.authTag);
 
-      const groqProvider = getProvider('groq');
+      const groqProvider = getProvider('qiniu');
       vi.spyOn(groqProvider!, 'chatCompletion').mockResolvedValue({
         id: 'test-completion-id',
         choices: [{ message: { role: 'assistant', content: 'pong' }, finish_reason: 'stop' }],
@@ -440,7 +388,7 @@ describe('Model Provider Actions API', () => {
       const db = getDb();
       const modelId = `error-model-${Date.now()}`;
       const createRes = await post(app, '/api/models', {
-        platform: 'groq',
+        platform: 'qiniu',
         modelId,
       });
       const modelDbId = createRes.body.id;
@@ -448,10 +396,10 @@ describe('Model Provider Actions API', () => {
       const enc = encrypt('test-key-leak');
       db.prepare(`
         INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, enabled, status)
-        VALUES ('groq', 'Leak Key', ?, ?, ?, 1, 'healthy')
+        VALUES ('qiniu', 'Leak Key', ?, ?, ?, 1, 'healthy')
       `).run(enc.encrypted, enc.iv, enc.authTag);
 
-      const groqProvider = getProvider('groq');
+      const groqProvider = getProvider('qiniu');
       vi.spyOn(groqProvider!, 'chatCompletion').mockRejectedValueOnce(
         new Error('Unauthorized: Bearer gsk_secret1234567890abcdef is invalid'),
       );

@@ -1,4 +1,4 @@
-# FreeLLMAPI documentation
+# MyFreeAPI documentation
 
 Pick a language:
 

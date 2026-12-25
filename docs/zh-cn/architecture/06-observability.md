@@ -87,7 +87,7 @@ providerLog(level, message, { provider, model, event, requestId })
 
 `requests.caller` 记录请求来自哪个面：目前所有推理通路都写 `http`（OpenAI 兼容
 代理、`/v1/responses`、`/v1/messages`、Ollama 与 Gemini 线路、fusion 子调用，以及
-`ask_freellmapi`）。MCP 推理工具刻意绕回同一个本地 `/v1/chat/completions` 路由，因此
+`ask_myfreeapi`）。MCP 推理工具刻意绕回同一个本地 `/v1/chat/completions` 路由，因此
 继承完全相同的路由、回退、缓存、词元核算和错误处理，而不必维护第二套推理实现。其他
 `/mcp` 工具是本地的内省/控制调用。仪表盘试验台调用的也是与其他客户端相同的 HTTP 端点。
 该列是自由文本，新增一个面无需迁移。
@@ -130,7 +130,7 @@ providerLog(level, message, { provider, model, event, requestId })
 | `Bearer <token>` | `Bearer [redacted]` |
 | `x-api-key: <key>` | `x-api-key: [redacted-key]` |
 | `x-goog-api-key: <key>` | `x-goog-api-key: [redacted-key]` |
-| 已知提供方密钥前缀（`sk-`、`gsk_`、`AIza…`、`hf_`、`freellmapi-`、…） | `[redacted-key]` |
+| 已知提供方密钥前缀（`sk-`、`gsk_`、`AIza…`、`hf_`、`myfreeapi-`、…） | `[redacted-key]` |
 | 查询串、环境变量输出和 JSON 正文中的 `api_key=`、`token=`、`secret=`、`password=`、`encryption_key=`、… | `<name>=[redacted-key]` |
 | JWT、带点的组合密钥、32+ 字符的字母数字串 | `[redacted-token]` |
 
@@ -203,8 +203,8 @@ interface AttemptTraceRecord {
 | `X-Fallback-Trail` | `platform/model keyN=class; …`（最多 10，1KB） |
 | `X-Fallback-Detail` | **可选**：`platform/model keyN=outcome t=start+dur msg=summary; …`（2KB） |
 | `Retry-After` | 到最近冷却过期的秒数（429 耗尽） |
-| `X-FreeLLM-Cache` | `HIT` / `MISS` / `OFF`（响应缓存） |
-| `X-FreeLLM-Compress` | 压缩管线元数据 |
+| `X-MyFree-Cache` | `HIT` / `MISS` / `OFF`（响应缓存） |
+| `X-MyFree-Compress` | 压缩管线元数据 |
 
 ---
 

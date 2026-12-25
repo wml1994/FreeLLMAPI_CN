@@ -9,7 +9,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db/index.js';
 import { monthlyBudgetScore } from '../lib/budget.js';
-import { applyKeywordRule, MAX_KEYWORDS, MAX_KEYWORD_LENGTH, normalizeKeywords, parseKeywords } from '../services/profile-models.js';
+import { applyKeywordRule, getActiveProfileId, MAX_KEYWORDS, MAX_KEYWORD_LENGTH, normalizeKeywords, parseKeywords } from '../services/profile-models.js';
 
 export const profilesRouter = Router();
 
@@ -90,10 +90,7 @@ profilesRouter.get('/', (_req: Request, res: Response) => {
 
 // GET /api/profiles/active — get the currently active profile id
 profilesRouter.get('/active', (_req: Request, res: Response) => {
-  const db = getDb();
-  const row = db.prepare(`SELECT value FROM settings WHERE key = 'active_profile_id'`).get() as { value: string } | undefined;
-  const activeProfileId = row ? (parseInt(row.value) || null) : null;
-  res.json({ activeProfileId });
+  res.json({ activeProfileId: getActiveProfileId(getDb()) });
 });
 
 // POST /api/profiles/active — set or clear the active profile
@@ -402,8 +399,7 @@ profilesRouter.delete('/:id', (req: Request, res: Response) => {
   }
 
   // If the deleted profile is the currently active one, switch to Default
-  const activeRow = db.prepare(`SELECT value FROM settings WHERE key = 'active_profile_id'`).get() as { value: string } | undefined;
-  const activeId = activeRow ? parseInt(activeRow.value) : null;
+  const activeId = getActiveProfileId(db);
 
   db.prepare('DELETE FROM profiles WHERE id = ?').run(profileId);
 

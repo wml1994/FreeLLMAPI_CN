@@ -61,7 +61,7 @@ export function parseContextWindow(value: string): ContextWindowChoice {
  * choose per request; a launch pins one id into ANTHROPIC_MODEL for the whole
  * session, and naming a concrete model there is what makes the session's model
  * visible and reproducible. Unifying the two silently changes what
- * `freellmapi launch` runs.
+ * `myfreeapi launch` runs.
  */
 export function defaultModelId(models: CatalogModel[]): string {
   // The gateway lists fusion and named fallback chains before catalog models.
@@ -101,7 +101,7 @@ export function resolveLaunchModel(
     throw new UnknownModelError(
       `No model '${id}' in this gateway's catalog.`
       + (suggestions.length ? ` Did you mean: ${suggestions.join(', ')}?` : '')
-      + ' Run `freellmapi list-models` to see what is registered.',
+      + ' Run `myfreeapi list-models` to see what is registered.',
     );
   }
 

@@ -2,9 +2,9 @@
 
 # FreeTTS：本地个人文本转语音
 
-在密钥页添加您自己在 [FreeTTS API Keys](https://freetts.org/dashboard?section=api-keys) 创建的密钥，或从本地环境变量文件导入 `FREETTS_API_KEY`。密钥保存在您本地的加密数据库中。FreeLLMAPI 不附带任何共享或托管的 FreeTTS 凭据。
+在密钥页添加您自己在 [FreeTTS API Keys](https://freetts.org/dashboard?section=api-keys) 创建的密钥，或从本地环境变量文件导入 `FREETTS_API_KEY`。密钥保存在您本地的加密数据库中。MyFreeAPI 不附带任何共享或托管的 FreeTTS 凭据。
 
-经过签名的目录下发一个音频条目 `neural-tts`；这是 FreeLLMAPI 的逻辑引擎 ID，不是 FreeTTS 原生的模型选择参数。FreeTTS 通过其 `voice` 参数选择神经音色。各个音色并不是单独的目录模型。现有的「Premium 立即获得 / Free 30 天后获得」目录规则保持不变；导入密钥绝不会提前预置条目。
+经过签名的目录下发一个音频条目 `neural-tts`；这是 MyFreeAPI 的逻辑引擎 ID，不是 FreeTTS 原生的模型选择参数。FreeTTS 通过其 `voice` 参数选择神经音色。各个音色并不是单独的目录模型。现有的「Premium 立即获得 / Free 30 天后获得」目录规则保持不变；导入密钥绝不会提前预置条目。
 
 调用本地的 `/v1/audio/speech` 端点，传入 `model: "neural-tts"`、纯文本 `input`、`response_format: "mp3"`，以及可选的原生音色，例如 `en-US-JennyNeural` 或 `en-GB-SoniaNeural`。默认值以及 `alloy` 这样的通用 OpenAI 音色名会选用 Jenny。适配器只请求 MP3，保留 FreeTTS 的语音水印，并拒绝被替换或格式异常的音频。当前保守的提供方单次请求上限为 1,000 个字符；文档中更高且互相矛盾的数字不会被默认采用。
 

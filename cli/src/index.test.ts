@@ -8,13 +8,13 @@ import type { CatalogModel } from './types.js';
 
 describe('CLI arguments and launchers', () => {
   it('defaults to the gateway port when no URL is configured', () => {
-    const previous = process.env.FREELLMAPI_URL;
-    delete process.env.FREELLMAPI_URL;
+    const previous = process.env.MYFREEAPI_URL;
+    delete process.env.MYFREEAPI_URL;
     try {
       expect(parseArgs(['setup-generic']).options.url).toBe('http://localhost:3001');
     } finally {
-      if (previous === undefined) delete process.env.FREELLMAPI_URL;
-      else process.env.FREELLMAPI_URL = previous;
+      if (previous === undefined) delete process.env.MYFREEAPI_URL;
+      else process.env.MYFREEAPI_URL = previous;
     }
   });
 
@@ -88,22 +88,22 @@ describe('CLI arguments and launchers', () => {
   });
 
   it.skipIf(process.platform === 'win32')('passes extra arguments to the launched agent unchanged and in order (#2180)', async () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-passthrough-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-passthrough-'));
     temporary.push(directory);
     // Fake agents: write each argument NUL-terminated so spaces, newlines and
     // shell metacharacters survive exactly as received.
     for (const command of ['codex', 'claude']) {
       const file = path.join(directory, command);
-      fs.writeFileSync(file, '#!/bin/sh\nprintf \'%s\\0\' "$@" > "$FREELLMAPI_TEST_ARGV"\nexit 0\n');
+      fs.writeFileSync(file, '#!/bin/sh\nprintf \'%s\\0\' "$@" > "$MYFREEAPI_TEST_ARGV"\nexit 0\n');
       fs.chmodSync(file, 0o755);
     }
     const marker = path.join(directory, 'argv');
     const received = (): string[] => fs.readFileSync(marker, 'utf8').split('\0').slice(0, -1);
     const previousPath = process.env.PATH;
-    const previousMarker = process.env.FREELLMAPI_TEST_ARGV;
+    const previousMarker = process.env.MYFREEAPI_TEST_ARGV;
     const previousFetch = globalThis.fetch;
     process.env.PATH = `${directory}${path.delimiter}${previousPath ?? ''}`;
-    process.env.FREELLMAPI_TEST_ARGV = marker;
+    process.env.MYFREEAPI_TEST_ARGV = marker;
     globalThis.fetch = async () => new Response(JSON.stringify({
       data: [
         { id: 'auto', available: true },
@@ -131,8 +131,8 @@ describe('CLI arguments and launchers', () => {
       globalThis.fetch = previousFetch;
       if (previousPath === undefined) delete process.env.PATH;
       else process.env.PATH = previousPath;
-      if (previousMarker === undefined) delete process.env.FREELLMAPI_TEST_ARGV;
-      else process.env.FREELLMAPI_TEST_ARGV = previousMarker;
+      if (previousMarker === undefined) delete process.env.MYFREEAPI_TEST_ARGV;
+      else process.env.MYFREEAPI_TEST_ARGV = previousMarker;
     }
   });
 
@@ -155,18 +155,18 @@ describe('CLI arguments and launchers', () => {
   });
 
   it.skipIf(process.platform !== 'win32')('launches Windows command shims for both agents', async () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-launch-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-launch-'));
     temporary.push(directory);
     for (const command of ['codex', 'claude']) {
       fs.writeFileSync(path.join(directory, `${command}.cmd`),
-        `@echo off\r\necho ${command} > "%FREELLMAPI_TEST_MARKER%"\r\nexit /b 17\r\n`);
+        `@echo off\r\necho ${command} > "%MYFREEAPI_TEST_MARKER%"\r\nexit /b 17\r\n`);
     }
     const previousPath = process.env.PATH;
-    const previousMarker = process.env.FREELLMAPI_TEST_MARKER;
+    const previousMarker = process.env.MYFREEAPI_TEST_MARKER;
     const previousFetch = globalThis.fetch;
     const marker = path.join(directory, 'launched.txt');
     process.env.PATH = `${directory};${process.env.SystemRoot}\\System32`;
-    process.env.FREELLMAPI_TEST_MARKER = marker;
+    process.env.MYFREEAPI_TEST_MARKER = marker;
     globalThis.fetch = async () => new Response(JSON.stringify({
       data: [{ id: 'test-model', available: true }],
     }), { headers: { 'Content-Type': 'application/json' } });
@@ -181,8 +181,8 @@ describe('CLI arguments and launchers', () => {
       globalThis.fetch = previousFetch;
       if (previousPath === undefined) delete process.env.PATH;
       else process.env.PATH = previousPath;
-      if (previousMarker === undefined) delete process.env.FREELLMAPI_TEST_MARKER;
-      else process.env.FREELLMAPI_TEST_MARKER = previousMarker;
+      if (previousMarker === undefined) delete process.env.MYFREEAPI_TEST_MARKER;
+      else process.env.MYFREEAPI_TEST_MARKER = previousMarker;
     }
   });
 
@@ -235,7 +235,7 @@ describe('CLI arguments and launchers', () => {
   });
 
   it('never uses the profile name as a model id', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-cli-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-cli-'));
     temporary.push(home);
     const profileDir = path.join(home, '.claude', 'profiles', 'work');
     fs.mkdirSync(profileDir, { recursive: true });
@@ -251,7 +251,7 @@ describe('CLI arguments and launchers', () => {
   });
 
   it('rejects a profile whose configuration directory does not exist', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-cli-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-cli-'));
     temporary.push(home);
     expect(() => claudeLaunchEnv(
       { ...baseOptions, profile: 'missing' },
@@ -259,7 +259,7 @@ describe('CLI arguments and launchers', () => {
       models,
       {},
       home,
-    )).toThrow("freellmapi setup-claude --profile missing");
+    )).toThrow("myfreeapi setup-claude --profile missing");
   });
 
   it('strips the user\'s real Anthropic credentials from the child environment', () => {
@@ -328,13 +328,13 @@ describe('CLI arguments and launchers', () => {
 
   it('passes a complete Responses provider to Codex', () => {
     const args = codexArgs('http://localhost:3001/v1/', 'coder');
-    expect(args).toContain('model_provider="freellmapi"');
+    expect(args).toContain('model_provider="myfreeapi"');
     expect(args).toContain('model="coder"');
-    expect(args).toContain('model_providers.freellmapi.name="FreeLLMAPI"');
+    expect(args).toContain('model_providers.myfreeapi.name="MyFreeAPI"');
     expect(args).toContain(
-      'model_providers.freellmapi.base_url="http://localhost:3001/v1"',
+      'model_providers.myfreeapi.base_url="http://localhost:3001/v1"',
     );
-    expect(args).toContain('model_providers.freellmapi.wire_api="responses"');
+    expect(args).toContain('model_providers.myfreeapi.wire_api="responses"');
   });
 
   // #1283: on Node <17.4 the CLI died at module-load time with

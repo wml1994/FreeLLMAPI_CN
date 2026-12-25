@@ -37,7 +37,7 @@ request after 24 hours. Expiring promotions and EVREN BYOK routes are excluded.
 
 The public `/v1/models` endpoint cannot validate a key. Dashboard `/api/usage`
 rejected API-key authentication during testing. LLMTR does not allow automated
-key checks (#1459), so FreeLLMAPI sends none: the health pass, "Check now" and
+key checks (#1459), so MyFreeAPI sends none: the health pass, "Check now" and
 the cooldown probe skip LLMTR keys, and a key turns healthy when it serves its
 first request. The adapter keeps a check that submits a deliberately
 nonexistent model without generating tokens, but no app path calls it. Live

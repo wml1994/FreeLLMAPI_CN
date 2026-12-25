@@ -128,10 +128,10 @@ describe('Vision-aware routing (#118, #125)', () => {
     const db = getDb();
     const { encrypted, iv, authTag } = encrypt('AIza-test');
     const keyId = Number(db.prepare(
-      "INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('google', 'g', ?, ?, ?, 'healthy', 1)",
+      "INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('zhipu', 'g', ?, ?, ?, 'healthy', 1)",
     ).run(encrypted, iv, authTag).lastInsertRowid);
-    const googleModels = db.prepare("SELECT model_id FROM models WHERE platform = 'google'").all() as { model_id: string }[];
-    for (const m of googleModels) setCooldown('google', m.model_id, keyId, 3_600_000);
+    const googleModels = db.prepare("SELECT model_id FROM models WHERE platform = 'zhipu'").all() as { model_id: string }[];
+    for (const m of googleModels) setCooldown('zhipu', m.model_id, keyId, 3_600_000);
 
     const { status, body } = await post(app, '/v1/chat/completions', HISTORY_IMAGE_MESSAGE, key);
     expect(status).toBe(429);

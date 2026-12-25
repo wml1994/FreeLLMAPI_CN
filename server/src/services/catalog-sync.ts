@@ -1,14 +1,11 @@
-import { specialistTask, type SpecialistRow } from './specialist-text.js';
-import { isToolcallDecision } from '../lib/specialist-ids.js';
 import crypto from 'crypto';
 import type { Db } from '../db/types.js';
 import { getDb, getSetting, setSetting } from '../db/index.js';
 import { hasProvider } from '../providers/index.js';
 import { MEDIA_PLATFORMS, TRANSCRIPTION_PLATFORMS, VIDEO_PLATFORMS } from './media.js';
-import { SEARCH_ENGINE_PLATFORMS, SEARCH_MODALITY } from './search.js';
-import { DECISION_MODALITY, CATALOG_DECISION_PLATFORMS } from './decision.js';
+import { SEARCH_MODALITY, DECISION_MODALITY, SEARCH_ENGINE_PLATFORMS, CATALOG_DECISION_PLATFORMS } from './media-modalities.js';
 import { EMBEDDING_PLATFORMS } from './embeddings.js';
-import type { Platform } from '@freellmapi/shared/types.js';
+import type { Platform } from '@myfreeapi/shared/types.js';
 import type { Scheduler } from '../lib/scheduler.js';
 import {
   applyAllModelOverrides,
@@ -44,7 +41,7 @@ const MEDIA_MODALITIES = new Set(['image', 'audio']);
  * app version added via migrations.
  */
 
-const DEFAULT_BASE_URL = 'https://api.freellmapi.co';
+const DEFAULT_BASE_URL = 'https://api.myfreeapi.co';
 
 // The Ed25519 public key the production catalog is signed with. The private
 // half was generated on the catalog host and has never left it. Self-hosters
@@ -87,7 +84,7 @@ let fallbackFetch: FetchLike | null = null;
  * Register a second network stack for calls to the catalog service. The
  * desktop app passes Electron's net.fetch (Chromium: the OS certificate
  * verifier and system proxy, same as a browser). On some Windows PCs Node's
- * fetch could not complete the TLS handshake to api.freellmapi.co, so license
+ * fetch could not complete the TLS handshake to api.myfreeapi.co, so license
  * activation always showed "HTTP 502" while the same URL opened fine in a
  * browser. Server and Docker installs never set this.
  */
@@ -266,7 +263,7 @@ interface CatalogDecisionModel {
 }
 
 interface Catalog {
-  specialistTextModels?: SpecialistRow[];
+  specialistTextModels?: Array<{ platform: string; modelId: string; task: string; displayName: string; enabled: boolean; quotaLabel?: string }>;
   version: string;
   generatedAt: string;
   tier: 'live' | 'monthly';
@@ -675,7 +672,7 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
         continue;
       }
 
-      if (specialistTask(m.modelId, m.platform) || isToolcallDecision(m.platform,m.modelId) || m.platform === 'custom' || !hasProvider(m.platform as Platform)) {
+      if (m.platform === 'custom' || !hasProvider(m.platform as Platform)) {
         // An older binary may receive models for providers it cannot route yet;
         // skip them — they will appear after the user updates the app.
         counts.skippedUnknownPlatform++;
@@ -813,17 +810,10 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
     }
 
     // A separate registry: older binaries ignore it rather than treating it as chat.
+    // All specialist-text platforms were foreign and are removed, so catalog
+    // rows in this registry are never refreshed; the revoke loop below clears
+    // whatever a previous catalog left behind.
     const specialistIds = new Set<string>();
-    for (const m of catalog.specialistTextModels ?? []) {
-      if (specialistTask(m.modelId, m.platform) !== m.task) { counts.skippedUnknownPlatform++; continue; }
-      if (isCatalogModelTombstoned(db, 'media', m.platform, m.modelId)) continue;
-      specialistIds.add(m.platform+':'+m.modelId);
-      const row = selectMedia.get(m.platform, m.modelId) as {id:number;enabled:number;source:string}|undefined;
-      if (row && row.source === 'user') continue;
-      const fields = {displayName:m.displayName, modality:m.task, priority:0, quotaLabel:m.quotaLabel ?? '', metaJson:null};
-      if (row) { updateMedia.run({...fields, id:row.id, enabled:m.enabled ? row.enabled : 0}); counts.updated++; }
-      else { insertMedia.run({...fields, platform:m.platform, modelId:m.modelId, enabled:m.enabled ? 1 : 0}); counts.inserted++; }
-    }
     // A downgrade to a free snapshot lacking the registry must revoke these rows.
     for (const row of db.prepare("SELECT id,platform,model_id FROM media_models WHERE modality IN ('translation','summarization') AND source = 'catalog'").all() as {id:number;platform:string;model_id:string}[]) {
       if (!specialistIds.has(row.platform+':'+row.model_id)) { db.prepare('DELETE FROM media_models WHERE id=?').run(row.id); counts.removed++; }

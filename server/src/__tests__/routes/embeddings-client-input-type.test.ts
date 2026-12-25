@@ -111,11 +111,11 @@ describe('client input_type on /v1/embeddings', () => {
   });
 
   it('forwards the client side to NVIDIA and keeps query as its default', async () => {
-    addKey('nvidia', null);
+    addKey('modelscope', null);
 
     const passage = await embed({ model: 'llama-nemotron-embed-vl-1b-v2', input_type: 'passage' });
     expect(passage.status).toBe(200);
-    expect(String(fetchMock.mock.calls[0]![0])).toContain('integrate.api.nvidia.com');
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('api-inference.modelscope.cn');
     expect(upstreamBody().input_type).toBe('passage');
 
     fetchMock.mockClear();

@@ -68,21 +68,21 @@ describe('Fallback API', () => {
     const { body } = await request(app, 'GET', '/api/fallback');
     const row = (platform: string, modelId: string) =>
       body.find((r: any) => r.platform === platform && r.modelId === modelId);
-    expect(row('google', 'gemini-2.5-flash').reasoning).toEqual({
+    expect(row('zhipu', 'gemini-2.5-flash').reasoning).toEqual({
       efforts: ['none', 'low', 'medium', 'high'],
       thinkingBudget: { min: 1, max: 24576 },
     });
-    expect(row('groq', 'openai/gpt-oss-120b').reasoning).toEqual({ efforts: ['low', 'medium', 'high'] });
+    expect(row('qiniu', 'openai/gpt-oss-120b').reasoning).toEqual({ efforts: ['low', 'medium', 'high'] });
     // Absent (not null) for a model with no known knob: the client sends nothing.
-    expect(row('groq', 'llama-3.3-70b-versatile')).not.toHaveProperty('reasoning');
-    expect(row('google', 'gemma-4-31b-it')).not.toHaveProperty('reasoning');
+    expect(row('qiniu', 'llama-3.3-70b-versatile')).not.toHaveProperty('reasoning');
+    expect(row('zhipu', 'gemma-4-31b-it')).not.toHaveProperty('reasoning');
   });
 
   it('GET /api/fallback/token-usage reports per-model chat usage for configured platforms', async () => {
     const db = getDb();
     const target = db.prepare(`
       SELECT id, platform, model_id FROM models
-       WHERE platform = 'groq'
+       WHERE platform = 'qiniu'
        ORDER BY id LIMIT 1
     `).get() as { id: number; platform: string; model_id: string };
     const other = db.prepare(`
@@ -180,7 +180,7 @@ describe('Fallback API', () => {
     const target = db.prepare(`
       SELECT id, platform, model_id, display_name
         FROM models
-       WHERE platform = 'groq' AND key_id IS NULL
+       WHERE platform = 'qiniu' AND key_id IS NULL
        ORDER BY id
        LIMIT 1
     `).get() as { id: number; platform: string; model_id: string; display_name: string };
@@ -224,7 +224,7 @@ describe('Fallback API', () => {
     const target = db.prepare(`
       SELECT id, platform, model_id
         FROM models
-       WHERE platform != 'groq'
+       WHERE platform != 'qiniu'
        ORDER BY id
        LIMIT 1
     `).get() as { id: number; platform: string; model_id: string };

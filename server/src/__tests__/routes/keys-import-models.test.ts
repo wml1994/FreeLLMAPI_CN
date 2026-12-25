@@ -199,7 +199,7 @@ describe('POST /api/keys/import-selected — model lists (#382)', () => {
       keys: [{
         keyName: 'GROQ_API_KEY',
         keyValue: 'gsk-test-123',
-        platform: 'groq',
+        platform: 'qiniu',
         models: [{ id: 'llama3' }],
       }],
     });

@@ -8,7 +8,7 @@
 
 - **纯 SSE** —— 零 WebSocket。每个面（`/v1/chat/completions`、`/v1/responses`、`/v1/messages`、旧版 `/completions`）都经 Server-Sent Events 流式。
 - **轮次完整性**：流作为**轮次**校验，不是传输。真实内容在首个可用载荷前保留，在此之前失败的尝试可无缝故障转移到下一个提供方。
-- **可选保活（`STREAM_KEEPALIVE_MS`，默认 `0` 关闭，推荐 `10000`）**：默认关闭。设置后（针对 15 秒响应头超时等客户端推荐设为 `10000` 毫秒，#2217），当流在首个真实内容前等待超过间隔（包括决策路由等前置异步等待）时，FreeLLMAPI 会刷出 HTTP 200 流式响应头：SSE 路由发送无内容帧（OpenAI/Responses/Gemini SSE 发 `: keepalive`，`/v1/messages` 发 `ping`），非 SSE 格式（Ollama NDJSON、Gemini JSON 数组）仅刷出一次响应头而不写正文保活字节。提交首个真实内容时定时器立即停止，快速流全程保持逐字节一致。由于尚未发出模型内容，同一条打开的流上仍可故障转移。开启后超过间隔的权衡：提前刷出响应头后无法再发送 `X-Routed-Via` / `X-Fallback-*`（不使用 HTTP trailer，因为 Fetch 不读取且代理常会缓冲或剥离），后续失败会以 HTTP 200 加流内错误返回而失去非 200 状态码与 `Retry-After`（支持该字段的错误体仍保留 `retryAtMs`）。依赖 HTTP 状态码的场景（例如前置 LiteLLM 路由）保持 `STREAM_KEEPALIVE_MS=0`。
+- **可选保活（`STREAM_KEEPALIVE_MS`，默认 `0` 关闭，推荐 `10000`）**：默认关闭。设置后（针对 15 秒响应头超时等客户端推荐设为 `10000` 毫秒，#2217），当流在首个真实内容前等待超过间隔（包括决策路由等前置异步等待）时，MyFreeAPI 会刷出 HTTP 200 流式响应头：SSE 路由发送无内容帧（OpenAI/Responses/Gemini SSE 发 `: keepalive`，`/v1/messages` 发 `ping`），非 SSE 格式（Ollama NDJSON、Gemini JSON 数组）仅刷出一次响应头而不写正文保活字节。提交首个真实内容时定时器立即停止，快速流全程保持逐字节一致。由于尚未发出模型内容，同一条打开的流上仍可故障转移。开启后超过间隔的权衡：提前刷出响应头后无法再发送 `X-Routed-Via` / `X-Fallback-*`（不使用 HTTP trailer，因为 Fetch 不读取且代理常会缓冲或剥离），后续失败会以 HTTP 200 加流内错误返回而失去非 200 状态码与 `Retry-After`（支持该字段的错误体仍保留 `retryAtMs`）。依赖 HTTP 状态码的场景（例如前置 LiteLLM 路由）保持 `STREAM_KEEPALIVE_MS=0`。
 - **流中回退**：错误在发送真实内容前到达则可重试；真实内容发出后则诚实返回流内错误（`stream_error`、Anthropic `error` 或 `response.failed`）。
 - **统一回退循环** —— 所有面共享 `lib/fallback-loop.ts` 做重试预算、冷却、尝试轨迹、耗尽渲染。
 
@@ -20,7 +20,7 @@
 
 ```
 解析 + 校验 (zod)
-  ├─ 压缩（可选，X-FreeLLM-Compress）
+  ├─ 压缩（可选，X-MyFree-Compress）
   ├─ 系统提示词注入（配置档强制）
   ├─ 图片降采样 (normalizeMessageImages)
   ├─ 词元估算（chars/4 启发式）
@@ -217,8 +217,8 @@ Codex CLI 和 Agents SDK 说 **Responses API**。适配层是无状态的：不�
 | `X-Fallback-Trail` | `platform/model keyN=class; …`（最多 10） |
 | `X-Fallback-Detail` | **可选**：`platform/model keyN=outcome t=start+durationMs msg=summary; …` |
 | `Retry-After` | 到最近冷却过期的秒数（429 耗尽） |
-| `X-FreeLLM-Cache` | `HIT` / `MISS` / `OFF`（响应缓存） |
-| `X-FreeLLM-Compress` | 压缩管线元数据 |
+| `X-MyFree-Cache` | `HIT` / `MISS` / `OFF`（响应缓存） |
+| `X-MyFree-Compress` | 压缩管线元数据 |
 
 ---
 
@@ -248,14 +248,14 @@ Codex CLI 和 Agents SDK 说 **Responses API**。适配层是无状态的：不�
 
 ## 12. 压缩管线（可选）
 
-`X-FreeLLM-Compress` 头 → `compressRequest(messages, {header, tools, cacheControlPrefixLength})` → 返回压缩后消息 + 缓存键。引擎：`lite`、`jsoncompact`、`dedup`、`aging`、`relevance`、`hard-budget`、`filter-definitions`、`custom-filters`、`toolfilter`、`read-lifecycle`。缓存键含 `compression.cacheKey`，不同压缩等级永不碰撞。
+`X-MyFree-Compress` 头 → `compressRequest(messages, {header, tools, cacheControlPrefixLength})` → 返回压缩后消息 + 缓存键。引擎：`lite`、`jsoncompact`、`dedup`、`aging`、`relevance`、`hard-budget`、`filter-definitions`、`custom-filters`、`toolfilter`、`read-lifecycle`。缓存键含 `compression.cacheKey`，不同压缩等级永不碰撞。
 
 ---
 
 ## 13. 响应缓存（可选）
 
-- **范围**：流式与非流式皆可、可缓存温度（`temperature ≤ 1` 或未设）、`X-FreeLLM-Cache: on` 或 `RESPONSE_CACHE=1`。
+- **范围**：流式与非流式皆可、可缓存温度（`temperature ≤ 1` 或未设）、`X-MyFree-Cache: on` 或 `RESPONSE_CACHE=1`。
 - **键**：规范化请求（模型、消息、所有采样参数、工具、stop、response_format、n、seed、惩罚、logit_bias、logprobs、top_logprobs、reasoning_effort、压缩）的 SHA-256。
 - **存储**：内存 LRU、TTL + 温度闸门。分两个存储 —— JSON 正文（持久化到 SQLite）与流式 SSE（仅内存），共用同一个 `RESPONSE_CACHE_MAX_ENTRIES` 上限；统计中的 `entries` 同时计入两者。
-- **命中**：返回缓存体、`X-Routed-Via: cache`、`X-FreeLLM-Cache: HIT`，**零提供方额度消耗**。流式命中会逐字节重放存储的 SSE。
+- **命中**：返回缓存体、`X-Routed-Via: cache`、`X-MyFree-Cache: HIT`，**零提供方额度消耗**。流式命中会逐字节重放存储的 SSE。
 - **流式存储**：仅在请求可缓存时才缓冲帧（缓存关闭时不保留任何内容），超过 2 MB 重放上限即丢弃。被截断（`finish_reason: length`）、出错或中断的流永不存储。

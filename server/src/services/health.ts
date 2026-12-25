@@ -4,14 +4,13 @@ import { BaseProvider } from '../providers/base.js';
 import { decrypt } from '../lib/crypto.js';
 import { decryptProxyUrl } from '../lib/key-proxy.js';
 import { withKeyProxy } from '../lib/proxy.js';
-import type { Platform, KeyStatus } from '@freellmapi/shared/types.js';
+import type { Platform, KeyStatus } from '@myfreeapi/shared/types.js';
 import { inferQuotaPoolKey } from './provider-quota.js';
 import { updateDegradationState } from './degradation.js';
 import type { Scheduler } from '../lib/scheduler.js';
 import { sanitizeProviderErrorMessage } from '../lib/error-redaction.js';
 import { providerLog } from '../lib/server-logs.js';
 import { triggerBuiltinModelDiscovery } from './builtin-model-discovery.js';
-import { probeCustomDecisionEndpoint } from './decision.js';
 
 const DEFAULT_CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 // Floor of 60s: a misconfigured tiny interval turns the health pass into a
@@ -368,32 +367,6 @@ export async function checkKeyHealth(keyId: number): Promise<KeyStatus> {
       recordInvalidFailure(keyId, row.platform);
     }
 
-    // #2148: /models proves the server is up, not that it answers decisions in
-    // the format the endpoint is set to. Servers can answer an unknown route
-    // with HTTP 200 (LM Studio), so a custom key with decision rows is also
-    // asked one decision, and only a reply that parses in its format counts.
-    // An endpoint that serves only decisions is marked 'error' (not 'invalid':
-    // the key is fine, so nothing counts toward auto-disable). One that also
-    // serves chat or other models keeps its status, since those still work,
-    // and shows the reason on the key.
-    if (isValid && row.platform === 'custom') {
-      const probe = await withKeyProxy(decryptProxyUrl(row), () => probeCustomDecisionEndpoint(keyId, apiKey, row.base_url));
-      if (probe.checked && probe.error) {
-        const decisionError = sanitizeProviderErrorMessage(probe.error);
-        if (probe.decisionOnly) {
-          status = 'error';
-          db.prepare('UPDATE api_keys SET status = ?, last_health_error = ? WHERE id = ?').run(status, decisionError, keyId);
-        } else {
-          db.prepare('UPDATE api_keys SET last_health_error = ? WHERE id = ?').run(decisionError, keyId);
-        }
-        providerLog(
-          'warn',
-          `[Health] Key ${keyId} (${row.platform}, base=${row.base_url ?? 'default'}) decision probe failed: ${decisionError}`,
-          { provider: row.platform, event: 'decision_probe_failed' },
-        );
-      }
-    }
-
     return status;
   } catch (err: any) {
     // Transport errors (DNS/timeout/TLS) — provider unreachable, not necessarily
@@ -402,7 +375,7 @@ export async function checkKeyHealth(keyId: number): Promise<KeyStatus> {
     // Include platform + base_url so a flapping CloudFront edge or DNS failure is
     // attributable to the responsible provider in one log read. The leading
     // "[Health] Key N (" prefix is preserved so the 12-hourly crash watchdog
-    // (cron bff5ae167d28) that scrapes /tmp/freellmapi.log for these lines
+    // (cron bff5ae167d28) that scrapes /tmp/myfreeapi.log for these lines
     // continues to match unchanged.
     // A 429 here means the provider rate-limited the validation itself:
     // remember it so the scheduled pass backs off instead of re-asking every

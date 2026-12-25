@@ -78,12 +78,12 @@ describe('Full Integration Flow', () => {
 
   it('Step 4: Add a Groq key', async () => {
     const { status, body } = await req(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_integration_test_key',
       label: 'Integration Test',
     });
     expect(status).toBe(201);
-    expect(body.platform).toBe('groq');
+    expect(body.platform).toBe('qiniu');
     expect(body.maskedKey).toContain('...');
   });
 
@@ -93,7 +93,7 @@ describe('Full Integration Flow', () => {
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
       // If it's calling the Groq API, return an error
-      if (urlStr.includes('api.groq.com')) {
+      if (urlStr.includes('api.qnaigc.com')) {
         return {
           ok: false,
           status: 401,
@@ -141,7 +141,7 @@ describe('Full Integration Flow', () => {
   it('Step 9: Delete a key if any exist', async () => {
     // Add a fresh key to ensure we have one to delete
     await req(app, 'POST', '/api/keys', {
-      platform: 'groq', key: 'gsk_delete_test', label: 'delete-test',
+      platform: 'qiniu', key: 'gsk_delete_test', label: 'delete-test',
     });
     const { body: keys } = await req(app, 'GET', '/api/keys');
     const target = keys.find((k: any) => k.label === 'delete-test');

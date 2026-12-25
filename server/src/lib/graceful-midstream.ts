@@ -26,7 +26,7 @@ export function isGracefulMidstreamCloseEnabled(): boolean {
   } catch {
     stored = undefined; // DB not ready: never throw on the proxy hot path.
   }
-  for (const raw of [stored, process.env.FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE]) {
+  for (const raw of [stored, process.env.MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE]) {
     if (raw === undefined || raw.trim() === '') continue;
     const value = raw.trim().toLowerCase();
     return value === '1' || value === 'true';

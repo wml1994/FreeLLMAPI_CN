@@ -63,7 +63,7 @@ const GOOD_RESULT = {
 
 const record = (over: Partial<Parameters<typeof formatAttemptDetail>[0][number]> = {}) => ({
   ordinal: 0,
-  platform: 'groq',
+  platform: 'qiniu',
   modelId: 'llama-3.3-70b',
   keyOrdinal: 1,
   outcome: 'rate_limited' as const,
@@ -75,29 +75,29 @@ const record = (over: Partial<Parameters<typeof formatAttemptDetail>[0][number]>
 
 describe('formatAttemptDetail', () => {
   it('leads with the same shape as X-Fallback-Trail so the two headers line up', () => {
-    expect(formatAttemptDetail([record()])).toBe('groq/llama-3.3-70b key1=rate_limited t=0+11ms');
+    expect(formatAttemptDetail([record()])).toBe('qiniu/llama-3.3-70b key1=rate_limited t=0+11ms');
   });
 
   it('carries the per-hop timing that the trail cannot express', () => {
     const value = formatAttemptDetail([
       record({ startOffsetMs: 0, durationMs: 39_000 }),
-      record({ ordinal: 1, platform: 'google', modelId: 'gemini-2.5-flash', keyOrdinal: 2, outcome: 'timeout', startOffsetMs: 39_000, durationMs: 12 }),
+      record({ ordinal: 1, platform: 'zhipu', modelId: 'gemini-2.5-flash', keyOrdinal: 2, outcome: 'timeout', startOffsetMs: 39_000, durationMs: 12 }),
     ]);
     // A 39s stall followed by a fast failure — indistinguishable in the trail.
     expect(value).toBe(
-      'groq/llama-3.3-70b key1=rate_limited t=0+39000ms; ' +
+      'qiniu/llama-3.3-70b key1=rate_limited t=0+39000ms; ' +
       'google/gemini-2.5-flash key2=timeout t=39000+12ms',
     );
   });
 
   it('appends the redacted provider message when there is one', () => {
     const value = formatAttemptDetail([record({ errorSummary: 'Groq API error 429: rate limit' })]);
-    expect(value).toBe('groq/llama-3.3-70b key1=rate_limited t=0+11ms msg=Groq API error 429: rate limit');
+    expect(value).toBe('qiniu/llama-3.3-70b key1=rate_limited t=0+11ms msg=Groq API error 429: rate limit');
   });
 
   it('replaces semicolons in the message so they cannot forge a record boundary', () => {
     const value = formatAttemptDetail([record({ errorSummary: 'first; second' })]);
-    expect(value).toBe('groq/llama-3.3-70b key1=rate_limited t=0+11ms msg=first, second');
+    expect(value).toBe('qiniu/llama-3.3-70b key1=rate_limited t=0+11ms msg=first, second');
     expect(value.split('; ')).toHaveLength(1);
   });
 
@@ -170,7 +170,7 @@ describe('X-Fallback-Detail on the wire', () => {
     const { encrypted, iv, authTag } = encrypt('detail-header-test-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'detail-header', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'detail-header', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
   });
 
@@ -285,7 +285,7 @@ describe('X-Fallback-Detail value safety', () => {
     const value = headersFor([record({ modelId: '我的模型' })])['X-Fallback-Detail'];
 
     expect(value).toMatch(/^[\x20-\x7e]*$/);
-    expect(decodeURIComponent(value.slice('groq/'.length).split(' ')[0])).toBe('我的模型');
+    expect(decodeURIComponent(value.slice('qiniu/'.length).split(' ')[0])).toBe('我的模型');
   });
 
   it('keeps the whole value inside the header budget even at ten long hops', () => {

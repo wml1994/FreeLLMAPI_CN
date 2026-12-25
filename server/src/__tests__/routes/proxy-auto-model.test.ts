@@ -44,14 +44,14 @@ describe('Virtual "auto" model', () => {
   beforeEach(async () => {
     const db = getDb();
     // Unification is always on: /v1/models lists one entry per logical model
-    // (owned_by = freellmapi, id = canonical slug) that aggregates availability
+    // (owned_by = myfreeapi, id = canonical slug) that aggregates availability
     // across its providers. This suite asserts the availability tagging (#242)
     // and context-window advertising (#282) under that unified shape.
     db.prepare('DELETE FROM api_keys').run();
     db.prepare('DELETE FROM requests').run();
 
     const addKey = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_auto_model_test',
       label: 'auto-model',
     });
@@ -69,7 +69,7 @@ describe('Virtual "auto" model', () => {
     expect(body.data[0]).toMatchObject({
       id: 'auto',
       object: 'model',
-      owned_by: 'freellmapi',
+      owned_by: 'myfreeapi',
     });
     // Real catalog models still follow.
     expect(body.data.length).toBeGreaterThan(1);
@@ -105,10 +105,10 @@ describe('Virtual "auto" model', () => {
       if (m.available) expect(m.unavailable_reason).toBeNull();
       else expect(['no_key', 'disabled']).toContain(m.unavailable_reason);
     }
-    // Every logical model is owned_by freellmapi (unified). Only a groq key is
+    // Every logical model is owned_by myfreeapi (unified). Only a groq key is
     // seeded, so at least one model is available (served by groq) and at least
     // one model with no provider key is listed but unavailable.
-    expect(models.every((m: any) => m.owned_by === 'freellmapi')).toBe(true);
+    expect(models.every((m: any) => m.owned_by === 'myfreeapi')).toBe(true);
     expect(models.some((m: any) => m.available)).toBe(true);
     expect(models.some((m: any) => !m.available && m.unavailable_reason === 'no_key')).toBe(true);
   });
@@ -159,7 +159,7 @@ describe('Virtual "auto" model', () => {
   // used to be listed with unavailable_reason "disabled" (#242).
   it('leaves a fully-disabled model out of every model list (#2376)', async () => {
     const db = getDb();
-    const row = db.prepare("SELECT display_name FROM models WHERE platform='groq' AND enabled=1 LIMIT 1").get() as { display_name: string } | undefined;
+    const row = db.prepare("SELECT display_name FROM models WHERE platform='qiniu' AND enabled=1 LIMIT 1").get() as { display_name: string } | undefined;
     expect(row).toBeDefined();
     // A unified model stays available while ANY of its providers is enabled, so
     // disable every provider that serves this logical model (same display_name).
@@ -222,7 +222,7 @@ describe('Virtual "auto" model', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return {
           ok: true,
           json: () => Promise.resolve({

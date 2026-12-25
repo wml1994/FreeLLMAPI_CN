@@ -31,7 +31,7 @@ const toolFrames = (...deltas: object[][]) =>
 function mockGroqStream(sse: string): void {
   const originalFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-    if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+    if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
       return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
     return originalFetch(url, init);
@@ -89,7 +89,7 @@ describe('inbound Gemini/Ollama streams split packed tool_call deltas (#2241)', 
     const key = encrypt('gsk_inbound_tool_delta_test');
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'tool-delta-test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'tool-delta-test', ?, ?, ?, 'healthy', 1)
     `).run(key.encrypted, key.iv, key.authTag);
     setSetting('ollama_emulation', 'open-loopback');
   });

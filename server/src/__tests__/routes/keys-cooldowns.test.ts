@@ -49,15 +49,15 @@ describe('Key cooldown visibility and clearing', () => {
   });
 
   it('reports an empty cooldown list for a key that is not benched', async () => {
-    await createKey(app, 'groq', 'gsk_testkeyvalue123456');
+    await createKey(app, 'qiniu', 'gsk_testkeyvalue123456');
     const { status, body } = await request(app, 'GET', '/api/keys');
     expect(status).toBe(200);
     expect(body[0].cooldowns).toEqual([]);
   });
 
   it('surfaces active cooldowns on the key list', async () => {
-    const id = await createKey(app, 'groq', 'gsk_testkeyvalue123456');
-    setCooldown('groq', 'llama-3.3-70b', id, 5 * 60_000);
+    const id = await createKey(app, 'qiniu', 'gsk_testkeyvalue123456');
+    setCooldown('qiniu', 'llama-3.3-70b', id, 5 * 60_000);
 
     const { body } = await request(app, 'GET', '/api/keys');
     const key = body.find((k: any) => k.id === id);
@@ -70,8 +70,8 @@ describe('Key cooldown visibility and clearing', () => {
   });
 
   it('surfaces APINex check-in cooldown provenance without marking the key unhealthy', async () => {
-    const id = await createKey(app, 'apinex', 'api-test-key-value123456');
-    setCooldown('apinex', 'free/gemini-3.8-flash', id, 15 * 60_000, 'checkin');
+    const id = await createKey(app, 'zhipu', 'api-test-key-value123456');
+    setCooldown('zhipu', 'free/gemini-3.8-flash', id, 15 * 60_000, 'checkin');
     const { status, body } = await request(app, 'GET', '/api/keys');
     const key = body.find((k: any) => k.id === id);
     expect(status).toBe(200);
@@ -81,22 +81,22 @@ describe('Key cooldown visibility and clearing', () => {
   });
 
   it('APINex check-in recovery removes only check-in holds, not credit or rate limits', async () => {
-    const id = await createKey(app, 'apinex', 'api-test-key-value123456');
-    const sibling = await createKey(app, 'apinex', 'api-test-key-value654321');
-    setCooldown('apinex', 'free/gemini-3.8-flash', id, 15 * 60_000, 'checkin');
-    setCooldown('apinex', 'free/qwen3', id, 15 * 60_000, 'checkin');
-    setCooldown('apinex', 'free/deepseek', id, 60 * 60_000, 'credit');
-    setCooldown('apinex', 'free/llama', id, 60 * 60_000, 'authoritative');
-    setCooldown('apinex', 'free/gemini-3.8-flash', sibling, 15 * 60_000, 'checkin');
+    const id = await createKey(app, 'zhipu', 'api-test-key-value123456');
+    const sibling = await createKey(app, 'zhipu', 'api-test-key-value654321');
+    setCooldown('zhipu', 'free/gemini-3.8-flash', id, 15 * 60_000, 'checkin');
+    setCooldown('zhipu', 'free/qwen3', id, 15 * 60_000, 'checkin');
+    setCooldown('zhipu', 'free/deepseek', id, 60 * 60_000, 'credit');
+    setCooldown('zhipu', 'free/llama', id, 60 * 60_000, 'authoritative');
+    setCooldown('zhipu', 'free/gemini-3.8-flash', sibling, 15 * 60_000, 'checkin');
 
     const { status, body } = await request(app, 'DELETE', `/api/keys/${id}/cooldowns/checkin`);
     expect(status).toBe(200);
     expect(body.cleared).toBe(2);
-    expect(isOnCooldown('apinex', 'free/gemini-3.8-flash', id)).toBe(false);
-    expect(isOnCooldown('apinex', 'free/qwen3', id)).toBe(false);
-    expect(isOnCooldown('apinex', 'free/deepseek', id)).toBe(true);
-    expect(isOnCooldown('apinex', 'free/llama', id)).toBe(true);
-    expect(isOnCooldown('apinex', 'free/gemini-3.8-flash', sibling)).toBe(true);
+    expect(isOnCooldown('zhipu', 'free/gemini-3.8-flash', id)).toBe(false);
+    expect(isOnCooldown('zhipu', 'free/qwen3', id)).toBe(false);
+    expect(isOnCooldown('zhipu', 'free/deepseek', id)).toBe(true);
+    expect(isOnCooldown('zhipu', 'free/llama', id)).toBe(true);
+    expect(isOnCooldown('zhipu', 'free/gemini-3.8-flash', sibling)).toBe(true);
 
     const after = await request(app, 'GET', '/api/keys');
     const key = after.body.find((k: any) => k.id === id);
@@ -107,38 +107,38 @@ describe('Key cooldown visibility and clearing', () => {
   });
 
   it('APINex check-in recovery rejects unrelated providers and unknown keys', async () => {
-    const groq = await createKey(app, 'groq', 'gsk_testkeyvalue123456');
-    setCooldown('groq', 'llama-3.3-70b', groq, 60 * 60_000, 'credit');
+    const groq = await createKey(app, 'qiniu', 'gsk_testkeyvalue123456');
+    setCooldown('qiniu', 'llama-3.3-70b', groq, 60 * 60_000, 'credit');
     expect((await request(app, 'DELETE', `/api/keys/${groq}/cooldowns/checkin`)).status).toBe(400);
-    expect(isOnCooldown('groq', 'llama-3.3-70b', groq)).toBe(true);
+    expect(isOnCooldown('qiniu', 'llama-3.3-70b', groq)).toBe(true);
     expect((await request(app, 'DELETE', '/api/keys/987654/cooldowns/checkin')).status).toBe(404);
     expect((await request(app, 'DELETE', '/api/keys/abc/cooldowns/checkin')).status).toBe(400);
   });
 
   it('DELETE /api/keys/:id/cooldowns clears them and reports the count', async () => {
-    const id = await createKey(app, 'groq', 'gsk_testkeyvalue123456');
-    setCooldown('groq', 'llama-3.3-70b', id, 60 * 60_000);
-    setCooldown('groq', 'llama-3.1-8b', id, 60 * 60_000);
+    const id = await createKey(app, 'qiniu', 'gsk_testkeyvalue123456');
+    setCooldown('qiniu', 'llama-3.3-70b', id, 60 * 60_000);
+    setCooldown('qiniu', 'llama-3.1-8b', id, 60 * 60_000);
 
     const { status, body } = await request(app, 'DELETE', `/api/keys/${id}/cooldowns`);
     expect(status).toBe(200);
     expect(body.cleared).toBe(2);
 
-    expect(isOnCooldown('groq', 'llama-3.3-70b', id)).toBe(false);
+    expect(isOnCooldown('qiniu', 'llama-3.3-70b', id)).toBe(false);
     const after = await request(app, 'GET', '/api/keys');
     expect(after.body.find((k: any) => k.id === id).cooldowns).toEqual([]);
   });
 
   it('does not disturb cooldowns belonging to another key', async () => {
-    const a = await createKey(app, 'groq', 'gsk_testkeyvalueAAAAAA');
-    const b = await createKey(app, 'cerebras', 'csk-testkeyvalueBBBBBB');
-    setCooldown('groq', 'llama-3.3-70b', a, 60 * 60_000);
-    setCooldown('cerebras', 'qwen-3-coder', b, 60 * 60_000);
+    const a = await createKey(app, 'qiniu', 'gsk_testkeyvalueAAAAAA');
+    const b = await createKey(app, 'siliconflowcn', 'csk-testkeyvalueBBBBBB');
+    setCooldown('qiniu', 'llama-3.3-70b', a, 60 * 60_000);
+    setCooldown('siliconflowcn', 'qwen-3-coder', b, 60 * 60_000);
 
     await request(app, 'DELETE', `/api/keys/${a}/cooldowns`);
 
-    expect(isOnCooldown('groq', 'llama-3.3-70b', a)).toBe(false);
-    expect(isOnCooldown('cerebras', 'qwen-3-coder', b)).toBe(true);
+    expect(isOnCooldown('qiniu', 'llama-3.3-70b', a)).toBe(false);
+    expect(isOnCooldown('siliconflowcn', 'qwen-3-coder', b)).toBe(true);
   });
 
   it('returns 404 for an unknown key and 400 for a non-numeric id', async () => {
@@ -150,7 +150,7 @@ describe('Key cooldown visibility and clearing', () => {
   });
 
   it('requires dashboard auth', async () => {
-    const id = await createKey(app, 'groq', 'gsk_testkeyvalue123456');
+    const id = await createKey(app, 'qiniu', 'gsk_testkeyvalue123456');
     const server = app.listen(0, '127.0.0.1');
     if (!server.listening) await new Promise<void>(resolve => server.once('listening', () => resolve()));
     const addr = server.address() as any;

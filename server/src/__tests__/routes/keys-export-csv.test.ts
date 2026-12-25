@@ -52,7 +52,7 @@ describe('Keys CSV export — formula injection guard (FIX 3)', () => {
 
   it('prefixes formula-leading labels with a single quote', async () => {
     await post(app, '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_realkey_123456',
       label: '=HYPERLINK("http://evil.example","click")',
     });
@@ -76,7 +76,7 @@ describe('Keys CSV export — formula injection guard (FIX 3)', () => {
       ['@SUM(A1)', "'@"],
     ] as const) {
       getDb().prepare('DELETE FROM api_keys').run();
-      await post(app, '/api/keys', { platform: 'groq', key: 'gsk_realkey_123456', label });
+      await post(app, '/api/keys', { platform: 'qiniu', key: 'gsk_realkey_123456', label });
       const { text } = await exportCsvText(app);
       const dataLine = text.trim().split('\n')[1]!;
       expect(dataLine).toContain(`"${lead}`);
@@ -84,7 +84,7 @@ describe('Keys CSV export — formula injection guard (FIX 3)', () => {
   });
 
   it('leaves ordinary labels untouched', async () => {
-    await post(app, '/api/keys', { platform: 'groq', key: 'gsk_realkey_123456', label: 'My Groq Key' });
+    await post(app, '/api/keys', { platform: 'qiniu', key: 'gsk_realkey_123456', label: 'My Groq Key' });
     const { text } = await exportCsvText(app);
     const dataLine = text.trim().split('\n')[1]!;
     expect(dataLine).toContain('"My Groq Key"');

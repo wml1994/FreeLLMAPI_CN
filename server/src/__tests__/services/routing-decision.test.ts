@@ -18,7 +18,7 @@ import {
   ROUTER_CLIENT,
 } from '../../services/routing-decision.js';
 import { seedDecisionModels } from '../helpers/decision-models.js';
-import type { ChatMessage } from '@freellmapi/shared/types.js';
+import type { ChatMessage } from '@myfreeapi/shared/types.js';
 
 const realFetch = globalThis.fetch;
 
@@ -74,21 +74,21 @@ describe('decision routing (#1354)', () => {
 
   it('does nothing (no decision call) unless the decision strategy is active', async () => {
     setRoutingStrategy('balanced');
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     const fn = mockFetch(() => cloudflareAnswer('smartest', 0.9));
     expect(await applyDecisionRouting(HARD)).toBeNull();
     expect(fn).not.toHaveBeenCalled();
   });
 
   it('skips the decision when the request pins a model', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     const fn = mockFetch(() => cloudflareAnswer('smartest', 0.9));
     expect(await applyDecisionRouting(HARD, { pinned: true })).toBeNull();
     expect(fn).not.toHaveBeenCalled();
   });
 
   it('routes THIS request with the preset the decision model picked', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     const fn = mockFetch(() => cloudflareAnswer('smartest', 0.82));
     const seen = await inRequest(async () => {
       const pick = await applyDecisionRouting(HARD);
@@ -108,7 +108,7 @@ describe('decision routing (#1354)', () => {
   });
 
   it('does not leak a pick into another request', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     mockFetch(() => cloudflareAnswer('fastest', 0.95));
     await inRequest(async () => { await applyDecisionRouting([user('hi')]); });
     const other = await inRequest(async () => effectiveRoutingStrategy());
@@ -116,14 +116,14 @@ describe('decision routing (#1354)', () => {
   });
 
   it('routes as Balanced when the decision model is unsure', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     mockFetch(() => cloudflareAnswer('reliable', 0.31));
     const pick = await chooseRoutingPreset(HARD);
     expect(pick).toEqual({ strategy: 'balanced', source: 'low_confidence', probability: 0.31, model: '@cf/cloudflare/clef-flash' });
   });
 
   it('honours a custom minimum probability', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     setDecisionRoutingSettings({ minProbability: 0.3 });
     mockFetch(() => cloudflareAnswer('reliable', 0.31));
     expect((await chooseRoutingPreset(HARD)).strategy).toBe('reliable');
@@ -133,7 +133,7 @@ describe('decision routing (#1354)', () => {
     // A low-confidence pick cached as Balanced must not outlive a lowering of
     // the threshold: the point of lowering it is to let the model's own pick
     // through for texts already judged during the cache TTL.
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     const fn = mockFetch(() => cloudflareAnswer('reliable', 0.31));
     expect(await chooseRoutingPreset(HARD)).toMatchObject({ strategy: 'balanced', source: 'low_confidence' });
     setDecisionRoutingSettings({ minProbability: 0.3 });
@@ -146,7 +146,7 @@ describe('decision routing (#1354)', () => {
   });
 
   it('asks once per turn: the same text is answered from cache', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     const fn = mockFetch(() => cloudflareAnswer('fastest', 0.9));
     expect((await chooseRoutingPreset([user('what is 2+2')])).source).toBe('decision');
     const again = await chooseRoutingPreset([user('what is 2+2'), { role: 'assistant', content: '', tool_calls: [] }, { role: 'tool', content: '4', tool_call_id: 'x' }]);
@@ -157,7 +157,7 @@ describe('decision routing (#1354)', () => {
   });
 
   it('routes as Balanced on a slow decision instead of holding the request', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     mockFetch((_url, init) => new Promise<Response>((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted')));
     }));
@@ -174,7 +174,7 @@ describe('decision routing (#1354)', () => {
   });
 
   it('routes as Balanced when the decision call fails or answers off-list', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     mockFetch(() => new Response('boom', { status: 500 }));
     expect(await chooseRoutingPreset(HARD)).toMatchObject({ strategy: 'balanced', source: 'error' });
     resetDecisionRoutingCache();
@@ -192,7 +192,7 @@ describe('decision routing (#1354)', () => {
   });
 
   it('records picks and fallbacks for the dashboard', async () => {
-    addKey('cloudflare', 'acct:token');
+    addKey('scnet', 'acct:token');
     mockFetch(() => cloudflareAnswer('fastest', 0.9));
     await applyDecisionRouting([user('hi')]);
     await applyDecisionRouting([]);
@@ -267,9 +267,9 @@ describe('decision routing status (setup guide)', () => {
   it('names the providers whose key would make it ready, until one exists', async () => {
     const { getDecisionRoutingStatus } = await import('../../services/routing-decision.js');
     seedDecisionModels();
-    expect(getDecisionRoutingStatus()).toMatchObject({ ready: false, hasModels: true, keyPlatforms: ['cloudflare', 'openrouter'] });
-    addKey('openrouter', 'sk-or');
-    expect(getDecisionRoutingStatus()).toMatchObject({ ready: true, keyPlatforms: ['cloudflare', 'openrouter'] });
+    expect(getDecisionRoutingStatus()).toMatchObject({ ready: false, hasModels: true, keyPlatforms: ['scnet', 'siliconflow'] });
+    addKey('siliconflow', 'sk-or');
+    expect(getDecisionRoutingStatus()).toMatchObject({ ready: true, keyPlatforms: ['scnet', 'siliconflow'] });
   });
 
   it("does not count a BeatAPI key as ready under 'auto', but does when BeatAPI is pinned", async () => {

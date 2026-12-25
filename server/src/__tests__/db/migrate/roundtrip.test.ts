@@ -8,7 +8,6 @@ const LEGACY_BASELINE_FILENAME = '20260101_000000_legacy_baseline.ts';
 const CUSTOM_PROVIDER_MODALITIES_FILENAME = '20260627_000001_custom_provider_modalities.ts';
 const CATALOG_MODEL_STATE_FILENAME = '20260627_000002_catalog_model_state.ts';
 const REQUEST_AGGREGATES_FILENAME = '20260628_120000_request_aggregates.ts';
-const GITHUB_GPT41_CONTEXT_FILENAME = '20260630_000001_github_gpt41_context.ts';
 const REQUEST_CLIENT_INFO_FILENAME = '20260706_000001_request_client_info.ts';
 const CUSTOM_MODEL_TOOL_SUPPORT_FILENAME = '20260706_000002_custom_model_tool_support.ts';
 const PROFILE_CHAIN_BACKFILL_FILENAME = '20260714_000001_profile_chain_backfill.ts';
@@ -67,6 +66,14 @@ const CHAIN_KEYWORD_RULES_FILENAME = '20261209_000001_chain_keyword_rules.ts';
 const MODEL_EGRESS_FILENAME = '20261209_000002_model_egress.ts';
 const PLAYGROUND_ATTACHMENTS_FILENAME = '20261211_000001_playground_attachments.ts';
 const TOMBSTONE_CATALOG_ACK_FILENAME = '20261216_000001_tombstone_catalog_ack.ts';
+const ADD_QINIU_PROVIDER_FILENAME = '20261221_000001_add_qiniu_provider.ts';
+const ADD_ANTDIGITAL_PROVIDER_FILENAME = '20261221_000002_add_antdigital_provider.ts';
+const ADD_TELEAI_PROVIDER_FILENAME = '20261221_000003_add_teleai_provider.ts';
+const ADD_SCNET_PROVIDER_FILENAME = '20261221_000004_add_scnet_provider.ts';
+const ADD_XFMAAS_PROVIDER_FILENAME = '20261221_000005_add_xfmaas_provider.ts';
+const ADD_TOKENHUB_PROVIDER_FILENAME = '20261221_000006_add_tokenhub_provider.ts';
+const ADD_SILICONFLOWCN_PROVIDER_FILENAME = '20261221_000007_add_siliconflowcn_provider.ts';
+const ADD_BAILIAN_PROVIDER_FILENAME = '20261221_000008_add_bailian_provider.ts';
 
 interface SchemaRow {
   type: string;
@@ -104,24 +111,21 @@ describe('migration round trip', () => {
 
     try {
       runLegacyBaseline(db);
-      db.prepare(`
-        UPDATE models
-           SET enabled = 1
-         WHERE platform = 'opencode'
-           AND model_id IN ('nemotron-3-super-free', 'minimax-m3-free')
-      `).run();
-
-      expect(getEnabledZenDeadPromoCount(db)).toBe(2);
+      // The foreign-platform sweep in the baseline must have removed every
+      // seeded row of a removed provider (key-free catalog rows).
+      const removedRows = db.prepare(`
+        SELECT COUNT(*) AS count FROM models
+         WHERE platform IN ('groq', 'openrouter', 'cerebras', 'llm7', 'opencode', 'ovh', 'github')
+      `).get() as { count: number };
+      expect(removedRows.count).toBe(0);
 
       await runMigrations(db, 'up');
 
-      expect(getEnabledZenDeadPromoCount(db)).toBe(0);
       expect(getAppliedMigrationNames(db)).toEqual([
         LEGACY_BASELINE_FILENAME,
         CUSTOM_PROVIDER_MODALITIES_FILENAME,
         CATALOG_MODEL_STATE_FILENAME,
         REQUEST_AGGREGATES_FILENAME,
-        GITHUB_GPT41_CONTEXT_FILENAME,
         REQUEST_CLIENT_INFO_FILENAME,
         CUSTOM_MODEL_TOOL_SUPPORT_FILENAME,
         PROFILE_CHAIN_BACKFILL_FILENAME,
@@ -181,6 +185,14 @@ describe('migration round trip', () => {
         MODEL_EGRESS_FILENAME,
         PLAYGROUND_ATTACHMENTS_FILENAME,
         TOMBSTONE_CATALOG_ACK_FILENAME,
+        ADD_QINIU_PROVIDER_FILENAME,
+        ADD_ANTDIGITAL_PROVIDER_FILENAME,
+        ADD_TELEAI_PROVIDER_FILENAME,
+        ADD_SCNET_PROVIDER_FILENAME,
+        ADD_XFMAAS_PROVIDER_FILENAME,
+        ADD_TOKENHUB_PROVIDER_FILENAME,
+        ADD_SILICONFLOWCN_PROVIDER_FILENAME,
+        ADD_BAILIAN_PROVIDER_FILENAME,
       ]);
     } finally {
       db.close();
@@ -271,18 +283,6 @@ function getPendingMigrationNames(db: Database.Database): string[] {
     .map(status => status.filename);
 }
 
-function getEnabledZenDeadPromoCount(db: Database.Database): number {
-  const row = db.prepare(`
-    SELECT COUNT(*) AS count
-      FROM models
-     WHERE platform = 'opencode'
-       AND model_id IN ('nemotron-3-super-free', 'minimax-m3-free')
-       AND enabled = 1
-  `).get() as { count: number };
-
-  return row.count;
-}
-
 function snapshotSchema(db: Database.Database): SchemaRow[] {
   return db.prepare(`
     SELECT type, name, tbl_name, sql
@@ -292,6 +292,15 @@ function snapshotSchema(db: Database.Database): SchemaRow[] {
      ORDER BY type, name
   `).all() as SchemaRow[];
 }
+
+/** Tables whose migration-seeded rows are deleted by down() and re-inserted
+ *  by up(). SQLite assigns fresh rowids on the re-insert when a user row sits
+ *  above them, so the numeric id is not part of the round-trippable state —
+ *  it is excluded from the snapshot and from the sort order. */
+const UNSTABLE_COLUMNS: Record<string, string[]> = {
+  models: ['id'],
+  fallback_config: ['id', 'model_db_id'],
+};
 
 function snapshotAppState(db: Database.Database): DatabaseSnapshot {
   const tableNames = getAppTableNames(db);
@@ -321,14 +330,24 @@ function getAppTableNames(db: Database.Database): string[] {
 }
 
 function snapshotTableRows(db: Database.Database, tableName: string): unknown[] {
-  const columns = db.prepare(`PRAGMA table_info(${quoteIdentifier(tableName)})`).all() as { name: string }[];
+  const allColumns = db.prepare(`PRAGMA table_info(${quoteIdentifier(tableName)})`).all() as { name: string }[];
+  const drop = UNSTABLE_COLUMNS[tableName] ?? [];
+  const columns = allColumns.filter(column => !drop.includes(column.name));
   const orderBy = columns.map(column => quoteIdentifier(column.name)).join(', ');
 
-  return db.prepare(`
+  const rows = db.prepare(`
     SELECT *
       FROM ${quoteIdentifier(tableName)}
      ORDER BY ${orderBy}
-  `).all() as unknown[];
+  `).all() as Record<string, unknown>[];
+  if (drop.length === 0) return rows;
+  return rows.map(row => {
+    const stripped: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(row)) {
+      if (!drop.includes(key)) stripped[key] = value;
+    }
+    return stripped;
+  });
 }
 
 function hasTable(db: Database.Database, tableName: string): boolean {

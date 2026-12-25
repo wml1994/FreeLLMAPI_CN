@@ -20,7 +20,7 @@ describe('CLI provider keys through the dashboard API', () => {
   let token: string;
   let output: string;
   const secret = 'gsk_cli_integration_secret==';
-  const provider = resolveProvider('groq')!;
+  const provider = resolveProvider('qiniu')!;
 
   beforeAll(async () => {
     vi.stubEnv('ENCRYPTION_KEY', '0'.repeat(64));
@@ -52,7 +52,7 @@ describe('CLI provider keys through the dashboard API', () => {
   const run = (...args: string[]) => main(['--url', url, '--token', token, 'keys', ...args]);
 
   it('adds, validates, lists, and removes a key without returning its credentials', async () => {
-    expect(await run('add', 'groq', '--key', secret)).toBe(0);
+    expect(await run('add', 'qiniu', '--key', secret)).toBe(0);
     const row = getDb().prepare('SELECT * FROM api_keys').get() as {
       id: number; encrypted_key: string; iv: string; auth_tag: string; status: string;
     };
@@ -61,18 +61,18 @@ describe('CLI provider keys through the dashboard API', () => {
     expect(provider.validateKey).toHaveBeenCalledWith(secret, expect.objectContaining({ keyId: row.id }));
     expect(await run('list')).toBe(0);
     expect(output).toContain('PLATFORM\tMODELS');
-    expect(output).toContain('groq');
-    expect(await run('remove', 'groq', '--id', String(row.id))).toBe(0);
+    expect(output).toContain('qiniu');
+    expect(await run('remove', 'qiniu', '--id', String(row.id))).toBe(0);
     expect(getDb().prepare('SELECT * FROM api_keys').all()).toEqual([]);
     expect(output).not.toContain(secret);
     expect(output).not.toContain(token);
   });
 
   it('recognizes an inconclusive check despite the server preserving healthy status', async () => {
-    await run('add', 'groq', '--key', secret);
+    await run('add', 'qiniu', '--key', secret);
     vi.mocked(provider.validateKey).mockRejectedValueOnce(new Error('network unavailable'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await run('test', 'groq')).toBe(1);
+    expect(await run('test', 'qiniu')).toBe(1);
     expect(output).toContain('inconclusive (stored status: healthy)');
     expect(getDb().prepare('SELECT status FROM api_keys').get()).toEqual({ status: 'healthy' });
   });

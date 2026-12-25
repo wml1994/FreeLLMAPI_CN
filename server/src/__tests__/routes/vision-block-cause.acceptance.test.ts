@@ -112,7 +112,7 @@ describe('explicit block cause with image in history (#2061)', () => {
 
   it('vision model in cooldown: vision_quota_exhausted / cooldown', async () => {
     const { app, token } = fresh();
-    const keyId = insertKey('google', 'google-vision-cooldown');
+    const keyId = insertKey('zhipu', 'google-vision-cooldown');
     cooldownVisionModels(keyId);
 
     const res = await post(app, '/v1/chat/completions', PNG_IMAGE, token);
@@ -126,7 +126,7 @@ describe('explicit block cause with image in history (#2061)', () => {
 
   it('vision model with monthly quota exhausted: detail key_quota', async () => {
     const { app, token } = fresh();
-    const keyId = insertKey('google', 'google-vision-capped');
+    const keyId = insertKey('zhipu', 'google-vision-capped');
     setMonthlyBudgetCaps(keyId, { tokenCap: 1 });
 
     const res = await post(app, '/v1/chat/completions', PNG_IMAGE, token);
@@ -140,7 +140,7 @@ describe('explicit block cause with image in history (#2061)', () => {
 
   it('text with all keys in cooldown: cooldown without detail', async () => {
     const { app, token } = fresh();
-    const keyId = insertKey('google', 'google-text-cooldown');
+    const keyId = insertKey('zhipu', 'google-text-cooldown');
     cooldownAllKeyedModels(keyId);
 
     const res = await post(app, '/v1/chat/completions', TEXT_ONLY, token);
@@ -154,7 +154,7 @@ describe('explicit block cause with image in history (#2061)', () => {
 
   it('image by URL and in JPEG has the same cause; nothing is downloaded', async () => {
     const { app, token } = fresh();
-    const keyId = insertKey('google', 'google-vision-cooldown-url');
+    const keyId = insertKey('zhipu', 'google-vision-cooldown-url');
     cooldownVisionModels(keyId);
 
     // The example.invalid host does not resolve: if the gateway tried to download
@@ -201,7 +201,7 @@ describe('explicit block cause with image in history (#2061)', () => {
 
     // 2) Vision model in cooldown → vision_quota_exhausted / cooldown.
     const second = fresh();
-    const keyId = insertKey('google', 'google-vision-cooldown-responses');
+    const keyId = insertKey('zhipu', 'google-vision-cooldown-responses');
     cooldownVisionModels(keyId);
     const cooled = await post(second.app, '/v1/responses',
       responsesImage('data:image/png;base64,iVBORw0KGgo='), second.token);

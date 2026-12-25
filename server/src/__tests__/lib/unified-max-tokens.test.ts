@@ -64,97 +64,97 @@ describe('unifiedMaxTokensCap', () => {
 
 describe('resolveMaxTokens under the cap', () => {
   it('passes everything through untouched when the cap is disabled', () => {
-    expect(resolveMaxTokens('groq', 65536)).toBe(65536);
-    expect(resolveMaxTokens('groq', undefined)).toBeUndefined();
-    expect(resolveMaxTokens('cloudflare', undefined)).toBe(defaultMaxTokensFor('cloudflare'));
+    expect(resolveMaxTokens('qiniu', 65536)).toBe(65536);
+    expect(resolveMaxTokens('qiniu', undefined)).toBeUndefined();
+    expect(resolveMaxTokens('scnet', undefined)).toBe(defaultMaxTokensFor('scnet'));
   });
 
   it('lowers a requested value that exceeds the cap', () => {
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, 'auto');
-    expect(resolveMaxTokens('groq', 65536)).toBe(UNIFIED_MAX_TOKENS_AUTO);
+    expect(resolveMaxTokens('qiniu', 65536)).toBe(UNIFIED_MAX_TOKENS_AUTO);
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, '4096');
-    expect(resolveMaxTokens('groq', 65536)).toBe(4096);
+    expect(resolveMaxTokens('qiniu', 65536)).toBe(4096);
   });
 
   it('leaves a requested value at or below the cap alone', () => {
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, '4096');
-    expect(resolveMaxTokens('groq', 1024)).toBe(1024);
-    expect(resolveMaxTokens('groq', 4096)).toBe(4096);
+    expect(resolveMaxTokens('qiniu', 1024)).toBe(1024);
+    expect(resolveMaxTokens('qiniu', 4096)).toBe(4096);
   });
 
   it('clamps the platform default when the client sent nothing', () => {
-    const cfDefault = defaultMaxTokensFor('cloudflare')!;
+    const cfDefault = defaultMaxTokensFor('scnet')!;
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, String(cfDefault - 1));
-    expect(resolveMaxTokens('cloudflare', undefined)).toBe(cfDefault - 1);
+    expect(resolveMaxTokens('scnet', undefined)).toBe(cfDefault - 1);
   });
 
   it('still sends nothing for a platform with no default and no client value', () => {
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, 'auto');
-    expect(resolveMaxTokens('groq', undefined)).toBeUndefined();
+    expect(resolveMaxTokens('qiniu', undefined)).toBeUndefined();
   });
 
   it('never raises a value below the cap up to it', () => {
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, '100000');
-    expect(resolveMaxTokens('cloudflare', undefined)).toBe(defaultMaxTokensFor('cloudflare'));
-    expect(resolveMaxTokens('groq', 16)).toBe(16);
+    expect(resolveMaxTokens('scnet', undefined)).toBe(defaultMaxTokensFor('scnet'));
+    expect(resolveMaxTokens('qiniu', 16)).toBe(16);
   });
 });
 
 describe('per-platform max_tokens ceiling', () => {
   it('is declared only for platforms whose API rejects large values', () => {
-    expect(maxTokensCapFor('moondream')).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
-    expect(maxTokensCapFor('groq')).toBeUndefined();
+    expect(maxTokensCapFor('teleai')).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
+    expect(maxTokensCapFor('qiniu')).toBeUndefined();
     expect(maxTokensCapFor('nonsense-platform')).toBeUndefined();
   });
 
   it('clamps an oversized request even with the operator cap off', () => {
     expect(unifiedMaxTokensCap()).toBeNull();
-    expect(resolveMaxTokens('moondream', 65536)).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
+    expect(resolveMaxTokens('teleai', 65536)).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
     // Other platforms keep the historical pass-through behaviour.
-    expect(resolveMaxTokens('groq', 65536)).toBe(65536);
+    expect(resolveMaxTokens('qiniu', 65536)).toBe(65536);
   });
 
   it('leaves a request at or below the platform ceiling alone', () => {
-    expect(resolveMaxTokens('moondream', 128)).toBe(128);
-    expect(resolveMaxTokens('moondream', MOONDREAM_MAX_OUTPUT_TOKENS)).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
+    expect(resolveMaxTokens('teleai', 128)).toBe(128);
+    expect(resolveMaxTokens('teleai', MOONDREAM_MAX_OUTPUT_TOKENS)).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
   });
 
   it('sends nothing when the client sent nothing and the platform has no floor', () => {
-    expect(resolveMaxTokens('moondream', undefined)).toBeUndefined();
+    expect(resolveMaxTokens('teleai', undefined)).toBeUndefined();
   });
 
   it('takes the tighter of the platform ceiling and the operator cap', () => {
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, 'auto'); // 32768 — looser
-    expect(resolveMaxTokens('moondream', 65536)).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
+    expect(resolveMaxTokens('teleai', 65536)).toBe(MOONDREAM_MAX_OUTPUT_TOKENS);
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, '128'); // tighter than the platform
-    expect(resolveMaxTokens('moondream', 65536)).toBe(128);
+    expect(resolveMaxTokens('teleai', 65536)).toBe(128);
   });
 });
 
 describe('contextBudget clamping', () => {
   it('clamps max_tokens to the remaining context budget', () => {
-    expect(resolveMaxTokens('groq', 64000, 48000)).toBe(48000);
+    expect(resolveMaxTokens('qiniu', 64000, 48000)).toBe(48000);
   });
 
   it('leaves max_tokens alone when it fits', () => {
-    expect(resolveMaxTokens('groq', 4096, 60000)).toBe(4096);
+    expect(resolveMaxTokens('qiniu', 4096, 60000)).toBe(4096);
   });
 
   it('ignores contextBudget when undefined', () => {
-    expect(resolveMaxTokens('groq', 64000, undefined)).toBe(64000);
+    expect(resolveMaxTokens('qiniu', 64000, undefined)).toBe(64000);
   });
 
   it('ignores contextBudget when zero or negative', () => {
-    expect(resolveMaxTokens('groq', 64000, 0)).toBe(64000);
-    expect(resolveMaxTokens('groq', 64000, -100)).toBe(64000);
+    expect(resolveMaxTokens('qiniu', 64000, 0)).toBe(64000);
+    expect(resolveMaxTokens('qiniu', 64000, -100)).toBe(64000);
   });
 
   it('floors the result at 1', () => {
-    expect(resolveMaxTokens('groq', 64000, 1)).toBe(1);
+    expect(resolveMaxTokens('qiniu', 64000, 1)).toBe(1);
   });
 
   it('takes the tightest of context budget, platform cap, and operator cap', () => {
     settingStore.set(UNIFIED_MAX_TOKENS_SETTING, '16000');
-    expect(resolveMaxTokens('moondream', 64000, 48000)).toBe(Math.min(MOONDREAM_MAX_OUTPUT_TOKENS, 16000, 48000));
+    expect(resolveMaxTokens('teleai', 64000, 48000)).toBe(Math.min(MOONDREAM_MAX_OUTPUT_TOKENS, 16000, 48000));
   });
 });

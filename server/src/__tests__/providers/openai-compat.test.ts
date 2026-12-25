@@ -11,7 +11,7 @@ describe('OpenAICompatProvider', () => {
 
   beforeEach(() => {
     provider = new OpenAICompatProvider({
-      platform: 'groq',
+      platform: 'qiniu',
       name: 'TestProvider',
       baseUrl: 'https://api.test.com/v1',
       extraHeaders: { 'X-Custom': 'test' },
@@ -40,7 +40,7 @@ describe('OpenAICompatProvider', () => {
   }
 
   it('should set platform and name from config', () => {
-    expect(provider.platform).toBe('groq');
+    expect(provider.platform).toBe('qiniu');
     expect(provider.name).toBe('TestProvider');
   });
 
@@ -126,7 +126,7 @@ describe('OpenAICompatProvider', () => {
 
     it('strips `partial` on Groq even when the model id is a Kimi model', async () => {
       const captured = captureBody();
-      const groq = new OpenAICompatProvider({ platform: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' });
+      const groq = new OpenAICompatProvider({ platform: 'qiniu', name: 'Groq', baseUrl: 'https://api.qnaigc.com/v1' });
       await groq.chatCompletion('k', [prefill], 'moonshotai/kimi-k2-instruct-0905');
       expect(captured.body().messages[0]).not.toHaveProperty('partial');
       expect(captured.body().messages[0].content).toBe('continue this');
@@ -134,7 +134,7 @@ describe('OpenAICompatProvider', () => {
 
     it('strips `partial` on a non-strict built-in gateway that serves Kimi models', async () => {
       const captured = captureBody();
-      const openrouter = new OpenAICompatProvider({ platform: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' });
+      const openrouter = new OpenAICompatProvider({ platform: 'siliconflow', name: 'OpenRouter', baseUrl: 'https://api.siliconflow.com/api/v1' });
       await openrouter.chatCompletion('k', [
         { role: 'user', content: 'hi' },
         { ...prefill, reasoning_content: 'kept: only partial is Moonshot-private' },
@@ -256,9 +256,9 @@ describe('OpenAICompatProvider', () => {
 
   describe('forceSingleToolCall (NVIDIA NIM single-tool-call 400 — issue #255)', () => {
     const nim = () => new OpenAICompatProvider({
-      platform: 'nvidia',
+      platform: 'modelscope',
       name: 'NVIDIA NIM',
-      baseUrl: 'https://integrate.api.nvidia.com/v1',
+      baseUrl: 'https://api-inference.modelscope.cn/v1',
       forceSingleToolCall: true,
     });
     const okResponse = {
@@ -505,111 +505,9 @@ describe('OpenAICompatProvider', () => {
     expect(result.choices[0].message.content).toBe('part one part two');
   });
 
-  it('strips internal reasoning/thought fields before sending messages to Mistral (#530)', async () => {
-    let body: any = null;
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      body = JSON.parse((init as any).body);
-      return {
-        ok: true,
-        json: () => Promise.resolve({
-          id: 'id', object: 'chat.completion', created: 1, model: 'm',
-          choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-        }),
-      } as any;
-    });
-
-    const mistral = new OpenAICompatProvider({ platform: 'mistral', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1' });
-    await mistral.chatCompletion(
-      'k',
-      [{
-        role: 'assistant',
-        content: null,
-        reasoning_content: 'private chain',
-        tool_calls: [{
-          id: 'call_1',
-          type: 'function',
-          function: { name: 'lookup', arguments: '{}' },
-          thought_signature: 'google-private-signature',
-        }],
-      }],
-      'mistral-medium-3',
-    );
-
-    expect(body.messages[0]).not.toHaveProperty('reasoning_content');
-    expect(body.messages[0].tool_calls[0]).not.toHaveProperty('thought_signature');
-    expect(body.messages[0].tool_calls[0]).toEqual({
-      id: 'call_1',
-      type: 'function',
-      function: { name: 'lookup', arguments: '{}' },
-    });
-  });
-
-  it('strips assistant reasoning_content before sending messages to Groq (#1070)', async () => {
-    let body: any = null;
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      body = JSON.parse((init as any).body);
-      return {
-        ok: true,
-        json: () => Promise.resolve({
-          id: 'id', object: 'chat.completion', created: 1, model: 'm',
-          choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-        }),
-      } as any;
-    });
-
-    const groq = new OpenAICompatProvider({ platform: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' });
-    await groq.chatCompletion(
-      'k',
-      [{
-        role: 'assistant',
-        content: 'replayed turn',
-        reasoning_content: 'private chain from a prior thinking turn',
-      }],
-      'llama-3.3-70b-versatile',
-    );
-
-    // Groq is strict about unknown fields: reasoning_content must NOT reach the wire.
-    expect(body.messages[0]).not.toHaveProperty('reasoning_content');
-    expect(body.messages[0]).toEqual({ role: 'assistant', content: 'replayed turn' });
-  });
-
-  it('strips assistant reasoning_content before sending messages to Cerebras (#1070)', async () => {
-    let body: any = null;
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      body = JSON.parse((init as any).body);
-      return {
-        ok: true,
-        json: () => Promise.resolve({
-          id: 'id', object: 'chat.completion', created: 1, model: 'm',
-          choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-        }),
-      } as any;
-    });
-
-    const cerebras = new OpenAICompatProvider({ platform: 'cerebras', name: 'Cerebras', baseUrl: 'https://api.cerebras.ai/v1' });
-    await cerebras.chatCompletion(
-      'k',
-      [{
-        role: 'assistant',
-        content: 'replayed turn',
-        reasoning_content: 'private chain from a prior thinking turn',
-      }],
-      'zai-glm-4.7',
-    );
-
-    // Cerebras is strict about unknown fields: reasoning_content must NOT reach
-    // the wire (verified: 400 wrong_api_format 'property ... reasoning_content
-    // is unsupported', see vercel/ai#15042 / opencode#26762).
-    expect(body.messages[0]).not.toHaveProperty('reasoning_content');
-    expect(body.messages[0]).toEqual({ role: 'assistant', content: 'replayed turn' });
-  });
-
   it.each([
     ['https://api.1min.ai/v1', false], ['https://1min.ai/v1', false],
-    ['https://opencode.ai/zen/v1', true], ['https://api.deepseek.com/v1', true],
+    ['https://api.siliconflow.com/zen/v1', true], ['https://api.deepseek.com/v1', true],
     ['https://api.1min.ai.example/v1', true],
   ])('preserves the correct follow-up wire format on %s (#2315)', async (url, replay) => {
     const history = [
@@ -776,25 +674,25 @@ describe('OpenAICompatProvider - platform instances', () => {
   // Mirrors the actual registrations in server/src/providers/index.ts.
   // Update both when adding/removing a platform.
   const platforms = [
-    { platform: 'groq',       name: 'Groq',          baseUrl: 'https://api.groq.com/openai/v1' },
-    { platform: 'cerebras',   name: 'Cerebras',      baseUrl: 'https://api.cerebras.ai/v1' },
+    { platform: 'qiniu',       name: 'Groq',          baseUrl: 'https://api.qnaigc.com/v1' },
+    { platform: 'siliconflowcn',   name: 'Cerebras',      baseUrl: 'https://api.siliconflow.cn/v1' },
     { platform: 'bai',        name: 'B.AI',          baseUrl: 'https://api.b.ai/v1' },
     { platform: 'anyapi',     name: 'AnyAPI',        baseUrl: 'https://api.anyapi.ai/v1' },
     { platform: 'radeon',     name: 'AMD Radeon Cloud', baseUrl: 'https://developer.amd.com.cn/radeon/api/v1' },
-    { platform: 'nvidia',     name: 'NVIDIA NIM',    baseUrl: 'https://integrate.api.nvidia.com/v1' },
-    { platform: 'mistral',    name: 'Mistral',       baseUrl: 'https://api.mistral.ai/v1' },
-    { platform: 'openrouter', name: 'OpenRouter',    baseUrl: 'https://openrouter.ai/api/v1' },
-    { platform: 'github',     name: 'GitHub Models', baseUrl: 'https://models.github.ai/inference' },
+    { platform: 'modelscope',     name: 'NVIDIA NIM',    baseUrl: 'https://api-inference.modelscope.cn/v1' },
+    { platform: 'volcengine',    name: 'Mistral',       baseUrl: 'https://ark.cn-beijing.volces.com/v1' },
+    { platform: 'siliconflow', name: 'OpenRouter',    baseUrl: 'https://api.siliconflow.com/api/v1' },
+    { platform: 'github',     name: 'GitHub Models', baseUrl: 'https://api-inference.modelscope.cn/inference' },
     // pollinations registers a PollinationsProvider subclass (custom
     // validateKey, see providers/pollinations.test.ts) but chat routing is
     // stock openai-compat.
-    { platform: 'pollinations', name: 'Pollinations', baseUrl: 'https://gen.pollinations.ai/v1' },
+    { platform: 'teleai', name: 'Pollinations', baseUrl: 'https://api-maas.teleai.com.cn/v1' },
     { platform: 'zhipu',      name: 'Zhipu AI',      baseUrl: 'https://open.bigmodel.cn/api/paas/v4' },
-    { platform: 'opencode',   name: 'OpenCode Zen',  baseUrl: 'https://opencode.ai/zen/v1' },
-    { platform: 'aion',       name: 'Aion Labs',     baseUrl: 'https://api.aionlabs.ai/v1' },
-    { platform: 'requesty',   name: 'Requesty',      baseUrl: 'https://router.requesty.ai/v1' },
+    { platform: 'opencode',   name: 'OpenCode Zen',  baseUrl: 'https://api.siliconflow.com/zen/v1' },
+    { platform: 'aion',       name: 'Aion Labs',     baseUrl: 'https://tokenhub.tencentmaas.com/v1' },
+    { platform: 'siliconflow',   name: 'Requesty',      baseUrl: 'https://tokenhub.tencentmaas.com/v1' },
     { platform: 'navy',       name: 'NavyAI',        baseUrl: 'https://api.navy/v1' },
-    { platform: 'nara',       name: 'NaraRouter',    baseUrl: 'https://router.bynara.id/v1' },
+    { platform: 'nara',       name: 'NaraRouter',    baseUrl: 'https://tokenhub.tencentmaas.com/v1' },
     { platform: 'sealion',    name: 'SEA-LION',      baseUrl: 'https://api.sea-lion.ai/v1' },
     { platform: 'orcarouter', name: 'OrcaRouter',    baseUrl: 'https://api.orcarouter.ai/v1' },
     // unorouter's /v1/models requires auth (401 without a key), so default
@@ -831,44 +729,13 @@ describe('OpenAICompatProvider - platform instances', () => {
     });
   }
 
-  it('omits greedy temperature=0 for Requesty Leanstral and supplies neutral top_p', async () => {
-    const provider = new OpenAICompatProvider({
-      platform: 'requesty',
-      name: 'Requesty',
-      baseUrl: 'https://router.requesty.ai/v1',
-    });
-    let body: Record<string, unknown> = {};
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      body = JSON.parse(String((init as RequestInit).body));
-      return {
-        ok: true,
-        headers: new Headers(),
-        json: () => Promise.resolve({
-          id: 'id', object: 'chat.completion', created: 1, model: 'mistral/leanstral-1-5',
-          choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-        }),
-      } as any;
-    });
-
-    await provider.chatCompletion(
-      'key',
-      [{ role: 'user', content: 'hi' }],
-      'mistral/leanstral-1-5',
-      { temperature: 0 },
-    );
-
-    expect(body.temperature).toBeUndefined();
-    expect(body.top_p).toBe(1);
-  });
-
   // #264: Groq (and others) reject a model's inline tool-call dialect with a 400
   // `tool_use_failed`, handing back the raw text in `error.failed_generation`.
   // We rescue it into structured tool_calls instead of dead-ending the turn.
   describe('tool_use_failed rescue (#264)', () => {
     let provider: OpenAICompatProvider;
     beforeEach(() => {
-      provider = new OpenAICompatProvider({ platform: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' });
+      provider = new OpenAICompatProvider({ platform: 'qiniu', name: 'Groq', baseUrl: 'https://api.qnaigc.com/v1' });
     });
     const tools = [{
       type: 'function' as const,
@@ -985,7 +852,7 @@ describe('extended sampling param passthrough', () => {
       body = JSON.parse((init as any).body);
       return mockOk();
     });
-    const p = new OpenAICompatProvider({ platform: 'cerebras', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'siliconflowcn', name: 'T', baseUrl: 'https://x/v1' });
     await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm', extended);
 
     expect(body.seed).toBe(42);
@@ -997,31 +864,13 @@ describe('extended sampling param passthrough', () => {
     expect(body.response_format.type).toBe('json_schema');
   });
 
-  it('applies the mistral policy on the wire: random_seed rename, strict-API params dropped', async () => {
-    let body: any = null;
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      body = JSON.parse((init as any).body);
-      return mockOk();
-    });
-    const p = new OpenAICompatProvider({ platform: 'mistral', name: 'T', baseUrl: 'https://x/v1' });
-    await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm', extended);
-
-    expect(body.random_seed).toBe(42);
-    expect(body).not.toHaveProperty('seed');
-    expect(body).not.toHaveProperty('top_k');
-    expect(body).not.toHaveProperty('logit_bias');
-    expect(body).not.toHaveProperty('logprobs');
-    expect(body.presence_penalty).toBe(0.5);
-    expect(body.response_format.type).toBe('json_schema');
-  });
-
   it('sends no extended keys when none were requested (undefined stays omitted)', async () => {
     let raw = '';
     vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
       raw = (init as any).body;
       return mockOk();
     });
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm', { temperature: 0.7 });
 
     expect(raw).not.toContain('seed');
@@ -1070,20 +919,9 @@ describe('reasoning: request knob + <think> extraction (P2 #16)', () => {
       body = JSON.parse((init as any).body);
       return mockOk('hi');
     });
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm', { reasoning_effort: 'low' });
     expect(body.reasoning_effort).toBe('low');
-  });
-
-  it('strips reasoning_effort for a platform whose policy drops it (mistral)', async () => {
-    let body: any = null;
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      body = JSON.parse((init as any).body);
-      return mockOk('hi');
-    });
-    const p = new OpenAICompatProvider({ platform: 'mistral', name: 'T', baseUrl: 'https://x/v1' });
-    await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm', { reasoning_effort: 'high' });
-    expect(body).not.toHaveProperty('reasoning_effort');
   });
 
   it('sends nothing reasoning-related when the knob is absent (default unchanged)', async () => {
@@ -1092,14 +930,14 @@ describe('reasoning: request knob + <think> extraction (P2 #16)', () => {
       raw = (init as any).body;
       return mockOk('hi');
     });
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm', { temperature: 0 });
     expect(raw).not.toContain('reasoning');
   });
 
   it('non-streaming: a leading <think> block moves into reasoning_content', async () => {
     vi.spyOn(global, 'fetch').mockImplementation(async () => mockOk('<think>chain of thought</think>The answer is 4.'));
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     const res = await p.chatCompletion('k', [{ role: 'user', content: '2+2?' }], 'm');
     const msg = res.choices[0].message as any;
     expect(msg.content).toBe('The answer is 4.');
@@ -1108,7 +946,7 @@ describe('reasoning: request knob + <think> extraction (P2 #16)', () => {
 
   it('non-streaming: a think-only message still folds back into content (never empty)', async () => {
     vi.spyOn(global, 'fetch').mockImplementation(async () => mockOk('<think>all reasoning, no answer</think>'));
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     const res = await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm');
     const msg = res.choices[0].message as any;
     expect(msg.content).toBe('all reasoning, no answer');
@@ -1117,7 +955,7 @@ describe('reasoning: request knob + <think> extraction (P2 #16)', () => {
 
   it('non-streaming: tag-free content is untouched', async () => {
     vi.spyOn(global, 'fetch').mockImplementation(async () => mockOk('plain answer'));
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     const res = await p.chatCompletion('k', [{ role: 'user', content: 'q' }], 'm');
     const msg = res.choices[0].message as any;
     expect(msg.content).toBe('plain answer');
@@ -1134,7 +972,7 @@ describe('reasoning: request knob + <think> extraction (P2 #16)', () => {
       dataFrame({}, 'stop'),
       'data: [DONE]\n\n',
     ]));
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     const chunks = await collect(p.streamChatCompletion('k', [{ role: 'user', content: 'q' }], 'm'));
     const reasoning = chunks.map(c => (c.choices?.[0]?.delta as any)?.reasoning_content ?? '').join('');
     const content = chunks.map(c => c.choices?.[0]?.delta?.content ?? '').join('');
@@ -1148,7 +986,7 @@ describe('reasoning: request knob + <think> extraction (P2 #16)', () => {
       dataFrame({}, 'length'),
       'data: [DONE]\n\n',
     ]));
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     const chunks = await collect(p.streamChatCompletion('k', [{ role: 'user', content: 'q' }], 'm'));
     const reasoning = chunks.map(c => (c.choices?.[0]?.delta as any)?.reasoning_content ?? '').join('');
     const content = chunks.map(c => c.choices?.[0]?.delta?.content ?? '').join('');
@@ -1164,7 +1002,7 @@ describe('reasoning: request knob + <think> extraction (P2 #16)', () => {
       dataFrame({}, 'stop'),
       'data: [DONE]\n\n',
     ]));
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'T', baseUrl: 'https://x/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'T', baseUrl: 'https://x/v1' });
     const chunks = await collect(p.streamChatCompletion('k', [{ role: 'user', content: 'q' }], 'm'));
     expect(chunks).toHaveLength(4);
     expect(chunks.map(c => c.choices?.[0]?.delta?.content ?? '').join('')).toBe('Hello world');
@@ -1180,7 +1018,7 @@ describe('OpenAICompatProvider in-band out-of-credits notice (#pollinations-inba
 
   afterEach(() => vi.restoreAllMocks());
 
-  const provider = () => new OpenAICompatProvider({ platform: 'groq', name: 'Pollinations', baseUrl: 'https://x/v1' });
+  const provider = () => new OpenAICompatProvider({ platform: 'qiniu', name: 'Pollinations', baseUrl: 'https://x/v1' });
 
   function sse(frames: string[]): any {
     const stream = new ReadableStream<Uint8Array>({
@@ -1384,90 +1222,10 @@ describe('pinned tool_choice retry on custom endpoints (#1548)', () => {
   });
 
   it('does not retry built-in platforms', async () => {
-    const groq = new OpenAICompatProvider({ platform: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' });
+    const groq = new OpenAICompatProvider({ platform: 'qiniu', name: 'Groq', baseUrl: 'https://api.qnaigc.com/v1' });
     const bodies = upstream(badRequest);
     await expect(groq.chatCompletion('k', messages, 'm', { tools: [moveNote], tool_choice: pinned })).rejects.toThrow('Groq API error 400');
     expect(bodies).toHaveLength(1);
-  });
-});
-
-describe('OpenCode session header (#1639)', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  function upstream() {
-    return vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      (global as any).__lastHeaders = (init as any).headers;
-      return {
-        ok: true,
-        json: () => Promise.resolve({
-          id: 'x', object: 'chat.completion', created: 1, model: 'm',
-          choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-        }),
-      } as any;
-    });
-  }
-
-  it('carries a stable x-opencode-session on chat completions', async () => {
-    const zen = new OpenAICompatProvider({ platform: 'custom', name: 'OpenCode Go', baseUrl: 'https://opencode.ai/zen/go/v1' });
-    const spy = upstream();
-    await zen.chatCompletion('k', [{ role: 'user', content: 'hi' }], 'glm-5.3');
-    const first = (global as any).__lastHeaders['x-opencode-session'];
-    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-    await zen.chatCompletion('k', [{ role: 'user', content: 'hi again' }], 'glm-5.3');
-    expect((global as any).__lastHeaders['x-opencode-session']).toBe(first);
-    expect(spy).toHaveBeenCalled();
-  });
-
-  it('derives a different session per credential, stably', async () => {
-    const zen = new OpenAICompatProvider({ platform: 'custom', name: 'OpenCode Go', baseUrl: 'https://opencode.ai/zen/go/v1' });
-    upstream();
-    await zen.chatCompletion('key-one', [{ role: 'user', content: 'hi' }], 'm');
-    const one = (global as any).__lastHeaders['x-opencode-session'];
-    await zen.chatCompletion('key-two', [{ role: 'user', content: 'hi' }], 'm');
-    const two = (global as any).__lastHeaders['x-opencode-session'];
-    expect(one).not.toBe(two);
-    const zen2 = new OpenAICompatProvider({ platform: 'custom', name: 'OpenCode Go', baseUrl: 'https://opencode.ai/zen/go/v1' });
-    await zen2.chatCompletion('key-one', [{ role: 'user', content: 'hi' }], 'm');
-    expect((global as any).__lastHeaders['x-opencode-session']).toBe(one);
-  });
-
-  it('carries the header on the streaming path too, and stays off other endpoints', async () => {
-    const frames = ['data: {"id":"x","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\n', 'data: [DONE]\n\n'];
-    const encoder = new TextEncoder();
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      (global as any).__lastHeaders = (init as any).headers;
-      const stream = new ReadableStream<Uint8Array>({ start(c) { for (const f of frames) c.enqueue(encoder.encode(f)); c.close(); } });
-      return {
-        ok: true, body: stream, headers: new Headers(),
-        json: () => Promise.resolve({
-          id: 'x', object: 'chat.completion', created: 1, model: 'm',
-          choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-        }),
-      } as any;
-    });
-    const zen = new OpenAICompatProvider({ platform: 'custom', name: 'OpenCode Go', baseUrl: 'https://zen.opencode.ai/v1' });
-    for await (const _chunk of zen.streamChatCompletion('k', [{ role: 'user', content: 'hi' }], 'm')) { /* drain */ }
-    expect((global as any).__lastHeaders['x-opencode-session']).toMatch(/^[0-9a-f-]{36}$/);
-
-    const groq = new OpenAICompatProvider({ platform: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' });
-    await groq.chatCompletion('k', [{ role: 'user', content: 'hi' }], 'm');
-    expect((global as any).__lastHeaders['x-opencode-session']).toBeUndefined();
-  });
-
-  it('does not send the header on the models health check, which opencode answers without it', async () => {
-    const zen = new OpenAICompatProvider({ platform: 'custom', name: 'OpenCode Go', baseUrl: 'https://opencode.ai/zen/go/v1' });
-    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
-      (global as any).__lastHeaders = (init as any).headers;
-      return { ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve({ data: [] }) } as any;
-    });
-    await zen.validateKey?.('k');
-    if ((global as any).__lastHeaders) {
-      expect((global as any).__lastHeaders['x-opencode-session']).toBeUndefined();
-    }
   });
 });
 
@@ -1599,7 +1357,7 @@ describe('max_completion_tokens remapping for reasoning models (#2056)', () => {
     const bodies = upstream(okJson, okJson, okJson);
     await custom().chatCompletion('k', messages, 'gpt-4o', { max_tokens: 512 });
     await custom().chatCompletion('k', messages, 'openai/gpt-oss-120b', { max_tokens: 512 });
-    const openrouter = new OpenAICompatProvider({ platform: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' });
+    const openrouter = new OpenAICompatProvider({ platform: 'siliconflow', name: 'OpenRouter', baseUrl: 'https://api.siliconflow.com/api/v1' });
     await openrouter.chatCompletion('k', messages, 'openai/gpt-5', { max_tokens: 512 });
 
     for (const b of bodies) {

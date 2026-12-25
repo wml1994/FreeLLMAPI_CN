@@ -25,6 +25,14 @@ function addKey(platform: string) {
     VALUES (?, 'test', ?, ?, ?, 'healthy', 1)`).run(platform, s.encrypted, s.iv, s.authTag);
 }
 
+function addCustomImage(modelId: string, priority: number) {
+  const s = encrypt('custom-media-key');
+  const keyId = Number(getDb().prepare(`INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, base_url)
+    VALUES ('custom', 'test', ?, ?, ?, 'healthy', 1, 'https://custom-images.test/v1')`).run(s.encrypted, s.iv, s.authTag).lastInsertRowid);
+  getDb().prepare(`INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id, meta_json)
+    VALUES ('custom', ?, ?, 'image', ?, 1, '', ?, NULL)`).run(modelId, modelId, priority, keyId);
+}
+
 function addMedia(platform: string, modelId: string, priority: number) {
   getDb().prepare(`INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id, meta_json)
     VALUES (?, ?, ?, 'image', ?, 1, '', NULL, NULL)`).run(platform, modelId, modelId, priority);
@@ -37,9 +45,8 @@ beforeEach(async () => {
   initDb(':memory:');
   stubPublicDns();
   // nvidia answers with base64; siliconflow answers with a URL.
-  addMedia('nvidia', 'black-forest-labs/flux.1-schnell', 1);
+  addCustomImage('black-forest-labs/flux.1-schnell', 1);
   addMedia('siliconflow', 'black-forest-labs/FLUX.1-schnell', 2);
-  addKey('nvidia');
   addKey('siliconflow');
   token = getUnifiedApiKey();
   server = createApp().listen(0, '127.0.0.1');
@@ -56,7 +63,7 @@ afterEach(async () => {
 function upstream(download: (url: string) => Response = () => new Response(JPEG, { status: 200, headers: { 'content-type': 'image/jpeg' } })) {
   const mock = vi.fn(async (input: string | URL | Request) => {
     const url = String(input);
-    if (url.includes('ai.api.nvidia.com')) return json({ artifacts: [{ base64: PNG.toString('base64') }] });
+    if (url.includes('custom-images.test')) return json({ data: [{ b64_json: PNG.toString('base64') }] });
     if (url.includes('api.siliconflow.com')) return json({ images: [{ url: SF_URL }] });
     return download(url);
   });
@@ -156,7 +163,7 @@ describe('image generation response_format', () => {
     upstream(() => new Response('gone', { status: 404 }));
     const { status, body } = await generate({ response_format: 'b64_json' });
     expect(status).toBe(200);
-    expect(body.provider).toBe('nvidia');
+    expect(body.provider).toBe('custom');
     expect(body.data[0].b64_json).toBe(PNG.toString('base64'));
   });
 

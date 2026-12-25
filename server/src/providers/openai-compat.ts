@@ -1,11 +1,10 @@
-import { isToolcallDecision } from '../lib/specialist-ids.js';
 import type {
   ChatMessage,
   ChatCompletionResponse,
   ChatCompletionChunk,
   ChatToolCall,
   Platform,
-} from '@freellmapi/shared/types.js';
+} from '@myfreeapi/shared/types.js';
 import { BaseProvider, providerHttpError, type CompletionOptions, type KeyValidationResult } from './base.js';
 import { extendedBodyParams, resolveMaxTokens } from '../lib/sampling-params.js';
 import { rescueInlineToolCalls } from '../lib/tool-call-rescue.js';
@@ -13,12 +12,11 @@ import { extractThinkFromMessage } from '../lib/think-tags.js';
 import { repairToolArguments, toolSchemaMap } from '../lib/tool-args.js';
 import { invalidToolCallReasons, isToolArgumentValidationEnabled } from '../lib/tool-validate.js';
 import { recordQuotaObservation, recordQuotaObservationsFromResponse, type QuotaObservationContext } from '../services/provider-quota.js';
-import type { QuotaMetric } from '@freellmapi/shared/types.js';
+import type { QuotaMetric } from '@myfreeapi/shared/types.js';
 import { providerTimeoutMs } from '../lib/provider-timeout.js';
 import { isAbortLikeError } from '../lib/error-classify.js';
 import { contentToString } from '../lib/content.js';
 import { bearerAuthHeader, isAnonymousCredential } from '../lib/credential.js';
-import { createHash } from 'node:crypto';
 
 // Shared with the media/embeddings custom-endpoint paths; re-exported so
 // existing imports keep working (#1331).
@@ -46,27 +44,6 @@ export function isMoonshotEndpoint(baseUrl: string): boolean {
   return MOONSHOT_HOST_SUFFIXES.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
-/** Hosts that ARE OpenCode's Zen gateway (opencode.ai and subdomains — the Go
- * tier serves `https://opencode.ai/zen/go/v1`). */
-const OPENCODE_HOST_SUFFIXES = ['opencode.ai'];
-
-/**
- * Whether a base URL points at OpenCode's gateway. Since 2026-09-05 OpenCode Go
- * rejects every chat request that lacks `x-opencode-session` with a 400, while
- * `GET /models` answers without it — so a key passes the health check and then
- * silently fails over on every completion (#1639). Gated on the endpoint host,
- * the same way isMoonshotEndpoint gates the `partial` flag.
- */
-export function isOpencodeEndpoint(baseUrl: string): boolean {
-  let host: string;
-  try {
-    host = new URL(baseUrl).hostname.toLowerCase();
-  } catch {
-    return false;
-  }
-  return OPENCODE_HOST_SUFFIXES.some((d) => host === d || host.endsWith(`.${d}`));
-}
-
 /** Hosts that ARE Anthropic's own API. */
 const ANTHROPIC_HOSTS = ['api.anthropic.com'];
 
@@ -84,7 +61,7 @@ export const ANTHROPIC_MODELS_PAGE_LIMIT = 1000;
  * route that answers 400 "anthropic-version: header is required" without that
  * header. Health checks, model discovery and the scheduled custom-model sync
  * all read that route, so all three failed. Gated on the host, the same way
- * isOpencodeEndpoint gates its session header.
+ * isMoonshotEndpoint gates the `partial` flag.
  */
 export function isAnthropicEndpoint(baseUrl: string): boolean {
   let host: string;
@@ -94,18 +71,6 @@ export function isAnthropicEndpoint(baseUrl: string): boolean {
     return false;
   }
   return ANTHROPIC_HOSTS.includes(host);
-}
-
-/**
- * A stable UUID derived from the credential: OpenCode asks for "any stable
- * UUID per conversation" on `x-opencode-session` and uses it to route, so the
- * header must not change between calls. The adapter never sees conversation
- * boundaries, so the key is the stablest identity available — one session id
- * per credential, deterministic across restarts, never persisted anywhere.
- */
-function stableSessionUuid(apiKey: string): string {
-  const hex = createHash('sha256').update(apiKey).digest('hex').slice(0, 32);
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
 /**
@@ -324,15 +289,6 @@ export class OpenAICompatProvider extends BaseProvider {
     return headers;
   }
 
-  /** Headers the endpoint requires beyond auth. OpenCode's gateway rejects chat
-   * requests without `x-opencode-session` (#1639) — a stable UUID per
-   * credential, since the adapter has no conversation boundary to key one on.
-   * Empty for every other endpoint. */
-  private sessionHeaders(apiKey: string): Record<string, string> {
-    if (!isOpencodeEndpoint(this.baseUrl)) return {};
-    return { 'x-opencode-session': stableSessionUuid(apiKey) };
-  }
-
   /** Some providers (Groq especially) reject a model's tool call with a 400
    * `tool_use_failed` when the model emitted it as inline DIALECT TEXT
    * (`<function=NAME{...}</function>`, Hermes/Qwen XML, etc.) that the provider's
@@ -412,28 +368,16 @@ export class OpenAICompatProvider extends BaseProvider {
     temperature: number | undefined;
     topP: number | undefined;
   } {
-    if (
-      this.platform === 'requesty' &&
-      modelId === 'mistral/leanstral-1-5' &&
-      options?.temperature === 0
-    ) {
-      return { temperature: undefined, topP: options.top_p ?? 1 };
-    }
     return { temperature: options?.temperature, topP: options?.top_p };
   }
 
   /**
-   * OpenAI-compatible endpoints that are strict about unknown nested fields:
-   * Mistral returns 422 for provider-private replay fields, Groq rejects
-   * assistant `reasoning_content` with 400 (verified in production, #1070),
-   * and Cerebras rejects it too — `property 'messages.N.assistant.
-   * reasoning_content' is unsupported` (confirmed via vercel/ai#15042 and
-   * opencode#26762, and by Cerebras' own docs, which use a `reasoning` field
-   * instead). Other gateways ignore the fields, so keep the OpenAI wire
+   * OpenAI-compatible endpoints that are strict about unknown nested fields.
+   * Other gateways ignore the fields, so keep the OpenAI wire
    * shape but strip our internal reasoning / thought-signature extensions
    * before sending to these platforms.
    */
-  private static readonly STRICT_PLATFORMS = new Set(['mistral', 'groq', 'cerebras']);
+  private static readonly STRICT_PLATFORMS = new Set<string>([]);
   private messagesForPlatform(messages: ChatMessage[], modelId: string): ChatMessage[] {
     if (this.strictCustomMessages || OpenAICompatProvider.STRICT_PLATFORMS.has(this.platform)) {
       // Rebuild every message from a whitelist of keys, so `partial` and the
@@ -486,18 +430,6 @@ export class OpenAICompatProvider extends BaseProvider {
       return m;
     });
 
-    // Qwen3.8-Flash-Next accepts exactly one system message, and only at index
-    // zero. Profiles can prepend a gateway system prompt to a client's own
-    // system message, so coalesce every system instruction before dispatch
-    // instead of letting an otherwise valid request fail upstream.
-    if (this.platform === 'radeon' && modelId === 'Qwen3.8-Flash-Next') {
-      const systems = sanitized.filter(m => m.role === 'system');
-      if (systems.length === 1 && sanitized[0]?.role === 'system') return sanitized;
-      const systemText = systems.map(m => contentToString(m.content)).filter(Boolean).join('\n\n');
-      const rest = sanitized.filter(m => m.role !== 'system');
-      return systemText ? [{ role: 'system', content: systemText }, ...rest] : rest;
-    }
-
     return sanitized;
   }
 
@@ -512,7 +444,6 @@ export class OpenAICompatProvider extends BaseProvider {
   ): { max_tokens: number } | { max_completion_tokens: number } | Record<string, never> {
     const maxTokens = resolveMaxTokens(this.platform, options?.max_tokens, options?.contextBudget);
     if (maxTokens === undefined) return {};
-    if (this.platform === 'nutrient') return { max_completion_tokens: maxTokens };
     if (forceMaxCompletionTokens || (this.platform === 'custom' && usesMaxCompletionTokens(modelId))) {
       return { max_completion_tokens: maxTokens };
     }
@@ -526,7 +457,6 @@ export class OpenAICompatProvider extends BaseProvider {
     options?: CompletionOptions,
     quotaContext?: QuotaObservationContext,
   ): Promise<ChatCompletionResponse> {
-    if (isToolcallDecision(this.platform,modelId)) throw new Error('Use the decision endpoint for this model');
     return this.chatCompletionInternal(apiKey, messages, modelId, options, quotaContext, false);
   }
 
@@ -545,7 +475,6 @@ export class OpenAICompatProvider extends BaseProvider {
       headers: {
         ...this.authHeader(apiKey),
         'Content-Type': 'application/json',
-        ...this.sessionHeaders(apiKey),
         ...this.extraHeaders,
       },
       body: JSON.stringify({
@@ -696,7 +625,6 @@ export class OpenAICompatProvider extends BaseProvider {
     options?: CompletionOptions,
     quotaContext?: QuotaObservationContext,
   ): AsyncGenerator<ChatCompletionChunk> {
-    if (isToolcallDecision(this.platform,modelId)) throw new Error('Use the decision endpoint for this model');
     yield* this.streamChatCompletionInternal(apiKey, messages, modelId, options, quotaContext, false);
   }
 
@@ -715,7 +643,6 @@ export class OpenAICompatProvider extends BaseProvider {
       headers: {
         ...this.authHeader(apiKey),
         'Content-Type': 'application/json',
-        ...this.sessionHeaders(apiKey),
         ...this.extraHeaders,
       },
       body: JSON.stringify({

@@ -72,17 +72,17 @@ describe('block cause on 429/422 routes', () => {
   it('image with google vision models in cooldown gives vision_quota_exhausted/cooldown', async () => {
     const db = getDb();
     // Enable only Google vision models (gemini-2.5-flash, gemini-2.5-pro, etc.)
-    db.prepare("UPDATE models SET enabled = 0 WHERE platform != 'google'").run();
-    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'google' AND supports_vision = 1").run();
+    db.prepare("UPDATE models SET enabled = 0 WHERE platform != 'zhipu'").run();
+    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'zhipu' AND supports_vision = 1").run();
     // Keep a text-only peer enabled: its "no vision support" line makes the
     // zero-attempt exhaustion a generic routing_exhausted (not a plain cooldown).
     db.prepare("UPDATE models SET enabled = 1 WHERE model_id = 'gemma-4-31b-it'").run();
     // Add a google key
-    const keyId = addKey('google', 'test google');
+    const keyId = addKey('zhipu', 'test google');
     // Put all google vision models in cooldown
-    const visionModels = db.prepare("SELECT model_id FROM models WHERE platform = 'google' AND supports_vision = 1 AND enabled = 1").all() as { model_id: string }[];
+    const visionModels = db.prepare("SELECT model_id FROM models WHERE platform = 'zhipu' AND supports_vision = 1 AND enabled = 1").all() as { model_id: string }[];
     for (const m of visionModels) {
-      setCooldown('google', m.model_id, keyId.id, 600000, 'authoritative');
+      setCooldown('zhipu', m.model_id, keyId.id, 600000, 'authoritative');
     }
 
     const { status, body, headers } = await post(app, '/v1/chat/completions', IMAGE_MESSAGE, key);
@@ -101,12 +101,12 @@ describe('block cause on 429/422 routes', () => {
     const db = getDb();
     // Disable vision models, enable cerebras
     db.prepare("UPDATE models SET enabled = 0 WHERE supports_vision = 1").run();
-    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'cerebras'").run();
-    const keyId = addKey('cerebras', 'test cerebras 2');
+    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'siliconflowcn'").run();
+    const keyId = addKey('siliconflowcn', 'test cerebras 2');
     // Put cerebras models in cooldown
-    const cerebrasModels = db.prepare("SELECT model_id FROM models WHERE platform = 'cerebras' AND enabled = 1").all() as { model_id: string }[];
+    const cerebrasModels = db.prepare("SELECT model_id FROM models WHERE platform = 'siliconflowcn' AND enabled = 1").all() as { model_id: string }[];
     for (const m of cerebrasModels) {
-      setCooldown('cerebras', m.model_id, keyId.id, 600000, 'authoritative');
+      setCooldown('siliconflowcn', m.model_id, keyId.id, 600000, 'authoritative');
     }
 
     const { status, body, headers } = await post(app, '/v1/chat/completions', {
@@ -123,11 +123,11 @@ describe('block cause on 429/422 routes', () => {
   it('text with cerebras in cooldown on /v1/messages carries the cause in the Anthropic error body', async () => {
     const db = getDb();
     db.prepare("UPDATE models SET enabled = 0 WHERE supports_vision = 1").run();
-    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'cerebras'").run();
-    const keyId = addKey('cerebras', 'test cerebras messages');
-    const cerebrasModels = db.prepare("SELECT model_id FROM models WHERE platform = 'cerebras' AND enabled = 1").all() as { model_id: string }[];
+    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'siliconflowcn'").run();
+    const keyId = addKey('siliconflowcn', 'test cerebras messages');
+    const cerebrasModels = db.prepare("SELECT model_id FROM models WHERE platform = 'siliconflowcn' AND enabled = 1").all() as { model_id: string }[];
     for (const m of cerebrasModels) {
-      setCooldown('cerebras', m.model_id, keyId.id, 600000, 'authoritative');
+      setCooldown('siliconflowcn', m.model_id, keyId.id, 600000, 'authoritative');
     }
 
     const { status, body, headers } = await post(app, '/v1/messages', {
@@ -149,8 +149,8 @@ describe('block cause on 429/422 routes', () => {
   it('text with cerebras tokenCap exhausted gives key_quota cause', async () => {
     const db = getDb();
     db.prepare("UPDATE models SET enabled = 0 WHERE supports_vision = 1").run();
-    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'cerebras'").run();
-    const keyId = addKey('cerebras', 'test cerebras 3');
+    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'siliconflowcn'").run();
+    const keyId = addKey('siliconflowcn', 'test cerebras 3');
     // Set monthly budget cap to 1 token (will be exhausted)
     setMonthlyBudgetCaps(keyId.id, { tokenCap: 1 });
 
@@ -185,12 +185,12 @@ describe('block cause on 429/422 routes', () => {
   it('image with google vision models in cooldown on /v1/responses', async () => {
     const db = getDb();
     // Re-enable google vision models and put in cooldown
-    db.prepare("UPDATE models SET enabled = 0 WHERE platform != 'google'").run();
-    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'google' AND supports_vision = 1").run();
-    const keyId = addKey('google', 'test google 2');
-    const visionModels = db.prepare("SELECT model_id FROM models WHERE platform = 'google' AND supports_vision = 1 AND enabled = 1").all() as { model_id: string }[];
+    db.prepare("UPDATE models SET enabled = 0 WHERE platform != 'zhipu'").run();
+    db.prepare("UPDATE models SET enabled = 1 WHERE platform = 'zhipu' AND supports_vision = 1").run();
+    const keyId = addKey('zhipu', 'test google 2');
+    const visionModels = db.prepare("SELECT model_id FROM models WHERE platform = 'zhipu' AND supports_vision = 1 AND enabled = 1").all() as { model_id: string }[];
     for (const m of visionModels) {
-      setCooldown('google', m.model_id, keyId.id, 600000, 'authoritative');
+      setCooldown('zhipu', m.model_id, keyId.id, 600000, 'authoritative');
     }
 
     const server = app.listen(0, '127.0.0.1');
@@ -224,7 +224,7 @@ describe('block cause on 429/422 routes', () => {
     db.prepare("UPDATE models SET enabled = 1 WHERE supports_vision = 1").run();
     db.prepare("UPDATE api_keys SET enabled = 0").run(); // Disable all keys
     // Add a google key for a vision model
-    const _keyId = addKey('google', 'test google vision');
+    const _keyId = addKey('zhipu', 'test google vision');
 
     const { status, body } = await post(app, '/v1/chat/completions', IMAGE_MESSAGE, key);
     // Gate passes (routable > 0), routing handles it (no keys for other models → 429)

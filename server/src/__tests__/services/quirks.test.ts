@@ -5,7 +5,8 @@ import { resolveQuirksByModel, quirkKey, listQuirkDefinitions } from '../../serv
 // The quirks layer is the catalog product's data integrity: one quirk is
 // applied to many models by selector parameters (migrateQuirksV1). These lock
 // the platform / glob / global selectors and the resolver that the catalog
-// export depends on.
+// export depends on. All foreign-provider quirk seeds were removed with the
+// foreign providers; the bundled baseline carries domestic quirks only.
 describe('quirks resolution (migrateQuirksV1)', () => {
   beforeAll(() => {
     process.env.ENCRYPTION_KEY = '0'.repeat(64);
@@ -16,45 +17,36 @@ describe('quirks resolution (migrateQuirksV1)', () => {
     return (resolveQuirksByModel().get(quirkKey(platform, modelId)) ?? []).map((q) => q.slug);
   }
 
-  it('applies a platform-level quirk to every model on that platform', () => {
-    const nvidiaModels = getDb()
-      .prepare("SELECT model_id FROM models WHERE platform = 'nvidia'")
-      .all() as { model_id: string }[];
-    expect(nvidiaModels.length).toBeGreaterThan(0);
-    for (const m of nvidiaModels) {
-      expect(slugsFor('nvidia', m.model_id)).toContain('nvidia-rate-limited');
-    }
-  });
-
   it('applies a glob quirk only to matching model ids', () => {
-    // or-ultra-hangs targets openrouter '*nemotron-3-ultra*'
-    const ultra = getDb()
-      .prepare("SELECT model_id FROM models WHERE platform = 'openrouter' AND model_id GLOB '*nemotron-3-ultra*'")
-      .get() as { model_id: string } | undefined;
-    if (ultra) expect(slugsFor('openrouter', ultra.model_id)).toContain('or-ultra-hangs');
+    // zhipu-shared-key targets zhipu '*glm-4.6v*'
+    const matching = getDb()
+      .prepare("SELECT model_id FROM models WHERE platform = 'zhipu' AND model_id GLOB '*glm-4.6v*'")
+      .all() as { model_id: string }[];
+    expect(matching.length).toBeGreaterThan(0);
+    for (const m of matching) {
+      expect(slugsFor('zhipu', m.model_id)).toContain('zhipu-shared-key');
+    }
 
-    // A non-matching openrouter model must NOT pick it up.
+    // A non-matching zhipu model must NOT pick it up.
     const other = getDb()
-      .prepare("SELECT model_id FROM models WHERE platform = 'openrouter' AND model_id NOT GLOB '*nemotron-3-ultra*'")
+      .prepare("SELECT model_id FROM models WHERE platform = 'zhipu' AND model_id NOT GLOB '*glm-4.6v*'")
       .get() as { model_id: string } | undefined;
-    if (other) expect(slugsFor('openrouter', other.model_id)).not.toContain('or-ultra-hangs');
+    if (other) expect(slugsFor('zhipu', other.model_id)).not.toContain('zhipu-shared-key');
   });
 
   it('does not leak a platform quirk onto other platforms', () => {
-    const google = getDb()
-      .prepare("SELECT model_id FROM models WHERE platform = 'google'")
-      .get() as { model_id: string } | undefined;
-    if (google) expect(slugsFor('google', google.model_id)).not.toContain('cloudflare-key-format');
+    const stranger = getDb()
+      .prepare("SELECT platform, model_id FROM models WHERE platform != 'zhipu' LIMIT 1")
+      .get() as { platform: string; model_id: string } | undefined;
+    if (stranger) expect(slugsFor(stranger.platform, stranger.model_id)).not.toContain('zhipu-shared-key');
   });
 
   it('lists quirk definitions with their selector parameters', () => {
     const defs = listQuirkDefinitions();
-    const keyless = defs.find((d) => d.slug === 'keyless-anonymous');
-    expect(keyless).toBeDefined();
-    // Pollinations chat now requires a publishable key; three anonymous
-    // providers remain in the baseline selector.
-    const platforms = keyless!.targets.map((t) => t.platform).sort();
-    expect(platforms).toEqual(['kilo', 'llm7', 'ovh']);
+    // Every foreign provider was removed with its quirk; zhipu-shared-key is
+    // the only curated seed left.
+    expect(defs.map((d) => d.slug)).toEqual(['zhipu-shared-key']);
+    expect(defs[0]!.targets).toEqual([{ platform: 'zhipu', modelGlob: '*glm-4.6v*' }]);
   });
 
   it('resolves stably and dedups overlapping selectors', () => {

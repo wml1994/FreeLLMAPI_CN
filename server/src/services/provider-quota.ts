@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { getDb } from '../db/index.js';
 // Single shared Retry-After parser (was duplicated here and in providers/base.ts).
 import { parseRetryAfterMs } from '../providers/base.js';
+import type { RouteResult } from './router.js';
 import type {
   Platform,
   QuotaMetric,
@@ -9,7 +10,7 @@ import type {
   QuotaResetStrategy,
   ProviderQuotaObservation,
   ProviderQuotaState,
-} from '@freellmapi/shared/types.js';
+} from '@myfreeapi/shared/types.js';
 
 export interface QuotaObservationContext {
   platform: Platform;
@@ -100,97 +101,8 @@ function parseResetAtFromHeader(raw: string | null, now = Date.now()): string | 
 
 export function inferPoolForPlatform(platform: Platform, modelId?: string | null): string {
   const normalizedModelId = modelId?.trim() ?? '';
-  if (platform === 'openrouter') return normalizedModelId.endsWith(':free') ? 'openrouter::free' : 'openrouter::account';
-  if (platform === 'google') return 'google::project';
-  if (platform === 'groq') return 'groq::account';
-  if (platform === 'cerebras') return 'cerebras::shared';
-  if (platform === 'sail') return 'sail::monthly-credit';
-  if (platform === 'aclide') return 'aclide::monthly-credit';
-  if (platform === 'speka') return 'speka::monthly-credit';
-  if (platform === 'nabh') return 'nabh::monthly-credit';
-  if (platform === 'zro') return 'zro::daily-free';
-  if (platform === 'novai') return 'novai::daily-free';
-  if (platform === 'varosity') return 'varosity::account-credit';
-  if (platform === 'rime') return 'rime::monthly-credit';
-  if (platform === 'typecast') return 'typecast::monthly-credit';
-  if (platform === 'cartesia') return 'cartesia::monthly-credit';
-  if (platform === 'silvr') return 'silvr::daily-free';
-  if (platform === 'replicavox') return 'replicavox::monthly-characters';
-  if (platform === 'freetts') return 'freetts::monthly-characters';
-  if (platform === 'voidai') return 'voidai::daily-credits';
-  if (platform === 'meganova' || platform === 'munito') return platform + '::' + (normalizedModelId || 'unknown');
-  if (platform === 'freeinference') return 'freeinference::daily-free';
-  if (platform === 'freemodel') return 'freemodel::account-free';
-  if (platform === 'apinex') return 'apinex::daily-free';
-  // onomeo: one 30-calls/5-hour account allowance across every free model,
-  // so one pool (issue #1460).
-  if (platform === 'onomeo') return 'onomeo::five-hour-free';
-  // IteraCompute: one 30M-token monthly account allowance across every free
-  // model (input + output combined), so one pool (issue #1649).
-  if (platform === 'iteracompute') return 'iteracompute::monthly-free';
-  if (platform === 'plugsky') return 'plugsky::fair-use';
-  if (platform === 'inferbase') return 'inferbase::managed-free';
-  if (platform === 'simplellm') return 'simplellm::free';
-  if (platform === 'electronhub') return normalizedModelId.endsWith(':free') ? 'electronhub::daily-free' : 'electronhub::weekly-credit';
-  if (platform === 'experiential') return 'experiential::monthly-credit';
-  if (platform === 'router9') return 'router9::monthly-credit';
-  if (platform === 'septor') return 'septor::daily-free';
-  if (platform === 'clod') return 'clod::daily-free';
-  if (platform === 'speechify') return 'speechify::monthly-characters';
-  if (platform === 'roboflow') return 'roboflow::monthly-credits';
-  if (platform === 'blaze') return 'blaze::daily-free';
-  if (platform === 'lucidity') return 'lucidity::daily-free';
-  if (platform === 'airforce') return 'airforce::daily-free';
-  if (platform === 'dreamprompting') return 'dreamprompting::daily-free';
-  if (platform === 'waterfall') return 'waterfall::community-free';
-  if (platform === 'logfare') return 'logfare::fair-use';
-  if (platform === 'bai') return 'bai::promo';
-  if (platform === 'radeon') return 'radeon::daily-free';
-  if (platform === 'sambanova') return 'sambanova::shared';
-  if (platform === 'nvidia') return 'nvidia::credit-pool';
-  if (platform === 'mistral') return 'mistral::experiment-pool';
-  if (platform === 'cohere') return 'cohere::trial-pool';
-  if (platform === 'cloudflare') return 'cloudflare::account';
   if (platform === 'zhipu') return 'zhipu::account';
   if (platform === 'ollama') return 'ollama::cloud';
-  if (platform === 'kilo') return 'kilo::anonymous';
-  if (platform === 'pollinations') return 'pollinations::account';
-  if (platform === 'llm7') return 'llm7::anonymous';
-  // AI Horde: anonymous requests share one queue priority (the 0000000000 key),
-  // so they pool together; a registered key has its own kudos priority but we
-  // still bucket per-platform here.
-  if (platform === 'aihorde') return 'aihorde::anonymous';
-  if (platform === 'huggingface') return 'huggingface::router';
-  if (platform === 'opencode') return 'opencode::promo';
-  // Aggregators with a single shared free pool across all ':free'/'auto:free' models.
-  if (platform === 'routeway') return 'routeway::free';
-  if (platform === 'bazaarlink') return 'bazaarlink::free';
-  if (platform === 'ainative') return 'ainative::account';
-  if (platform === 'aion') return 'aion::free';
-  if (platform === 'requesty') return 'requesty::free';
-  if (platform === 'navy') return 'navy::free';
-  if (platform === 'nara') return 'nara::free';
-  if (platform === 'sealion') return 'sealion::free';
-  // OrcaRouter: one rate-limited free allowance across all `*-free` aliases
-  // and the `orcarouter/free` auto route (limits unpublished; 429 on cap).
-  if (platform === 'orcarouter') return 'orcarouter::free';
-  // UnoRouter: the docs say 1 req/min per free model, but live-probed
-  // 2026-08-23 a burst across many `:free` models put the whole account into
-  // 429 on every model for several minutes — so one pool, and a 429 on any
-  // model backs off the platform as a whole.
-  if (platform === 'unorouter') return 'unorouter::free';
-  // xkiro: one account-level allowance shared across its free models (the
-  // free tier is a per-account grant, not per-model), so one pool.
-  if (platform === 'xkiro') return 'xkiro::free';
-  // AnyAPI: the free tier is one 100K-tokens/day budget for the whole account,
-  // shared across every free/basic model — so one pool, not one per model.
-  if (platform === 'anyapi') return 'anyapi::free';
-  if (platform === 'powertokens') return 'powertokens::account';
-  // cheapllm.shop counts its hourly free tier per account, across requests.
-  if (platform === 'puter') return 'puter::account';
-  if (platform === 'cheapllm') return 'cheapllm::account';
-  // LLM.kiwi: one 20-requests/minute window per account across `auto` and `hrllm`.
-  if (platform === 'llmkiwi') return 'llmkiwi::account';
   // ModelScope: one daily allowance across the whole account (magic-grain
   // metering since 2026-08, about 125 requests/day; the router caps it at 100,
   // DEFAULT_PROVIDER_DAILY_REQUEST_CAPS in ratelimit.ts).
@@ -199,77 +111,18 @@ export function inferPoolForPlatform(platform: Platform, modelId?: string | null
 }
 
 function isSharedPool(platform: Platform): boolean {
-  if (platform === 'varosity') return true;
-  if (platform === 'rime') return true;
-  if (platform === 'typecast' || platform === 'cartesia' || platform === 'silvr') return true;
-  if (platform === 'freetts' || platform === 'replicavox') return true;
-  if (platform === 'freemodel') return true;
-  if (platform === 'apinex') return true;
-  if (platform === 'onomeo') return true;
-  if (platform === 'iteracompute') return true;
-  if (platform === 'aclide') return true;
-  if (platform === 'speka' || platform === 'roboflow') return true;
-  if (platform === 'plugsky') return true;
-  if (platform === 'inferbase' || platform === 'simplellm') return true;
-  if (['electronhub', 'experiential', 'router9', 'septor', 'clod', 'speechify', 'blaze', 'lucidity', 'airforce', 'dreamprompting', 'waterfall', 'logfare'].includes(platform)) return true;
-  return ['openrouter', 'google', 'groq', 'cerebras', 'sail', 'bai', 'radeon', 'sambanova', 'nvidia', 'mistral', 'cohere', 'cloudflare', 'zhipu', 'ollama', 'kilo', 'pollinations', 'llm7', 'huggingface', 'opencode', 'routeway', 'bazaarlink', 'ainative', 'aion', 'requesty', 'navy', 'nara', 'sealion', 'orcarouter', 'unorouter', 'xkiro', 'anyapi', 'powertokens', 'cheapllm', 'llmkiwi', 'puter', 'modelscope', 'aihorde'].includes(platform);
+  return ['zhipu', 'ollama', 'modelscope'].includes(platform);
 }
 
 type HeaderSpec = { metric: QuotaMetric; limit: string; remaining?: string; reset?: string; strategy?: QuotaResetStrategy };
 
 const HEADER_SPECS: Partial<Record<Platform, HeaderSpec[]>> = {
-  // The bare headers describe a rate window, not the monthly balance.
-  freemodel: [{ metric: 'requests', limit: 'x-ratelimit-limit', remaining: 'x-ratelimit-remaining', reset: 'x-ratelimit-reset', strategy: 'provider_reported' }],
-  // Observe upstream limits without inventing per-model budgets. CLōD's
-  // rate window is distinct from its daily grant; Speechify bills characters,
-  // not tokens, and does not publish token headers.
-  clod: [
-    { metric: 'requests', limit: 'x-ratelimit-limit', remaining: 'x-ratelimit-remaining', reset: 'x-ratelimit-reset', strategy: 'provider_reported' },
-  ],
-  blaze: [
-    { metric: 'tokens', limit: 'x-ratelimit-limit-tokens', remaining: 'x-ratelimit-remaining-tokens', strategy: 'provider_reported' },
-  ],
-  // Observe actual headers only: Router9's documented request windows differ
-  // from live headers. No invented per-model quotas or credit-to-token math.
-  router9: [
-    { metric: 'credits', limit: 'x-credits-limit', remaining: 'x-credits-remaining', reset: 'x-credits-reset', strategy: 'provider_reported' },
-  ],
-  septor: [
-    { metric: 'requests', limit: 'x-ratelimit-limit', remaining: 'x-ratelimit-remaining', reset: 'x-ratelimit-reset', strategy: 'provider_reported' },
-  ],
-  // Live 2026-11-23: x-ratelimit-limit 20 with a reset on the next minute.
-  llmkiwi: [
-    { metric: 'requests', limit: 'x-ratelimit-limit', remaining: 'x-ratelimit-remaining', reset: 'x-ratelimit-reset', strategy: 'provider_reported' },
-  ],
-  // Live-observed account-wide rolling-minute headers; no invented limits or
-  // conversion of credit grants into token budgets.
-  electronhub: [
-    { metric: 'requests', limit: 'x-ratelimit-limit', remaining: 'x-ratelimit-remaining', reset: 'x-ratelimit-reset', strategy: 'provider_reported' },
-  ],
-  groq: [
-    { metric: 'requests', limit: 'x-ratelimit-limit-requests', remaining: 'x-ratelimit-remaining-requests', reset: 'x-ratelimit-reset-requests', strategy: 'provider_reported' },
-    { metric: 'tokens', limit: 'x-ratelimit-limit-tokens', remaining: 'x-ratelimit-remaining-tokens', reset: 'x-ratelimit-reset-tokens', strategy: 'provider_reported' },
-  ],
-  cerebras: [
-    { metric: 'requests', limit: 'x-ratelimit-limit-requests-day', remaining: 'x-ratelimit-remaining-requests-day', reset: 'x-ratelimit-reset-requests-day', strategy: 'provider_reported' },
-    { metric: 'tokens', limit: 'x-ratelimit-limit-tokens-minute', remaining: 'x-ratelimit-remaining-tokens-minute', reset: 'x-ratelimit-reset-tokens-minute', strategy: 'token_bucket' },
-  ],
-  openrouter: [
-    { metric: 'requests', limit: 'x-ratelimit-limit-requests', remaining: 'x-ratelimit-remaining-requests', reset: 'x-ratelimit-reset-requests', strategy: 'provider_reported' },
-    { metric: 'tokens', limit: 'x-ratelimit-limit-tokens', remaining: 'x-ratelimit-remaining-tokens', reset: 'x-ratelimit-reset-tokens', strategy: 'provider_reported' },
-  ],
-  radeon: [
-    { metric: 'requests', limit: 'x-ratelimit-limit-user-rpm', remaining: 'x-ratelimit-remaining-user-rpm', reset: 'x-ratelimit-reset', strategy: 'provider_reported' },
-    { metric: 'credits', limit: 'x-ratelimit-limit-user-daily-usd', remaining: 'x-ratelimit-remaining-user-daily-usd', reset: 'x-ratelimit-reset-user-daily-usd', strategy: 'provider_reported' },
-  ],
   // ModelScope reportedly returns `modelscope-ratelimit-*`-style headers on
   // authenticated responses. UNCONFIRMED: no real token exists for this
-  // platform yet (auth needs an Alibaba Cloud cn-site binding, #581), and the
-  // keyless probes we could run (401s, unauthenticated /v1/models) carry no
-  // ratelimit headers at all. Absent headers are a no-op in
-  // maybeAddObservation, so a wrong guess here costs nothing; community
-  // testers should dump response headers (see the #581 tester guide) and
-  // correct these names.
+  // platform yet (auth needs an Alibaba Cloud cn-site binding, #581). Absent
+  // headers are a no-op in maybeAddObservation, so a wrong guess here costs
+  // nothing; community testers should dump response headers (see the #581
+  // tester guide) and correct these names.
   modelscope: [
     { metric: 'requests', limit: 'modelscope-ratelimit-requests-limit', remaining: 'modelscope-ratelimit-requests-remaining', reset: 'modelscope-ratelimit-requests-reset', strategy: 'provider_reported' },
   ],
@@ -315,6 +168,23 @@ function maybeAddObservation(
 
 export function inferQuotaPoolKey(platform: Platform, modelId?: string | null): string {
   return inferPoolForPlatform(platform, modelId);
+}
+
+/** Build the quota-observation context for a routed inference request. */
+export function quotaContextForRoute(
+  route: RouteResult,
+  endpoint: string,
+  origin: NonNullable<QuotaObservationContext['origin']>,
+): QuotaObservationContext {
+  const platform = route.platform as Platform;
+  return {
+    platform,
+    keyId: route.keyId,
+    modelId: route.modelId,
+    quotaPoolKey: inferQuotaPoolKey(platform, route.modelId),
+    endpoint,
+    origin,
+  };
 }
 
 export function parseQuotaObservationsFromResponse(

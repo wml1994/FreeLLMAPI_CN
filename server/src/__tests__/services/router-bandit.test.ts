@@ -108,8 +108,8 @@ describe('bandit router', () => {
   });
 
   it('priority strategy follows the manual chain order deterministically', () => {
-    addModel({ platform: 'google', modelId: 'a', name: 'A', intelligenceRank: 9, sizeLabel: 'Small', budget: '~10M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'b', name: 'B', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~10M', priority: 2 });
+    addModel({ platform: 'zhipu', modelId: 'a', name: 'A', intelligenceRank: 9, sizeLabel: 'Small', budget: '~10M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'b', name: 'B', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~10M', priority: 2 });
     setRoutingStrategy('priority');
     refreshStatsCache(getDb(), true);
     const counts = pickCounts(50);
@@ -117,10 +117,10 @@ describe('bandit router', () => {
   });
 
   it('balanced strategy favors the more reliable model', () => {
-    addModel({ platform: 'google', modelId: 'good', name: 'Good', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'flaky', name: 'Flaky', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
-    addHistory('google', 'good', { successes: 60, failures: 1 });
-    addHistory('groq', 'flaky', { successes: 5, failures: 40 });
+    addModel({ platform: 'zhipu', modelId: 'good', name: 'Good', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'flaky', name: 'Flaky', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'good', { successes: 60, failures: 1 });
+    addHistory('qiniu', 'flaky', { successes: 5, failures: 40 });
     setRoutingStrategy('balanced');
     refreshStatsCache(getDb(), true);
     const counts = pickCounts(300);
@@ -128,8 +128,8 @@ describe('bandit router', () => {
   });
 
   it('explores unseen models — both get picked at least once', () => {
-    addModel({ platform: 'google', modelId: 'x', name: 'X', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'y', name: 'Y', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
+    addModel({ platform: 'zhipu', modelId: 'x', name: 'X', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'y', name: 'Y', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
     setRoutingStrategy('balanced');
     refreshStatsCache(getDb(), true);
     const counts = pickCounts(200);
@@ -146,10 +146,10 @@ describe('bandit router', () => {
     // every explore draw (~10% of requests); unfixed it got only ~5%, far
     // below the 150/2000 bound asserted here.
     setExploreEnabled(true);
-    addModel({ platform: 'google', modelId: 'vision-a', name: 'Vision A', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1, vision: true });
-    addModel({ platform: 'groq', modelId: 'text-b', name: 'Text B', intelligenceRank: 2, sizeLabel: 'Frontier', budget: '~50M', priority: 2 });
-    addModel({ platform: 'google', modelId: 'vision-c', name: 'Vision C', intelligenceRank: 30, sizeLabel: 'Small', budget: '~50M', priority: 3, vision: true });
-    addHistory('google', 'vision-a', { successes: 500, failures: 0, outTokens: 1000, latencyMs: 300, ttfbMs: 100 });
+    addModel({ platform: 'zhipu', modelId: 'vision-a', name: 'Vision A', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1, vision: true });
+    addModel({ platform: 'qiniu', modelId: 'text-b', name: 'Text B', intelligenceRank: 2, sizeLabel: 'Frontier', budget: '~50M', priority: 2 });
+    addModel({ platform: 'zhipu', modelId: 'vision-c', name: 'Vision C', intelligenceRank: 30, sizeLabel: 'Small', budget: '~50M', priority: 3, vision: true });
+    addHistory('zhipu', 'vision-a', { successes: 500, failures: 0, outTokens: 1000, latencyMs: 300, ttfbMs: 100 });
     setRoutingStrategy('balanced');
     refreshStatsCache(getDb(), true);
 
@@ -166,10 +166,10 @@ describe('bandit router', () => {
 
   it('smartest vs fastest flips which model wins, at equal reliability', () => {
     // Smart: frontier tier, slow. Fast: small tier, high throughput. Equal success.
-    addModel({ platform: 'google', modelId: 'smart', name: 'Smart', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'fast', name: 'Fast', intelligenceRank: 9, sizeLabel: 'Small', budget: '~50M', priority: 2 });
-    addHistory('google', 'smart', { successes: 40, failures: 1, outTokens: 100, latencyMs: 3000, ttfbMs: 2500 });
-    addHistory('groq', 'fast', { successes: 40, failures: 1, outTokens: 1000, latencyMs: 1000, ttfbMs: 150 });
+    addModel({ platform: 'zhipu', modelId: 'smart', name: 'Smart', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'fast', name: 'Fast', intelligenceRank: 9, sizeLabel: 'Small', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'smart', { successes: 40, failures: 1, outTokens: 100, latencyMs: 3000, ttfbMs: 2500 });
+    addHistory('qiniu', 'fast', { successes: 40, failures: 1, outTokens: 1000, latencyMs: 1000, ttfbMs: 150 });
 
     setRoutingStrategy('smartest');
     refreshStatsCache(getDb(), true);
@@ -200,10 +200,10 @@ describe('bandit router', () => {
   });
 
   it('custom strategy routes with the saved weights (extreme speed wins)', () => {
-    addModel({ platform: 'google', modelId: 'smart', name: 'Smart', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'fast', name: 'Fast', intelligenceRank: 9, sizeLabel: 'Small', budget: '~50M', priority: 2 });
-    addHistory('google', 'smart', { successes: 40, failures: 1, outTokens: 100, latencyMs: 3000, ttfbMs: 2500 });
-    addHistory('groq', 'fast', { successes: 40, failures: 1, outTokens: 1000, latencyMs: 1000, ttfbMs: 150 });
+    addModel({ platform: 'zhipu', modelId: 'smart', name: 'Smart', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'fast', name: 'Fast', intelligenceRank: 9, sizeLabel: 'Small', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'smart', { successes: 40, failures: 1, outTokens: 100, latencyMs: 3000, ttfbMs: 2500 });
+    addHistory('qiniu', 'fast', { successes: 40, failures: 1, outTokens: 1000, latencyMs: 1000, ttfbMs: 150 });
 
     setRoutingStrategy('custom');
     setCustomWeights({ reliability: 0.1, speed: 0.9, intelligence: 0 });
@@ -223,8 +223,8 @@ describe('bandit router', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-15T12:00:00'));
     try {
-      addModel({ platform: 'google', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-      addHistory('google', 'm1', { successes: 30, failures: 0, outTokens: 500, latencyMs: 1000, ttfbMs: 200 });
+      addModel({ platform: 'zhipu', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+      addHistory('zhipu', 'm1', { successes: 30, failures: 0, outTokens: 500, latencyMs: 1000, ttfbMs: 200 });
       setRoutingStrategy('balanced');
       refreshStatsCache(getDb(), true);
       const { strategy, weights, scores } = getRoutingScores();
@@ -262,7 +262,7 @@ describe('bandit router', () => {
     // 20:00 UTC — squarely inside the default 18:00–06:00 window.
     vi.setSystemTime(new Date('2026-01-15T20:00:00Z'));
     try {
-      addModel({ platform: 'google', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+      addModel({ platform: 'zhipu', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
       refreshStatsCache(getDb(), true);
       for (const strategy of ['balanced', 'smartest', 'fastest', 'reliable'] as const) {
         setRoutingStrategy(strategy);
@@ -280,7 +280,7 @@ describe('bandit router', () => {
     // 13:00 UTC = 18:30 in Kolkata (inside 18:00–06:00) and 13:00 in UTC (outside).
     vi.setSystemTime(new Date('2026-01-15T13:00:00Z'));
     try {
-      addModel({ platform: 'google', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+      addModel({ platform: 'zhipu', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
       refreshStatsCache(getDb(), true);
       setRoutingStrategy('balanced');
 
@@ -303,7 +303,7 @@ describe('bandit router', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-15T20:00:00Z')); // inside the default window
     try {
-      addModel({ platform: 'google', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+      addModel({ platform: 'zhipu', modelId: 'm1', name: 'M1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
       refreshStatsCache(getDb(), true);
       setPeakHoursConfig({ enabled: true, timezone: 'UTC' });
 
@@ -340,9 +340,9 @@ describe('bandit router', () => {
     // A measured model that wins every bandit draw, plus a brand-new model with
     // no reliability/speed samples. With the toggle off the new model is never
     // routed; with it on it must appear within a bounded number of requests.
-    addModel({ platform: 'google', modelId: 'old', name: 'Old', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'new', name: 'New', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 2 });
-    addHistory('google', 'old', { successes: 500, failures: 0, outTokens: 1000, latencyMs: 300, ttfbMs: 100 });
+    addModel({ platform: 'zhipu', modelId: 'old', name: 'Old', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'new', name: 'New', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'old', { successes: 500, failures: 0, outTokens: 1000, latencyMs: 300, ttfbMs: 100 });
     setRoutingStrategy('balanced');
     refreshStatsCache(getDb(), true);
 
@@ -361,9 +361,9 @@ describe('bandit router', () => {
     // A weight-0 model never wins a bandit draw, so it never accumulates the
     // samples that would graduate it out of the unmeasured pool — without the
     // probe exclusion it would receive explore traffic forever.
-    addModel({ platform: 'google', modelId: 'old', name: 'Old', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'new', name: 'New', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 2 });
-    addHistory('google', 'old', { successes: 500, failures: 0, outTokens: 1000, latencyMs: 300, ttfbMs: 100 });
+    addModel({ platform: 'zhipu', modelId: 'old', name: 'Old', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'new', name: 'New', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'old', { successes: 500, failures: 0, outTokens: 1000, latencyMs: 300, ttfbMs: 100 });
     setRoutingStrategy('balanced');
     refreshStatsCache(getDb(), true);
     setExploreEnabled(true);
@@ -382,7 +382,7 @@ describe('bandit router', () => {
   }, 15_000);
 
   it('community priors persist, drop invalid entries, and cap effective sample size (#685)', () => {
-    expect(getCommunityPrior('groq', 'llama', undefined)).toBeUndefined();
+    expect(getCommunityPrior('qiniu', 'llama', undefined)).toBeUndefined();
 
     // Invalid entries (negative, all-zero, missing ':') are dropped.
     const kept = setCommunityPriors({
@@ -397,17 +397,17 @@ describe('bandit router', () => {
     // Oversized priors are rescaled to at most COMMUNITY_PRIOR_MAX_SAMPLES
     // pseudo-observations, preserving the success/failure ratio; the capped
     // form is what persists (fresh read from settings).
-    expect(getCommunityPrior('groq', 'llama', undefined))
+    expect(getCommunityPrior('qiniu', 'llama', undefined))
       .toEqual({ successes: 49, failures: 1 });
     // Priors already under the cap are stored untouched.
-    expect(getCommunityPrior('groq', 'small', undefined))
+    expect(getCommunityPrior('qiniu', 'small', undefined))
       .toEqual({ successes: 30, failures: 10 });
   });
 
   it('community priors are ignored until the opt-in flag is on (#685)', () => {
     // A model with no local samples reads as 0.5 (uniform prior). A stored
     // community record must NOT move that while the flag is off (default).
-    addModel({ platform: 'google', modelId: 'g1', name: 'G1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addModel({ platform: 'zhipu', modelId: 'g1', name: 'G1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
     setRoutingStrategy('balanced');
     refreshStatsCache(getDb(), true);
 
@@ -430,8 +430,8 @@ describe('bandit router', () => {
     // 5 local successes vs 95 failures: even with a glowing (capped) community
     // record the displayed reliability must fall well below the prior's rate —
     // a huge upstream count can no longer pin a locally-broken model at ~0.98.
-    addModel({ platform: 'google', modelId: 'g1', name: 'G1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-    addHistory('google', 'g1', { successes: 5, failures: 95 });
+    addModel({ platform: 'zhipu', modelId: 'g1', name: 'G1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addHistory('zhipu', 'g1', { successes: 5, failures: 95 });
     setRoutingStrategy('balanced');
     setCommunityPriors({ 'google:g1': { successes: 980, failures: 20 } });
     setCommunityPriorEnabled(true);
@@ -444,8 +444,8 @@ describe('bandit router', () => {
   it('tiny community priors vanish under real local traffic (#685)', () => {
     // A small pessimistic prior barely moves a model with hundreds of local
     // successes: local evidence dominates.
-    addModel({ platform: 'google', modelId: 'g1', name: 'G1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-    addHistory('google', 'g1', { successes: 480, failures: 20 });
+    addModel({ platform: 'zhipu', modelId: 'g1', name: 'G1', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addHistory('zhipu', 'g1', { successes: 480, failures: 20 });
     setRoutingStrategy('balanced');
     setCommunityPriorEnabled(true);
     refreshStatsCache(getDb(), true);
@@ -469,8 +469,8 @@ describe('bandit router', () => {
     // normalized axis by ~0.25 points out of 100, i.e. the dashboard rendered
     // the SAME integer before and after and the edit looked like a no-op. The
     // sqrt-compressed term moves it ~2 points, which is visible.
-    addModel({ platform: 'google', modelId: 'flagship', name: 'Flagship', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'workhorse', name: 'Workhorse', intelligenceRank: 6, sizeLabel: 'Large', budget: '~50M', priority: 2 });
+    addModel({ platform: 'zhipu', modelId: 'flagship', name: 'Flagship', intelligenceRank: 1, sizeLabel: 'Frontier', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'workhorse', name: 'Workhorse', intelligenceRank: 6, sizeLabel: 'Large', budget: '~50M', priority: 2 });
     addModel({ platform: 'meta', modelId: 'compact', name: 'Compact', intelligenceRank: 50, sizeLabel: 'Medium', budget: '~50M', priority: 3 });
     setRoutingStrategy('balanced');
     refreshStatsCache(getDb(), true);
@@ -481,7 +481,7 @@ describe('bandit router', () => {
     // UPDATE (routes/models.ts maps intelligenceRank → the intelligence_rank
     // column); this suite drives the router directly and has no HTTP harness,
     // so write the column and refresh the cache the same way the route does.
-    const row = getDb().prepare('SELECT id FROM models WHERE platform = ? AND model_id = ?').get('groq', 'workhorse') as { id: number };
+    const row = getDb().prepare('SELECT id FROM models WHERE platform = ? AND model_id = ?').get('qiniu', 'workhorse') as { id: number };
     getDb().prepare('UPDATE models SET intelligence_rank = 1 WHERE id = ?').run(row.id);
     refreshStatsCache(getDb(), true);
 
@@ -514,8 +514,8 @@ describe('tool-rejecting models are deferred for tool requests (#1230)', () => {
   afterEach(() => { resetToolCapability(); });
 
   const seed = () => {
-    const first = addModel({ platform: 'google', modelId: 'first', name: 'First', intelligenceRank: 1, sizeLabel: 'Large', budget: '~1M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'second', name: 'Second', intelligenceRank: 2, sizeLabel: 'Large', budget: '~1M', priority: 2 });
+    const first = addModel({ platform: 'zhipu', modelId: 'first', name: 'First', intelligenceRank: 1, sizeLabel: 'Large', budget: '~1M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'second', name: 'Second', intelligenceRank: 2, sizeLabel: 'Large', budget: '~1M', priority: 2 });
     return first;
   };
   const route = (requireTools: boolean, preferred?: number) => routeRequest(100, undefined, preferred, false, requireTools).modelId;
@@ -527,27 +527,27 @@ describe('tool-rejecting models are deferred for tool requests (#1230)', () => {
 
   it('tries the benched model last on a tool request', () => {
     seed();
-    benchForTools(toolCapabilityKey('google', 'first', ''));
+    benchForTools(toolCapabilityKey('zhipu', 'first', ''));
     expect(route(true)).toBe('second');
   });
 
   it('leaves requests without tools alone', () => {
     seed();
-    benchForTools(toolCapabilityKey('google', 'first', ''));
+    benchForTools(toolCapabilityKey('zhipu', 'first', ''));
     expect(route(false)).toBe('first');
   });
 
   it('still routes to a benched model when it is the only one left', () => {
     seed();
-    benchForTools(toolCapabilityKey('google', 'first', ''));
-    benchForTools(toolCapabilityKey('groq', 'second', ''));
+    benchForTools(toolCapabilityKey('zhipu', 'first', ''));
+    benchForTools(toolCapabilityKey('qiniu', 'second', ''));
     // Everything is deferred, so the original order is what remains.
     expect(route(true)).toBe('first');
   });
 
   it('an explicit pin keeps its place', () => {
     const first = seed();
-    benchForTools(toolCapabilityKey('google', 'first', ''));
+    benchForTools(toolCapabilityKey('zhipu', 'first', ''));
     expect(route(true, first)).toBe('first');
   });
 });
@@ -571,10 +571,10 @@ describe('reliability floor filter', () => {
   });
 
   it('drops a well-observed flaky model below the floor', () => {
-    addModel({ platform: 'google', modelId: 'good', name: 'Good', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'flaky', name: 'Flaky', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
-    addHistory('google', 'good', { successes: 60, failures: 1 });   // ~98% → above 0.8
-    addHistory('groq', 'flaky', { successes: 5, failures: 40 });    // ~11% → below 0.8
+    addModel({ platform: 'zhipu', modelId: 'good', name: 'Good', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'flaky', name: 'Flaky', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'good', { successes: 60, failures: 1 });   // ~98% → above 0.8
+    addHistory('qiniu', 'flaky', { successes: 5, failures: 40 });    // ~11% → below 0.8
     setRoutingStrategy('balanced');
     setMinReliabilityFloor(0.8);
     refreshStatsCache(getDb(), true);
@@ -584,15 +584,15 @@ describe('reliability floor filter', () => {
   });
 
   it('keeps an under-observed model despite a low gut-feel success rate', () => {
-    addModel({ platform: 'google', modelId: 'seen', name: 'Seen', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'fresh', name: 'Fresh', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
-    addHistory('google', 'seen', { successes: 60, failures: 1 });
+    addModel({ platform: 'zhipu', modelId: 'seen', name: 'Seen', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'fresh', name: 'Fresh', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'seen', { successes: 60, failures: 1 });
     // 'fresh' has no history at all → fewer than EXPLORE_MIN_SAMPLES samples
     setMinReliabilityFloor(0.9);
     refreshStatsCache(getDb(), true);
     const chain = [
-      { platform: 'google', model_id: 'seen', endpoint_scope: '' },
-      { platform: 'groq', model_id: 'fresh', endpoint_scope: '' },
+      { platform: 'zhipu', model_id: 'seen', endpoint_scope: '' },
+      { platform: 'qiniu', model_id: 'fresh', endpoint_scope: '' },
     ] as any[];
     const survivors = applyReliabilityFloor(chain).map(e => e.model_id);
     expect(survivors).toContain('seen');  // well-observed, above floor
@@ -600,10 +600,10 @@ describe('reliability floor filter', () => {
   });
 
   it('never empties the whole chain — falls back to the full chain when all fail the floor', () => {
-    addModel({ platform: 'google', modelId: 'a', name: 'A', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
-    addModel({ platform: 'groq', modelId: 'b', name: 'B', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
-    addHistory('google', 'a', { successes: 1, failures: 60 }); // below 0.99
-    addHistory('groq', 'b', { successes: 1, failures: 60 });   // below 0.99
+    addModel({ platform: 'zhipu', modelId: 'a', name: 'A', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 1 });
+    addModel({ platform: 'qiniu', modelId: 'b', name: 'B', intelligenceRank: 3, sizeLabel: 'Large', budget: '~50M', priority: 2 });
+    addHistory('zhipu', 'a', { successes: 1, failures: 60 }); // below 0.99
+    addHistory('qiniu', 'b', { successes: 1, failures: 60 });   // below 0.99
     setRoutingStrategy('balanced');
     setMinReliabilityFloor(0.99);
     refreshStatsCache(getDb(), true);

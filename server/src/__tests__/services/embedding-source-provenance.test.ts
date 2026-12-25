@@ -29,7 +29,7 @@ type AnyCatalog = Parameters<typeof applyCatalog>[1];
 function baseEmbedding(over: Partial<AnyCatalog['embeddings'][number]> = {}): AnyCatalog['embeddings'][number] {
   return {
     family: 'prov-test-family',
-    platform: 'nvidia',
+    platform: 'modelscope',
     modelId: 'prov/test-embed-1b',
     displayName: 'Prov Test Embed',
     dimensions: 2048,
@@ -123,19 +123,19 @@ describe('embedding_models.source provenance', () => {
     const embeddings = existingAsCatalogEmbeddings();
     embeddings.push(baseEmbedding({ modelId: 'prov/new-catalog-embed' }));
     applyCatalog(getDb(), catalogOf(embeddings));
-    expect(embeddingRow('nvidia', 'prov/new-catalog-embed')?.source).toBe('catalog');
+    expect(embeddingRow('modelscope', 'prov/new-catalog-embed')?.source).toBe('catalog');
   });
 
   it('a natively-registered embedding row is not pruned by a sync that does not list it', () => {
     // The exact failure this column fixes: a row on a NATIVE platform
-    // (platform='nvidia'), with no key bound, absent from the signed catalog.
+    // (platform='modelscope'), with no key bound, absent from the signed catalog.
     // The old guard deleted it on the next sync.
     getDb()
       .prepare(
         `INSERT INTO embedding_models
            (family, platform, model_id, display_name, dimensions, max_input_tokens,
             priority, enabled, quota_label, key_id, source)
-         VALUES ('prov-native-family', 'nvidia', 'prov/native-embed-1b',
+         VALUES ('prov-native-family', 'modelscope', 'prov/native-embed-1b',
                  'Prov Native Embed', 2048, 4096, 1, 1, '~40 rpm', NULL, 'user')`,
       )
       .run();
@@ -143,7 +143,7 @@ describe('embedding_models.source provenance', () => {
     // A catalog that does not list it at all.
     const counts = applyCatalog(getDb(), catalogOf(existingAsCatalogEmbeddings()));
 
-    expect(embeddingRow('nvidia', 'prov/native-embed-1b')?.source).toBe('user');
+    expect(embeddingRow('modelscope', 'prov/native-embed-1b')?.source).toBe('user');
     expect(counts.removed).toBeGreaterThanOrEqual(0);
   });
 
@@ -153,9 +153,9 @@ describe('embedding_models.source provenance', () => {
     const embeddings = existingAsCatalogEmbeddings().filter((e) => e.modelId !== 'prov/new-catalog-embed');
     const counts = applyCatalog(getDb(), catalogOf(embeddings));
 
-    expect(embeddingRow('nvidia', 'prov/new-catalog-embed')).toBeUndefined();
+    expect(embeddingRow('modelscope', 'prov/new-catalog-embed')).toBeUndefined();
     expect(counts.removed).toBeGreaterThanOrEqual(1);
-    expect(embeddingRow('nvidia', 'prov/native-embed-1b')?.source).toBe('user');
+    expect(embeddingRow('modelscope', 'prov/native-embed-1b')?.source).toBe('user');
   });
 
   it('a user embedding row colliding with a catalog id is not clobbered (user wins)', () => {
@@ -172,7 +172,7 @@ describe('embedding_models.source provenance', () => {
 
     const row = getDb()
       .prepare(
-        "SELECT display_name, dimensions, source FROM embedding_models WHERE platform = 'nvidia' AND model_id = 'prov/native-embed-1b'",
+        "SELECT display_name, dimensions, source FROM embedding_models WHERE platform = 'modelscope' AND model_id = 'prov/native-embed-1b'",
       )
       .get() as { display_name: string; dimensions: number; source: string };
     expect(row.source).toBe('user');
@@ -181,7 +181,7 @@ describe('embedding_models.source provenance', () => {
 
     // And when the colliding entry leaves the catalog again, the user row stays.
     applyCatalog(getDb(), catalogOf(existingAsCatalogEmbeddings()));
-    expect(embeddingRow('nvidia', 'prov/native-embed-1b')?.source).toBe('user');
+    expect(embeddingRow('modelscope', 'prov/native-embed-1b')?.source).toBe('user');
   });
 
   it('POST /api/embeddings/custom stamps source=user', async () => {

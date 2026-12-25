@@ -55,7 +55,7 @@ describe('Keys API — per-key proxy override (#590)', () => {
     const { encrypted, iv, authTag } = encrypt('sk-test');
     const result = getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
     return Number(result.lastInsertRowid);
   }
@@ -67,7 +67,7 @@ describe('Keys API — per-key proxy override (#590)', () => {
   describe('POST /api/keys', () => {
     it('stores the proxy URL encrypted, never as plaintext', async () => {
       const post = await request(app, 'POST', '/api/keys', {
-        platform: 'groq', key: 'sk-groq-1', proxyUrl: PROXY_WITH_CREDS,
+        platform: 'qiniu', key: 'sk-groq-1', proxyUrl: PROXY_WITH_CREDS,
       });
       expect(post.status).toBe(201);
 
@@ -91,14 +91,14 @@ describe('Keys API — per-key proxy override (#590)', () => {
 
     it('answers with the password masked, not the URL it was given', async () => {
       const post = await request(app, 'POST', '/api/keys', {
-        platform: 'groq', key: 'sk-groq-1', proxyUrl: PROXY_WITH_CREDS,
+        platform: 'qiniu', key: 'sk-groq-1', proxyUrl: PROXY_WITH_CREDS,
       });
       expect(post.body.maskedProxyUrl).toBe('socks5h://alice:***@proxy.internal:1080');
       expect(JSON.stringify(post.body)).not.toContain('hunter2');
     });
 
     it('leaves the columns NULL when no override is given', async () => {
-      const post = await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'sk-groq-1' });
+      const post = await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'sk-groq-1' });
       expect(post.status).toBe(201);
       expect(post.body.maskedProxyUrl).toBe('');
       const row = proxyRow(Number(post.body.id));
@@ -117,14 +117,14 @@ describe('Keys API — per-key proxy override (#590)', () => {
         'socks5h://user:pass@127.0.0.1:1080',
         '', // explicit "no override"
       ]) {
-        const post = await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'sk-groq-1', proxyUrl });
+        const post = await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'sk-groq-1', proxyUrl });
         expect(post.status, proxyUrl).toBe(201);
       }
     });
 
     it('rejects a scheme the proxy layer cannot dispatch through', async () => {
       for (const proxyUrl of ['ftp://proxy:21', 'file:///etc/passwd', 'ws://proxy:8080', 'javascript:alert(1)']) {
-        const post = await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'sk-groq-1', proxyUrl });
+        const post = await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'sk-groq-1', proxyUrl });
         expect(post.status, proxyUrl).toBe(400);
         expect(post.body.error.message).toMatch(/socks5/);
       }
@@ -133,7 +133,7 @@ describe('Keys API — per-key proxy override (#590)', () => {
 
     it('rejects anything that is not a URL at all', async () => {
       for (const proxyUrl of ['proxy.internal:1080', 'not a url', 'http://', '   ']) {
-        const post = await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'sk-groq-1', proxyUrl });
+        const post = await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'sk-groq-1', proxyUrl });
         // A whitespace-only value is the "clear it" spelling, so it is legal.
         expect(post.status, proxyUrl).toBe(proxyUrl.trim() === '' ? 201 : 400);
       }

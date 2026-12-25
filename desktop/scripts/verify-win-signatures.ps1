@@ -2,10 +2,10 @@
 # when Windows code signing is enabled in .github/workflows/desktop-release.yml.
 #
 # Checks:
-#   1. FreeLLMAPI-Setup-*.exe (the NSIS installer)
-#   2. win-unpacked/FreeLLMAPI.exe (the packaged app executable)
-#   3. FreeLLMAPI.exe extracted from FreeLLMAPI-*-win.zip (portable download)
-#   4. The installed FreeLLMAPI.exe and Uninstall FreeLLMAPI.exe placed by the
+#   1. MyFreeAPI-Setup-*.exe (the NSIS installer)
+#   2. win-unpacked/MyFreeAPI.exe (the packaged app executable)
+#   3. MyFreeAPI.exe extracted from MyFreeAPI-*-win.zip (portable download)
+#   4. The installed MyFreeAPI.exe and Uninstall MyFreeAPI.exe placed by the
 #      NSIS installer during the smoke test (proving the embedded binaries and
 #      uninstaller are all validly signed)
 #   5. resources/app-update.yml carries publisherName matching the certificate
@@ -75,37 +75,37 @@ function Assert-Signed([string]$FilePath, [string]$Label) {
 }
 
 # 1. NSIS installer
-$setup = Get-ChildItem -Path $Dist -Filter 'FreeLLMAPI-Setup-*.exe' | Select-Object -First 1
-if (-not $setup) { throw "No FreeLLMAPI-Setup-*.exe found in $Dist" }
+$setup = Get-ChildItem -Path $Dist -Filter 'MyFreeAPI-Setup-*.exe' | Select-Object -First 1
+if (-not $setup) { throw "No MyFreeAPI-Setup-*.exe found in $Dist" }
 Assert-Signed -FilePath $setup.FullName -Label 'NSIS installer'
 
 # 2. Unpacked app exe
-$unpackedExe = Join-Path $Dist 'win-unpacked\FreeLLMAPI.exe'
+$unpackedExe = Join-Path $Dist 'win-unpacked\MyFreeAPI.exe'
 Assert-Signed -FilePath $unpackedExe -Label 'unpacked app exe'
 
 # 3. Portable zip app exe
-$zip = Get-ChildItem -Path $Dist -Filter 'FreeLLMAPI-*-win.zip' | Select-Object -First 1
-if (-not $zip) { throw "No FreeLLMAPI-*-win.zip found in $Dist" }
+$zip = Get-ChildItem -Path $Dist -Filter 'MyFreeAPI-*-win.zip' | Select-Object -First 1
+if (-not $zip) { throw "No MyFreeAPI-*-win.zip found in $Dist" }
 $zipTemp = Join-Path $env:RUNNER_TEMP 'verify-win-zip'
 if (Test-Path $zipTemp) { Remove-Item -Recurse -Force $zipTemp }
 Expand-Archive -Path $zip.FullName -DestinationPath $zipTemp -Force
 try {
-  $zipExe = Get-ChildItem -Path $zipTemp -Recurse -Filter 'FreeLLMAPI.exe' | Select-Object -First 1
-  if (-not $zipExe) { throw "FreeLLMAPI.exe not found inside $($zip.Name)" }
+  $zipExe = Get-ChildItem -Path $zipTemp -Recurse -Filter 'MyFreeAPI.exe' | Select-Object -First 1
+  if (-not $zipExe) { throw "MyFreeAPI.exe not found inside $($zip.Name)" }
   Assert-Signed -FilePath $zipExe.FullName -Label "portable zip app exe ($($zip.Name))"
 } finally {
   if (Test-Path $zipTemp) { Remove-Item -Recurse -Force $zipTemp }
 }
 
 # 4. Installed app exe and NSIS uninstaller (placed by smoke-win-gpu-sandbox.ps1)
-$installedExe = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Filter 'FreeLLMAPI.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+$installedExe = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Filter 'MyFreeAPI.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $installedExe) {
-  throw 'Installed FreeLLMAPI.exe not found under %LOCALAPPDATA%\Programs (run smoke-win-gpu-sandbox.ps1 first)'
+  throw 'Installed MyFreeAPI.exe not found under %LOCALAPPDATA%\Programs (run smoke-win-gpu-sandbox.ps1 first)'
 }
 $installDir = $installedExe.DirectoryName
 Assert-Signed -FilePath $installedExe.FullName -Label 'installed app exe'
 
-$uninstallerExe = Join-Path $installDir 'Uninstall FreeLLMAPI.exe'
+$uninstallerExe = Join-Path $installDir 'Uninstall MyFreeAPI.exe'
 Assert-Signed -FilePath $uninstallerExe -Label 'installed NSIS uninstaller'
 
 # 5. app-update.yml carries publisherName so electron-updater enforces signature checks

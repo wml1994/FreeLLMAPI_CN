@@ -29,12 +29,12 @@ function addKey(platform: string, secret: string) {
 }
 function addCloudflareFlux2() {
   getDb().prepare(`INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, meta_json)
-    VALUES ('cloudflare', ?, ?, 'image', 1, 1, '{"requestStyle":"multipart"}')`).run(CF_MODEL, CF_MODEL);
+    VALUES ('scnet', ?, ?, 'image', 1, 1, '{"requestStyle":"multipart"}')`).run(CF_MODEL, CF_MODEL);
 }
 function addTxt2Img() {
   getDb().prepare(`INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled)
-    VALUES ('nvidia', 'black-forest-labs/flux.1-schnell', 'schnell', 'image', 2, 1)`).run();
-  addKey('nvidia', 'nv-key');
+    VALUES ('modelscope', 'black-forest-labs/flux.1-schnell', 'schnell', 'image', 2, 1)`).run();
+  addKey('modelscope', 'nv-key');
 }
 
 /** Mocks every outbound fetch: Cloudflare answers with base64, any other URL with `download`. */
@@ -86,7 +86,7 @@ describe('image edits: validation', () => {
     ['five images', Array(5).fill(PNG.toString('base64'))],
     ['a number', 42],
   ])('rejects %s as `image` with a 400 that names the field', async (_label, image) => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     const r = await edit({ image });
     expect(r.status).toBe(400);
@@ -96,7 +96,7 @@ describe('image edits: validation', () => {
   });
 
   it('rejects an image that is not PNG, JPEG or WebP', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     const gif = Buffer.from('GIF89a-tiny').toString('base64');
     const r = await edit({ image: gif });
@@ -114,7 +114,7 @@ describe('image edits: caller-supplied URLs', () => {
   ])('refuses a URL that resolves to a %s address, even without FREEAPI_BLOCK_PRIVATE_PROVIDER_URLS', async (_label, address) => {
     vi.restoreAllMocks();
     vi.spyOn(dns.promises, 'lookup').mockResolvedValue([{ address, family: 4 }] as any);
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     const r = await edit({ image: 'https://images.example.test/cat.png' });
     expect(r.status).toBe(400);
@@ -124,7 +124,7 @@ describe('image edits: caller-supplied URLs', () => {
   });
 
   it('refuses a literal private IP URL', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     const r = await edit({ image: 'https://192.168.1.1/cat.png' });
     expect(r.status).toBe(400);
@@ -132,7 +132,7 @@ describe('image edits: caller-supplied URLs', () => {
   });
 
   it('checks every redirect hop and refuses one that lands on a private address', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream(url => url.includes('public.example.test')
       ? new Response(null, { status: 302, headers: { location: 'https://127.0.0.1/secret.png' } })
       : new Response(PNG));
@@ -143,7 +143,7 @@ describe('image edits: caller-supplied URLs', () => {
   });
 
   it('does not echo the body of a failed download back to the caller', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     upstream(() => new Response('internal secret page', { status: 404 }));
     const r = await edit({ image: 'https://public.example.test/missing.png' });
     expect(r.status).toBe(400);
@@ -152,7 +152,7 @@ describe('image edits: caller-supplied URLs', () => {
   });
 
   it('caps a downloaded image at 8 MB', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const big = Buffer.concat([PNG, Buffer.alloc(8 * 1024 * 1024)]);
     const mock = upstream(() => new Response(big));
     const r = await edit({ image: 'https://public.example.test/big.png' });
@@ -164,7 +164,7 @@ describe('image edits: caller-supplied URLs', () => {
 
 describe('image edits: size caps on inline images', () => {
   it('rejects one base64 image over 8 MB', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     const big = Buffer.concat([PNG, Buffer.alloc(8 * 1024 * 1024)]).toString('base64');
     const r = await edit({ image: `data:image/png;base64,${big}` });
@@ -174,7 +174,7 @@ describe('image edits: size caps on inline images', () => {
   });
 
   it('caps all inputs together at 16 MB', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     // Three 6 MB images: each is under the 8 MB cap, together they are over 16 MB.
     const six = Buffer.concat([PNG, Buffer.alloc(6 * 1024 * 1024)]).toString('base64');
@@ -203,7 +203,7 @@ describe('image edits: routing', () => {
     expect(r.status).toBe(503);
     expect(r.body.error.message).toMatch(/can edit a source image .* usable key/);
     // The text-to-image provider is never asked: that would return an unrelated picture.
-    expect(mock.mock.calls.some(([u]) => String(u).includes('nvidia'))).toBe(false);
+    expect(mock.mock.calls.some(([u]) => String(u).includes('modelscope'))).toBe(false);
   });
 
   it('returns 400 when a pinned model cannot edit', async () => {
@@ -214,28 +214,28 @@ describe('image edits: routing', () => {
   });
 
   it('logs an edit as an image request row, like plain generation', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     upstream();
     const r = await edit({ image: JPEG.toString('base64') });
     expect(r.status).toBe(200);
     const row = getDb().prepare("SELECT platform, model_id, status, request_type FROM requests ORDER BY id DESC LIMIT 1").get();
-    expect(row).toEqual({ platform: 'cloudflare', model_id: CF_MODEL, status: 'success', request_type: 'image' });
+    expect(row).toEqual({ platform: 'scnet', model_id: CF_MODEL, status: 'success', request_type: 'image' });
   });
 });
 
 describe('image edits: response_format', () => {
   it('b64_json: the edited image comes back as base64', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     const r = await edit({ image: JPEG.toString('base64'), response_format: 'b64_json' });
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ provider: 'cloudflare', model: CF_MODEL, data: [{ b64_json: OUT }] });
+    expect(r.body).toMatchObject({ provider: 'scnet', model: CF_MODEL, data: [{ b64_json: OUT }] });
     const form = runCalls(mock)[0][1]?.body as FormData;
     expect((form.get('input_image_0') as Blob).type).toBe('image/jpeg');
   });
 
   it('url (and the default): the edited image also gets a data URL', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     upstream();
     for (const body of [{ response_format: 'url' }, {}]) {
       const r = await edit({ image: `data:image/jpeg;base64,${JPEG.toString('base64')}`, ...body });
@@ -245,7 +245,7 @@ describe('image edits: response_format', () => {
   });
 
   it('works with an image fetched from an https URL', async () => {
-    addCloudflareFlux2(); addKey('cloudflare', 'acct:tok');
+    addCloudflareFlux2(); addKey('scnet', 'acct:tok');
     const mock = upstream();
     const r = await edit({ image: 'https://public.example.test/cat.png', response_format: 'b64_json' });
     expect(r.status).toBe(200);

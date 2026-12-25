@@ -2,8 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { buildModelListing, type NormalizedModel } from '../services/model-listing.js';
-import { extractApiToken } from './proxy.js';
-import { resolveAuth, prependSystemPrompt, type ResolvedAuth } from '../lib/system-prompt.js';
+import { extractApiToken, resolveAuth, prependSystemPrompt, type ResolvedAuth } from '../lib/system-prompt.js';
 import { maybeInjectSystemDate } from '../lib/system-date.js';
 import { runInboundChat, type InboundChatWire } from '../lib/inbound-chat.js';
 import {
@@ -70,8 +69,8 @@ function modelShape(model: NormalizedModel | null, autoContextWindow: number | n
     name: `models/${model?.id ?? id}`,
     displayName: model?.name ?? 'Auto (router picks the best available model)',
     description: model
-      ? `FreeLLMAPI catalog model served by ${model.ownedBy}`
-      : 'FreeLLMAPI automatically selects the best available model',
+      ? `MyFreeAPI catalog model served by ${model.ownedBy}`
+      : 'MyFreeAPI automatically selects the best available model',
     inputTokenLimit: context,
     // The current catalog does not yet carry a separate output ceiling. Keep a
     // conservative interoperable value instead of inventing per-model limits.

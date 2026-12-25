@@ -34,7 +34,6 @@ import {
   statusLabelKey,
 } from './shared'
 import { balanceByKey } from './quota-balance'
-import { ApinexCheckinNotice } from './apinex-checkin-notice'
 import { KeyCheckNotice } from './key-check-notice'
 import { noAutoCheckHintKey } from './key-check-hint'
 import type { HealthData } from './shared'
@@ -47,7 +46,6 @@ import { ModelScopeDialog } from './model-scope-dialog'
 import { TestModelsDialog } from './test-models-dialog'
 import { AddModelDialog } from './add-model-dialog'
 import { groupHandle } from '@/lib/endpoint-groups'
-import { invalidateSearchQueries, SEARCH_PROVIDERS, isSearchPlatform } from '@/lib/search'
 import { formatPauseReturnTime, keyPausedUntil } from '@/lib/paused-keys'
 
 type StatusFilter = 'all' | 'healthy' | 'issues' | 'disabled'
@@ -145,7 +143,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
     mutationFn: (id: number) => apiFetch(`/api/keys/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
       queryClient.invalidateQueries({ queryKey: ['health'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
       // Deleting the last key of a platform flips it back to unconfigured in
@@ -158,23 +155,11 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
     mutationFn: (model: ApiKeyModel) => apiFetch(customModelDeletePath(model), { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
       queryClient.invalidateQueries({ queryKey: ['health'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
       queryClient.invalidateQueries({ queryKey: ['models'] })
       queryClient.invalidateQueries({ queryKey: ['embeddings'] })
       queryClient.invalidateQueries({ queryKey: ['media'] })
-    },
-  })
-
-  // Operator-controlled recovery after APINex daily website visit.
-  // Only APINex check-in cooldowns are cleared; actual quotas remain enforced.
-  const resumeCheckinKey = useMutation({
-    mutationFn: (keyId: number) => apiFetch<{ cleared: number }>(`/api/keys/${keyId}/cooldowns/checkin`, { method: 'DELETE' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
-      queryClient.invalidateQueries({ queryKey: ['health'] })
     },
   })
 
@@ -187,7 +172,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
       if (checked?.autoHealthCheck === false) toast.info(t(noAutoCheckHintKey(checked.keyCheckUnavailable)))
       queryClient.invalidateQueries({ queryKey: ['health'] })
       queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
     },
   })
 
@@ -235,7 +219,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
       queryClient.invalidateQueries({ queryKey: ['health'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
     },
@@ -247,7 +230,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
       apiFetch(`/api/keys/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['keys'] })
-      invalidateSearchQueries(queryClient)
       queryClient.invalidateQueries({ queryKey: ['health'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
     },
@@ -278,7 +260,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
       }
     },
     onSuccess: ({ action, done, failed }) => {
-      invalidateSearchQueries(queryClient)
       for (const key of ['keys', 'health', 'fallback']) {
         queryClient.invalidateQueries({ queryKey: [key] })
       }
@@ -308,7 +289,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
       }
     },
     onSuccess: ({ done, failed }) => {
-      invalidateSearchQueries(queryClient)
       for (const key of ['keys', 'health', 'fallback', 'models', 'embeddings', 'media']) {
         queryClient.invalidateQueries({ queryKey: [key] })
       }
@@ -396,7 +376,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
   // Search providers (#1174) come first, in their own section: their keys
   // serve /v1/search and agent web search, never a chat completion.
   const grouped: ProviderGroup[] = [
-    ...SEARCH_PROVIDERS.map(p => ({ ...p, platform: p.value, search: true, keys: keys.filter(k => k.platform === p.value) })),
     ...PLATFORMS.map(p => ({ ...p, platform: p.value, keys: keys.filter(k => k.platform === p.value) })),
     ...[...customGroups.values()].sort((a, b) =>
       a.customGroup === null ? -1 : b.customGroup === null ? 1 : a.label.localeCompare(b.label)),
@@ -704,7 +683,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                       const hasCustomModels = customModels.length > 0
                       const isExpanded = expandedKeyIds.has(k.id)
                       const isChecking = checkKey.isPending && checkKey.variables === k.id
-                      const checkinRequired = k.platform === 'apinex' && k.cooldowns?.some(c => c.source === 'checkin')
                       const pausedUntilMs = keyPausedUntil(k)
                       const pausedUntilLabel = pausedUntilMs !== null ? formatPauseReturnTime(pausedUntilMs) : ''
                       const apiUrl = k.apiUrl ?? k.baseUrl ?? null
@@ -842,7 +820,7 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                               >
                                 <Pencil className="size-3" />
                               </Button>
-                              {!k.keyless && !isSearchPlatform(k.platform) && (
+                              {!k.keyless && (
                                 <Tooltip text={t('keys.editModels')}>
                                   <Button
                                     variant="ghost"
@@ -991,13 +969,6 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                               </ConfirmButton>
                             </div>
                           </div>
-                          {checkinRequired && (
-                            <ApinexCheckinNotice
-                              disabled={resumeCheckinKey.isPending}
-                              resuming={resumeCheckinKey.isPending && resumeCheckinKey.variables === k.id}
-                              onResume={() => resumeCheckinKey.mutate(k.id)}
-                            />
-                          )}
                           {/* #1545: unknown validity on a never-probed provider is grey
                               information; only a real probe failure is red. */}
                           <KeyCheckNotice

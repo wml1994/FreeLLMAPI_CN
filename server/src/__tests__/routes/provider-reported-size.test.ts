@@ -11,14 +11,14 @@ it('chat completions skips a too-small fallback after a provider reports request
   db.prepare('UPDATE models SET enabled = 0').run();
   db.prepare('DELETE FROM profile_models').run();
   for (const [index, window] of [50000, 24000, 50000].entries()) {
-    const id = Number(db.prepare("INSERT INTO models(platform,model_id,display_name,intelligence_rank,speed_rank,size_label,context_window,enabled,supports_tools) VALUES ('groq',?,?,1,1,'Small',?,1,1)")
+    const id = Number(db.prepare("INSERT INTO models(platform,model_id,display_name,intelligence_rank,speed_rank,size_label,context_window,enabled,supports_tools) VALUES ('qiniu',?,?,1,1,'Small',?,1,1)")
       .run('size-test-' + index, 'Size test ' + index, window).lastInsertRowid);
     db.prepare('INSERT INTO profile_models(profile_id,model_db_id,priority,enabled) SELECT id,?,?,1 FROM profiles').run(id,index);
   }
   const {encrypted,iv,authTag} = encrypt('synthetic-key');
-  db.prepare("INSERT INTO api_keys(platform,label,encrypted_key,iv,auth_tag,status,enabled) VALUES ('groq','test',?,?,?,'healthy',1)").run(encrypted,iv,authTag);
+  db.prepare("INSERT INTO api_keys(platform,label,encrypted_key,iv,auth_tag,status,enabled) VALUES ('qiniu','test',?,?,?,'healthy',1)").run(encrypted,iv,authTag);
   const called: string[] = [];
-  const spy = vi.spyOn(getProvider('groq')!, 'chatCompletion').mockImplementation(async (_key, _messages, model) => {
+  const spy = vi.spyOn(getProvider('qiniu')!, 'chatCompletion').mockImplementation(async (_key, _messages, model) => {
     called.push(model);
     if (model === 'size-test-0') throw Object.assign(new Error('Groq API error 413: Limit 8000, Requested 30000, please reduce your message size'), {status:413});
     return {id:'test',object:'chat.completion',created:1,model,choices:[{index:0,message:{role:'assistant',content:'hello'},finish_reason:'stop'}],usage:{prompt_tokens:3,completion_tokens:1,total_tokens:4}};

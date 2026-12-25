@@ -118,15 +118,15 @@ async function api(method: string, path: string, body?: unknown) {
 
 describe('router after an upstream retirement (#2142)', () => {
   it('auto, explicit pin, explicit id (unify) and fusion all stop selecting the retired model', () => {
-    addKey('groq');
+    addKey('qiniu');
     // Rank 0 + priority 0: this model is the auto pick before retirement.
-    const id = seed('groq', 'retire-me', { rank: 0, priority: 0 });
+    const id = seed('qiniu', 'retire-me', { rank: 0, priority: 0 });
 
     expect(routeRequest().modelDbId).toBe(id);
     expect(selectableById(id)).toBe(true);
     expect(resolveFusionCandidate('retire-me')?.modelDbId).toBe(id);
 
-    expect(retire(id, 'groq', 'retire-me')).toBe(true);
+    expect(retire(id, 'qiniu', 'retire-me')).toBe(true);
 
     expect(autoPick()).not.toBe(id);
     expect(autoPick(id)).not.toBe(id);
@@ -135,14 +135,14 @@ describe('router after an upstream retirement (#2142)', () => {
   });
 
   it('applies the same rule inside an active profile chain', async () => {
-    addKey('groq');
+    addKey('qiniu');
     const db = getDb();
-    const id = seed('groq', 'retire-in-profile');
+    const id = seed('qiniu', 'retire-in-profile');
     const profileId = Number(db.prepare("INSERT INTO profiles (name) VALUES ('Retire chain')").run().lastInsertRowid);
     db.prepare('INSERT INTO profile_models (profile_id, model_db_id, priority, enabled) VALUES (?, ?, 0, 1)').run(profileId, id);
     db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('active_profile_id', ?)").run(String(profileId));
 
-    retire(id, 'groq', 'retire-in-profile');
+    retire(id, 'qiniu', 'retire-in-profile');
     expect(selectableById(id)).toBe(false);
     expect(resolveFusionCandidate('retire-in-profile')).toBeNull();
 
@@ -154,16 +154,16 @@ describe('router after an upstream retirement (#2142)', () => {
   });
 
   it('a model on a DIFFERENT platform with the same model id stays selectable', () => {
-    addKey('groq');
-    addKey('cerebras');
-    const groqId = seed('groq', 'shared-id', { rank: 1 });
-    const cerebrasId = seed('cerebras', 'shared-id', { rank: 2 });
+    addKey('qiniu');
+    addKey('siliconflowcn');
+    const groqId = seed('qiniu', 'shared-id', { rank: 1 });
+    const cerebrasId = seed('siliconflowcn', 'shared-id', { rank: 2 });
 
-    retire(groqId, 'groq', 'shared-id');
+    retire(groqId, 'qiniu', 'shared-id');
 
     expect(selectableById(groqId)).toBe(false);
     expect(selectableById(cerebrasId)).toBe(true);
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'cerebras', 'shared-id')).toBeUndefined();
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'siliconflowcn', 'shared-id')).toBeUndefined();
     expect(resolveFusionCandidate('shared-id')?.modelDbId).toBe(cerebrasId);
   });
 
@@ -182,98 +182,98 @@ describe('router after an upstream retirement (#2142)', () => {
   it('embedding rows with the same platform/model id are untouched', () => {
     const db = getDb();
     db.prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, max_input_tokens, priority, enabled, source)
-                VALUES ('test', 'groq', 'emb-shared', 'e', 768, 512, 1, 1, 'catalog')`).run();
-    const id = seed('groq', 'emb-shared');
-    retire(id, 'groq', 'emb-shared');
+                VALUES ('test', 'qiniu', 'emb-shared', 'e', 768, 512, 1, 1, 'catalog')`).run();
+    const id = seed('qiniu', 'emb-shared');
+    retire(id, 'qiniu', 'emb-shared');
     expect(selectableById(id)).toBe(false);
-    expect((db.prepare("SELECT enabled FROM embedding_models WHERE platform='groq' AND model_id='emb-shared'").get() as any).enabled).toBe(1);
+    expect((db.prepare("SELECT enabled FROM embedding_models WHERE platform='qiniu' AND model_id='emb-shared'").get() as any).enabled).toBe(1);
   });
 });
 
 describe('an existing tombstone (#2142 early return)', () => {
   it('switches the model off again when an older build left the switch on, idempotently, keeping the reason', () => {
     const db = getDb();
-    const id = seed('groq', 'old-build');
+    const id = seed('qiniu', 'old-build');
     // Older-build state: tombstone written, switch still on.
-    recordCatalogModelTombstone(db, 'chat', 'groq', 'old-build', { source: 'upstream_eol', reason: 'old reason' });
+    recordCatalogModelTombstone(db, 'chat', 'qiniu', 'old-build', { source: 'upstream_eol', reason: 'old reason' });
     expect(selectableById(id)).toBe(true);
 
-    const route = { modelDbId: id, platform: 'groq', modelId: 'old-build' };
+    const route = { modelDbId: id, platform: 'qiniu', modelId: 'old-build' };
     expect(noteModelRetirementSignal(route, EOL, {})).toBe(false);
     expect(selectableById(id)).toBe(false);
     expect(resolveFusionCandidate('old-build')).toBeNull();
 
     expect(noteModelRetirementSignal(route, EOL, {})).toBe(false);
     expect(selectableById(id)).toBe(false);
-    expect(getCatalogModelTombstone(db, 'chat', 'groq', 'old-build')?.reason).toBe('old reason');
+    expect(getCatalogModelTombstone(db, 'chat', 'qiniu', 'old-build')?.reason).toBe('old reason');
   });
 
   it('a user re-enable is honoured until the provider answers 410 again', async () => {
-    const id = seed('groq', 're-enabled');
-    retire(id, 'groq', 're-enabled');
+    const id = seed('qiniu', 're-enabled');
+    retire(id, 'qiniu', 're-enabled');
     expect(selectableById(id)).toBe(false);
 
     await api('PUT', '/api/fallback', [{ modelDbId: id, priority: 999, enabled: true }]);
     expect(selectableById(id)).toBe(true);
 
-    expect(retire(id, 'groq', 're-enabled')).toBe(false);
+    expect(retire(id, 'qiniu', 're-enabled')).toBe(false);
     expect(selectableById(id)).toBe(false);
   });
 
   it('never switches off a model whose tombstone is a USER delete', () => {
-    const id = seed('groq', 'user-tombstone');
-    recordCatalogModelTombstone(getDb(), 'chat', 'groq', 'user-tombstone');
-    retire(id, 'groq', 'user-tombstone');
+    const id = seed('qiniu', 'user-tombstone');
+    recordCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'user-tombstone');
+    retire(id, 'qiniu', 'user-tombstone');
     expect(selectableById(id)).toBe(true);
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'user-tombstone')?.source).toBe('user');
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'user-tombstone')?.source).toBe('user');
   });
 });
 
 describe('catalog sync vs. the retirement (#2142)', () => {
   it('a newer catalog that still lists the model enabled leaves it unselectable', () => {
-    const id = seed('groq', 'relisted');
-    retire(id, 'groq', 'relisted');
+    const id = seed('qiniu', 'relisted');
+    retire(id, 'qiniu', 'relisted');
     expect(selectableById(id)).toBe(false);
 
-    applyCatalog(getDb(), catalogListing('groq', 'relisted', true, '2099.04.04'));
+    applyCatalog(getDb(), catalogListing('qiniu', 'relisted', true, '2099.04.04'));
 
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'relisted')?.source).toBe('upstream_eol');
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'relisted')?.source).toBe('upstream_eol');
     expect(selectableById(id)).toBe(false);
     expect(resolveFusionCandidate('relisted')).toBeNull();
   });
 
   it('a catalog that drops the model and then lists it again makes it selectable', () => {
-    const id = seed('groq', 'relisted-back');
-    retire(id, 'groq', 'relisted-back');
+    const id = seed('qiniu', 'relisted-back');
+    retire(id, 'qiniu', 'relisted-back');
 
-    applyCatalog(getDb(), catalogListing('groq', 'something-else', true, '2099.04.05'));
-    applyCatalog(getDb(), catalogListing('groq', 'relisted-back', true, '2099.04.06'));
+    applyCatalog(getDb(), catalogListing('qiniu', 'something-else', true, '2099.04.05'));
+    applyCatalog(getDb(), catalogListing('qiniu', 'relisted-back', true, '2099.04.06'));
 
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'relisted-back')).toBeUndefined();
-    const row = getDb().prepare("SELECT id FROM models WHERE platform = 'groq' AND model_id = 'relisted-back'").get() as { id: number };
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'relisted-back')).toBeUndefined();
+    const row = getDb().prepare("SELECT id FROM models WHERE platform = 'qiniu' AND model_id = 'relisted-back'").get() as { id: number };
     expect(row.id).not.toBe(id); // the drop removed the old row; the relist adds a fresh one
     expect(selectableById(row.id)).toBe(true);
     expect(resolveFusionCandidate('relisted-back')?.modelDbId).toBe(row.id);
   });
 
   it('a cached-catalog replay (same version) leaves the model unselectable', () => {
-    const id = seed('groq', 'replayed');
-    retire(id, 'groq', 'replayed');
+    const id = seed('qiniu', 'replayed');
+    retire(id, 'qiniu', 'replayed');
     markApplied('2099.05.05');
-    applyCatalog(getDb(), catalogListing('groq', 'replayed', true, '2099.05.05'));
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'replayed')?.source).toBe('upstream_eol');
+    applyCatalog(getDb(), catalogListing('qiniu', 'replayed', true, '2099.05.05'));
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'replayed')?.source).toBe('upstream_eol');
     expect(selectableById(id)).toBe(false);
     expect(resolveFusionCandidate('replayed')).toBeNull();
   });
 
   it('a newer catalog does NOT bring back a model the user switched off by hand', async () => {
-    addKey('groq');
-    const id = seed('groq', 'user-off', { rank: 0, priority: 0 });
-    recordCatalogModelTombstone(getDb(), 'chat', 'groq', 'user-off', { source: 'upstream_eol', reason: 'old' });
+    addKey('qiniu');
+    const id = seed('qiniu', 'user-off', { rank: 0, priority: 0 });
+    recordCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'user-off', { source: 'upstream_eol', reason: 'old' });
     const patch = await api('PATCH', `/api/models/${id}`, { enabled: false });
     expect(patch.status).toBe(200);
 
-    applyCatalog(getDb(), catalogListing('groq', 'user-off', true, '2099.06.06'));
+    applyCatalog(getDb(), catalogListing('qiniu', 'user-off', true, '2099.06.06'));
 
     expect(selectableById(id)).toBe(false);
     expect(resolveFusionCandidate('user-off')).toBeNull();
@@ -282,12 +282,12 @@ describe('catalog sync vs. the retirement (#2142)', () => {
 
   it('a newer catalog does NOT switch on a user-owned row that shares a leftover tombstone', () => {
     const db = getDb();
-    recordCatalogModelTombstone(db, 'chat', 'groq', 'user-row', { source: 'upstream_eol', reason: 'old' });
-    const id = seed('groq', 'user-row', { source: 'user' });
+    recordCatalogModelTombstone(db, 'chat', 'qiniu', 'user-row', { source: 'upstream_eol', reason: 'old' });
+    const id = seed('qiniu', 'user-row', { source: 'user' });
     db.prepare('UPDATE models SET enabled = 0 WHERE id = ?').run(id);
     db.prepare('UPDATE fallback_config SET enabled = 0 WHERE model_db_id = ?').run(id);
 
-    applyCatalog(db, catalogListing('groq', 'user-row', true, '2099.07.07'));
+    applyCatalog(db, catalogListing('qiniu', 'user-row', true, '2099.07.07'));
 
     expect(selectableById(id)).toBe(false);
     expect((db.prepare('SELECT enabled FROM fallback_config WHERE model_db_id = ?').get(id) as { enabled: number }).enabled).toBe(0);
@@ -296,8 +296,8 @@ describe('catalog sync vs. the retirement (#2142)', () => {
 
 describe('dashboard keeps the retirement visible and reversible (#634 contract)', () => {
   it('GET /api/fallback lists the retired model with retiredUpstream, and switching it on makes it selectable', async () => {
-    const id = seed('groq', 'dashboard-row');
-    retire(id, 'groq', 'dashboard-row');
+    const id = seed('qiniu', 'dashboard-row');
+    retire(id, 'qiniu', 'dashboard-row');
 
     const listed = await api('GET', '/api/fallback');
     const row = (listed.body as Array<{ modelDbId: number; enabled: boolean; retiredUpstream?: boolean }>)

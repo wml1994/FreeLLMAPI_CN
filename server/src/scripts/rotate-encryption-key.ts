@@ -305,7 +305,7 @@ function main(): void {
         db.exec('BEGIN EXCLUSIVE');
       } catch (err) {
         if ((err as { code?: string }).code !== 'SQLITE_BUSY') throw err;
-        console.error(`error: another process has ${dbPath} open. Stop the FreeLLMAPI server first; nothing was written.`);
+        console.error(`error: another process has ${dbPath} open. Stop the MyFreeAPI server first; nothing was written.`);
         process.exit(1);
       }
     }

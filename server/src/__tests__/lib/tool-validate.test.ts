@@ -4,9 +4,9 @@ import {
   invalidToolArgumentsError,
   invalidToolCallReasons,
   isToolArgumentValidationEnabled,
-  stableStringify,
   validateToolArguments,
 } from '../../lib/tool-validate.js';
+import { stableStringify } from '../../lib/json-canonical.js';
 import { isRetryableError } from '../../lib/error-classify.js';
 import { classifyAttemptError } from '../../lib/fallback-loop.js';
 import { initDb, getDb, setSetting } from '../../db/index.js';

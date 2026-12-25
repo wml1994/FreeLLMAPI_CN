@@ -50,7 +50,7 @@ describe('Proxy tool-calling support', () => {
     clearReasoningMemory();
 
     const addKey = await request(app, 'POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_proxy_tool_test',
       label: 'proxy-tools',
     });
@@ -67,7 +67,7 @@ describe('Proxy tool-calling support', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         providerBody = JSON.parse((init as any).body);
         return {
           ok: true,
@@ -130,7 +130,7 @@ describe('Proxy tool-calling support', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         providerBody = JSON.parse((init as any).body);
         return {
           ok: true,
@@ -192,7 +192,7 @@ describe('Proxy tool-calling support', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         providerBody = JSON.parse((init as any).body);
         return {
           ok: true,
@@ -232,7 +232,7 @@ describe('Proxy tool-calling support', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         turn += 1;
         if (turn === 2) providerBody = JSON.parse((init as any).body);
         return {
@@ -286,7 +286,7 @@ describe('Proxy tool-calling support', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         providerBody = JSON.parse((init as any).body);
         return {
           ok: true,
@@ -322,7 +322,7 @@ describe('Proxy tool-calling support', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         calls.push(JSON.parse((init as any).body));
         // Call 1 is turn 1 (records the trace). Call 2 is turn 2's first
         // attempt — rate-limited so the request fails over to another model.

@@ -14,169 +14,144 @@ import {
 } from '../../lib/key-parser.js';
 
 describe('key parser', () => {
-  it('imports FreeTTS credentials by environment name and provider alias', () => {
-    expect(detectPlatform('FREETTS_')).toBe('freetts');
-    expect(detectPlatform('FREE_TTS_')).toBe('freetts');
-    expect(AUTH_JSON_PROVIDER_MAP['freetts.org']).toBe('freetts');
-    expect(parseKeysFromFile('FREETTS_API_KEY=ft_live_synthetic_not_a_real_key', '.env').keys).toEqual([
-      expect.objectContaining({ platform: 'freetts', rawKey: 'FREETTS_API_KEY=ft_live_synthetic_not_a_real_key' }),
+  it('imports TokenHub credentials by environment name and provider alias', () => {
+    expect(detectPlatform('TOKENHUB_')).toBe('tokenhub');
+    expect(detectPlatform('TENCENTHUB_')).toBe('tokenhub');
+    expect(AUTH_JSON_PROVIDER_MAP['tokenhub.tencentmaas.com']).toBe('tokenhub');
+    expect(parseKeysFromFile('TOKENHUB_API_KEY=th_live_synthetic_not_a_real_key', '.env').keys).toEqual([
+      expect.objectContaining({ platform: 'tokenhub', rawKey: 'TOKENHUB_API_KEY=th_live_synthetic_not_a_real_key' }),
     ]);
   });
-  it('imports Varosity keys by environment name or provider alias', () => {
-    expect(detectPlatform('VAROSITY_')).toBe('varosity');
-    expect(detectPlatform('RIME_')).toBe('rime');
-    expect(AUTH_JSON_PROVIDER_MAP['rime.ai']).toBe('rime');
-    expect(AUTH_JSON_PROVIDER_MAP['varosity.ai']).toBe('varosity');
-    expect(parseKeysFromFile('VAROSITY_API_KEY=vsk_test_not_a_real_key_12345', '.env').keys).toEqual([
-      expect.objectContaining({ platform: 'varosity', rawKey: 'VAROSITY_API_KEY=vsk_test_not_a_real_key_12345' }),
+  it('imports AntDigital keys by environment name or provider alias', () => {
+    expect(detectPlatform('ANTDIGITAL_')).toBe('antdigital');
+    expect(detectPlatform('DTMAAS_')).toBe('antdigital');
+    expect(AUTH_JSON_PROVIDER_MAP['antdigital']).toBe('antdigital');
+    expect(AUTH_JSON_PROVIDER_MAP['dtmaas']).toBe('antdigital');
+    expect(parseKeysFromFile('ANTDIGITAL_API_KEY=ad_test_not_a_real_key_12345', '.env').keys).toEqual([
+      expect.objectContaining({ platform: 'antdigital', rawKey: 'ANTDIGITAL_API_KEY=ad_test_not_a_real_key_12345' }),
     ]);
   });
   it('parses dotenv key/value files', () => {
-    expect(parseDotEnv('GOOGLE_API_KEY="ai-test"\nGROQ_API_KEY=gsk-test # comment')).toEqual([
-      { key: 'GOOGLE_API_KEY', value: 'ai-test' },
-      { key: 'GROQ_API_KEY', value: 'gsk-test' },
+    expect(parseDotEnv('ZHIPU_API_KEY="zp-test"\nQINIU_API_KEY=qn-test # comment')).toEqual([
+      { key: 'ZHIPU_API_KEY', value: 'zp-test' },
+      { key: 'QINIU_API_KEY', value: 'qn-test' },
     ]);
   });
 
   it('unquotes dotenv values that carry an inline comment', () => {
-    expect(parseDotEnv('GOOGLE_API_KEY="ai-test" # primary\nGROQ_API_KEY=\'gsk-test\'  # backup')).toEqual([
-      { key: 'GOOGLE_API_KEY', value: 'ai-test' },
-      { key: 'GROQ_API_KEY', value: 'gsk-test' },
+    expect(parseDotEnv('ZHIPU_API_KEY="zp-test" # primary\nQINIU_API_KEY=\'qn-test\'  # backup')).toEqual([
+      { key: 'ZHIPU_API_KEY', value: 'zp-test' },
+      { key: 'QINIU_API_KEY', value: 'qn-test' },
     ]);
   });
 
   it('drops a leading export from shell-style dotenv lines', () => {
-    expect(parseDotEnv('export GROQ_API_KEY=gsk-test\nexport\tGOOGLE_API_KEY="ai-test" # primary')).toEqual([
-      { key: 'GROQ_API_KEY', value: 'gsk-test' },
-      { key: 'GOOGLE_API_KEY', value: 'ai-test' },
+    expect(parseDotEnv('export QINIU_API_KEY=qn-test\nexport\tZHIPU_API_KEY="zp-test" # primary')).toEqual([
+      { key: 'QINIU_API_KEY', value: 'qn-test' },
+      { key: 'ZHIPU_API_KEY', value: 'zp-test' },
     ]);
-    const result = parseKeysFromFile('export GROQ_API_KEY=gsk_test1234567890', '.env');
+    const result = parseKeysFromFile('export QINIU_API_KEY=qiniu_test1234567890', '.env');
     expect(result.keys).toEqual([
-      expect.objectContaining({ rawKey: 'GROQ_API_KEY=gsk_test1234567890', platform: 'groq' }),
+      expect.objectContaining({ rawKey: 'QINIU_API_KEY=qiniu_test1234567890', platform: 'qiniu' }),
     ]);
   });
 
   it('keeps a # that is inside the quotes', () => {
-    expect(parseDotEnv('NVIDIA_API_KEY="nv # test"')).toEqual([
-      { key: 'NVIDIA_API_KEY', value: 'nv # test' },
+    expect(parseDotEnv('ZHIPU_API_KEY="zp # test"')).toEqual([
+      { key: 'ZHIPU_API_KEY', value: 'zp # test' },
     ]);
   });
 
   it('drops an opening quote whose closing quote was lost', () => {
     // Editor auto-quoting or a truncated paste yields `KEY="sk-abc` — the
     // credential must not import with the `"` glued to its front.
-    expect(parseDotEnv('OPENAI_API_KEY="sk-abc123')).toEqual([
-      { key: 'OPENAI_API_KEY', value: 'sk-abc123' },
+    expect(parseDotEnv('ZHIPU_API_KEY="zp-abc123')).toEqual([
+      { key: 'ZHIPU_API_KEY', value: 'zp-abc123' },
     ]);
-    expect(parseDotEnv("GROQ_API_KEY='gsk-abc123")).toEqual([
-      { key: 'GROQ_API_KEY', value: 'gsk-abc123' },
+    expect(parseDotEnv("QINIU_API_KEY='qn-abc123")).toEqual([
+      { key: 'QINIU_API_KEY', value: 'qn-abc123' },
     ]);
     // ...and the same line with a trailing inline comment.
-    expect(parseDotEnv('OPENAI_API_KEY="sk-abc123 # primary')).toEqual([
-      { key: 'OPENAI_API_KEY', value: 'sk-abc123' },
+    expect(parseDotEnv('ZHIPU_API_KEY="zp-abc123 # primary')).toEqual([
+      { key: 'ZHIPU_API_KEY', value: 'zp-abc123' },
     ]);
     // The end-to-end import path: the value feeds the router as-is.
-    const result = parseKeysFromFile('GROQ_API_KEY="gsk_te...7890', '.env');
+    const result = parseKeysFromFile('QINIU_API_KEY="qiniu_te...7890', '.env');
     expect(result.keys).toEqual([
-      expect.objectContaining({ rawKey: 'GROQ_API_KEY=gsk_te...7890', platform: 'groq' }),
+      expect.objectContaining({ rawKey: 'QINIU_API_KEY=qiniu_te...7890', platform: 'qiniu' }),
     ]);
   });
 
   it('parses flat JSON string values', () => {
-    expect(parseJson(JSON.stringify({ MISTRAL_API_KEY: 'mist-test', PORT: 3001 }))).toEqual([
-      { key: 'MISTRAL_API_KEY', value: 'mist-test' },
+    expect(parseJson(JSON.stringify({ XFYUN_API_KEY: 'xf-test', PORT: 3001 }))).toEqual([
+      { key: 'XFYUN_API_KEY', value: 'xf-test' },
     ]);
   });
 
   it('strips JSONC comments and trailing commas', () => {
-    const jsonc = '{\n // comment\n "GROQ_API_KEY": "gsk-test",\n}';
+    const jsonc = '{\n // comment\n "QINIU_API_KEY": "qn-test",\n}';
     expect(JSON.parse(stripTrailingCommas(stripJsoncComments(jsonc)))).toEqual({
-      GROQ_API_KEY: 'gsk-test',
+      QINIU_API_KEY: 'qn-test',
     });
   });
 
   it('detects current provider prefixes', () => {
-    expect(detectPlatform('GOOGLE_')).toBe('google');
-    expect(detectPlatform('OLLAMA_CLOUD_')).toBe('ollama');
-    expect(detectPlatform('NARAROUTER_')).toBe('nara');
-    expect(detectPlatform('AIONLABS_')).toBe('aion');
-    expect(detectPlatform('REQUESTY_')).toBe('requesty');
-    expect(detectPlatform('NAVYAI_')).toBe('navy');
-    expect(detectPlatform('SEALION_')).toBe('sealion');
-    expect(detectPlatform('ORCAROUTER_')).toBe('orcarouter');
-    expect(detectPlatform('ORCA_')).toBe('orcarouter');
-    expect(detectPlatform('UNOROUTER_')).toBe('unorouter');
-    expect(detectPlatform('UNO_ROUTER_')).toBe('unorouter');
-    expect(detectPlatform('XKIRO_')).toBe('xkiro');
+    expect(detectPlatform('ZHIPU_')).toBe('zhipu');
     expect(detectPlatform('MODELSCOPE_')).toBe('modelscope');
-    expect(detectPlatform('ANYAPI_')).toBe('anyapi');
-    expect(detectPlatform('ANY_API_')).toBe('anyapi');
-    expect(detectPlatform('BAI_')).toBe('bai');
-    expect(detectPlatform('B_AI_')).toBe('bai');
-    expect(detectPlatform('RADEON_')).toBe('radeon');
-    expect(detectPlatform('AMD_RADEON_')).toBe('radeon');
-    expect(detectPlatform('AMD_TOKENFACTORY_')).toBe('radeon');
-    expect(detectPlatform('SAIL_')).toBe('sail');
-    expect(detectPlatform('SAIL_RESEARCH_')).toBe('sail');
-    expect(detectPlatform('ELECTRONHUB_')).toBe('electronhub');
-    expect(detectPlatform('ELECTRON_HUB_')).toBe('electronhub');
-    expect(detectPlatform('EXPERIENTIAL_')).toBe('experiential');
-    expect(detectPlatform('EXPERIENTIALLABS_')).toBe('experiential');
-    expect(detectPlatform('EXPERIENTIAL_LABS_')).toBe('experiential');
-    expect(detectPlatform('EXPLABS_')).toBe('experiential');
-    expect(detectPlatform('ROUTER9_')).toBe('router9');
-    expect(detectPlatform('ROUTER_9_')).toBe('router9');
-    expect(detectPlatform('LUCIDITY_')).toBe('lucidity');
-    expect(detectPlatform('AIRFORCE_')).toBe('airforce');
-    expect(detectPlatform('API_AIRFORCE_')).toBe('airforce');
-    expect(detectPlatform('DREAMPROMPTING_')).toBe('dreamprompting');
-    expect(detectPlatform('DREAM_PROMPTING_')).toBe('dreamprompting');
-    expect(detectPlatform('WATERFALL_')).toBe('waterfall');
-    expect(detectPlatform('LOGFARE_')).toBe('logfare');
-    expect(detectPlatform('SEPTOR_')).toBe('septor');
-    expect(detectPlatform('SEPTORLABS_')).toBe('septor');
-    expect(detectPlatform('SEPTOR_LABS_')).toBe('septor');
+    expect(detectPlatform('MODEL_SCOPE_')).toBe('modelscope');
+    expect(detectPlatform('SILICONFLOW_')).toBe('siliconflow');
+    expect(detectPlatform('SILICONFLOW_CN_')).toBe('siliconflowcn');
+    expect(detectPlatform('QIANFAN_')).toBe('qianfan');
+    expect(detectPlatform('BAIDU_')).toBe('qianfan');
+    expect(detectPlatform('ERNIE_')).toBe('qianfan');
+    expect(detectPlatform('VOLCENGINE_')).toBe('volcengine');
+    expect(detectPlatform('VOLC_')).toBe('volcengine');
+    expect(detectPlatform('ARK_')).toBe('volcengine');
+    expect(detectPlatform('DOUBAO_')).toBe('volcengine');
+    expect(detectPlatform('LONGCAT_')).toBe('longcat');
+    expect(detectPlatform('XFYUN_')).toBe('xfyun');
+    expect(detectPlatform('SPARK_')).toBe('xfyun');
+    expect(detectPlatform('IFLYTEK_')).toBe('xfyun');
+    expect(detectPlatform('QINIU_')).toBe('qiniu');
+    expect(detectPlatform('QNAIGC_')).toBe('qiniu');
+    expect(detectPlatform('ANTDIGITAL_')).toBe('antdigital');
+    expect(detectPlatform('DTMAAS_')).toBe('antdigital');
+    expect(detectPlatform('TELEAI_')).toBe('teleai');
+    expect(detectPlatform('TELECHAT_')).toBe('teleai');
+    expect(detectPlatform('XINGCHEN_')).toBe('teleai');
+    expect(detectPlatform('SCNET_')).toBe('scnet');
+    expect(detectPlatform('XFMAAS_')).toBe('xfmaas');
+    expect(detectPlatform('XINGCHEN_MAAS_')).toBe('xfmaas');
+    expect(detectPlatform('TOKENHUB_')).toBe('tokenhub');
+    expect(detectPlatform('TENCENT_MAAS_')).toBe('tokenhub');
+    expect(detectPlatform('DASHSCOPE_')).toBe('bailian');
+    expect(detectPlatform('BAILIAN_')).toBe('bailian');
+    expect(detectPlatform('OLLAMA_')).toBe('ollama');
+    expect(detectPlatform('OLLAMA_CLOUD_')).toBe('ollama');
     expect(detectPlatform('SAMBANOVA_')).toBeNull();
   });
 
   it('parses Hermes/OpenCode auth.json provider names', () => {
     expect(AUTH_JSON_PROVIDER_MAP['ollama-cloud']).toBe('ollama');
-    expect(AUTH_JSON_PROVIDER_MAP['bynara']).toBe('nara');
-    expect(AUTH_JSON_PROVIDER_MAP['aion-labs']).toBe('aion');
-    expect(AUTH_JSON_PROVIDER_MAP['requesty']).toBe('requesty');
-    expect(AUTH_JSON_PROVIDER_MAP['api-navy']).toBe('navy');
-    expect(AUTH_JSON_PROVIDER_MAP['sea-lion']).toBe('sealion');
-    expect(AUTH_JSON_PROVIDER_MAP['orca-router']).toBe('orcarouter');
-    expect(AUTH_JSON_PROVIDER_MAP['uno-router']).toBe('unorouter');
     expect(AUTH_JSON_PROVIDER_MAP['model-scope']).toBe('modelscope');
-    expect(AUTH_JSON_PROVIDER_MAP['any-api']).toBe('anyapi');
-    expect(AUTH_JSON_PROVIDER_MAP['b-ai']).toBe('bai');
-    expect(AUTH_JSON_PROVIDER_MAP['radeon-cloud']).toBe('radeon');
-    expect(AUTH_JSON_PROVIDER_MAP['amd-tokenfactory']).toBe('radeon');
-    expect(AUTH_JSON_PROVIDER_MAP['sail-research']).toBe('sail');
-    expect(AUTH_JSON_PROVIDER_MAP['electron-hub']).toBe('electronhub');
-    expect(AUTH_JSON_PROVIDER_MAP['experiential-labs']).toBe('experiential');
-    expect(AUTH_JSON_PROVIDER_MAP['explabs']).toBe('experiential');
-    expect(AUTH_JSON_PROVIDER_MAP['router9']).toBe('router9');
-    expect(AUTH_JSON_PROVIDER_MAP['router-9']).toBe('router9');
-    expect(AUTH_JSON_PROVIDER_MAP['septor']).toBe('septor');
-    expect(AUTH_JSON_PROVIDER_MAP['septor-labs']).toBe('septor');
-    expect(AUTH_JSON_PROVIDER_MAP['septorlabs']).toBe('septor');
-    expect(AUTH_JSON_PROVIDER_MAP['lucidity']).toBe('lucidity');
-    expect(AUTH_JSON_PROVIDER_MAP['airforce']).toBe('airforce');
-    expect(AUTH_JSON_PROVIDER_MAP['api.airforce']).toBe('airforce');
-    expect(AUTH_JSON_PROVIDER_MAP['dreamprompting']).toBe('dreamprompting');
-    expect(AUTH_JSON_PROVIDER_MAP['dream-prompting']).toBe('dreamprompting');
-    expect(AUTH_JSON_PROVIDER_MAP['waterfall']).toBe('waterfall');
-    expect(AUTH_JSON_PROVIDER_MAP['logfare']).toBe('logfare');
+    expect(AUTH_JSON_PROVIDER_MAP['siliconflow-cn']).toBe('siliconflowcn');
+    expect(AUTH_JSON_PROVIDER_MAP['api.siliconflow.cn']).toBe('siliconflowcn');
+    expect(AUTH_JSON_PROVIDER_MAP['xingchen-maas']).toBe('xfmaas');
+    expect(AUTH_JSON_PROVIDER_MAP['maas-api.cn-huabei-1.xf-yun.com']).toBe('xfmaas');
+    expect(AUTH_JSON_PROVIDER_MAP['tencenthub']).toBe('tokenhub');
+    expect(AUTH_JSON_PROVIDER_MAP['dashscope']).toBe('bailian');
+    expect(AUTH_JSON_PROVIDER_MAP['maas.aliyuncs.com']).toBe('bailian');
+    expect(AUTH_JSON_PROVIDER_MAP['supercomputing']).toBe('scnet');
+    expect(AUTH_JSON_PROVIDER_MAP['api.scnet.cn']).toBe('scnet');
+    expect(AUTH_JSON_PROVIDER_MAP['api-maas.teleai.com.cn']).toBe('teleai');
     const result = parseAuthJson(JSON.stringify({
       credential_pool: {
-        gemini: [{ id: '1', label: 'Gemini', auth_type: 'api_key', access_token: 'AIza-test' }],
+        zhipu: [{ id: '1', label: 'Zhipu', auth_type: 'api_key', access_token: 'zp-test' }],
         github: [{ id: '2', label: 'GitHub', auth_type: 'oauth', access_token: 'gho-test' }],
       },
     }));
     expect(result.keys).toEqual([
-      { rawKey: 'Gemini=AIza-test', prefix: 'GOOGLE_', platform: 'google' },
+      { rawKey: 'Zhipu=zp-test', prefix: 'ZHIPU_', platform: 'zhipu' },
     ]);
     expect(result.skipped[0]).toContain('auth_type is oauth');
   });
@@ -189,7 +164,14 @@ describe('key parser', () => {
     expect(result.skipped).toEqual(['PORT: value does not look like an API key']);
   });
 
-  it.each([['CLOD', 'clod'], ['SPEECHIFY', 'speechify'], ['BLAZE', 'blaze'], ['BLAZEAPI', 'blaze'], ['LUCIDITY', 'lucidity'], ['AIRFORCE', 'airforce'], ['API_AIRFORCE', 'airforce'], ['DREAMPROMPTING', 'dreamprompting'], ['DREAM_PROMPTING', 'dreamprompting'], ['WATERFALL', 'waterfall'], ['LOGFARE', 'logfare']])('imports %s environment keys', (prefix, platform) => {
+  it.each([
+    ['ZHIPU', 'zhipu'], ['MODELSCOPE', 'modelscope'], ['QIANFAN', 'qianfan'], ['BAIDU', 'qianfan'],
+    ['ERNIE', 'qianfan'], ['VOLCENGINE', 'volcengine'], ['ARK', 'volcengine'], ['DOUBAO', 'volcengine'],
+    ['LONGCAT', 'longcat'], ['XFYUN', 'xfyun'], ['SPARK', 'xfyun'], ['QINIU', 'qiniu'],
+    ['QNAIGC', 'qiniu'], ['ANTDIGITAL', 'antdigital'], ['TELEAI', 'teleai'], ['TELECHAT', 'teleai'],
+    ['SCNET', 'scnet'], ['TOKENHUB', 'tokenhub'], ['TENCENTHUB', 'tokenhub'], ['DASHSCOPE', 'bailian'],
+    ['OLLAMA_CLOUD', 'ollama'],
+  ])('imports %s environment keys', (prefix, platform) => {
     const result = parseKeysFromFile(`${prefix}_API_KEY=not-a-real-provider-key`, 'keys.env');
     expect(result.keys).toHaveLength(1);
     expect(result.keys[0].platform).toBe(platform);
@@ -201,21 +183,21 @@ describe('key parser', () => {
     expect(looksLikeApiKey('sk-valid-token')).toBe(true);
   });
 
-  it('parses FreeLLMAPI export JSON format', () => {
+  it('parses MyFreeAPI export JSON format', () => {
     const exportJson = JSON.stringify({
       version: 1,
       exportedAt: '2026-07-06T12:00:00Z',
-      source: 'freellmapi',
+      source: 'myfreeapi',
       keys: [
-        { platform: 'google', key: 'AIza-test-key', label: 'Google Key' },
-        { platform: 'groq', key: 'gsk-test-key', label: 'Groq Key' },
+        { platform: 'zhipu', key: 'zp-test-key', label: 'Zhipu Key' },
+        { platform: 'qiniu', key: 'qn-test-key', label: 'Qiniu Key' },
       ],
     });
     const result = parseExportJson(exportJson);
     expect(result).not.toBeNull();
     expect(result!.keys).toHaveLength(2);
-    expect(result!.keys[0]).toEqual({ rawKey: 'Google Key=AIza-test-key', prefix: 'GOOGLE_', platform: 'google', label: 'Google Key' });
-    expect(result!.keys[1]).toEqual({ rawKey: 'Groq Key=gsk-test-key', prefix: 'GROQ_', platform: 'groq', label: 'Groq Key' });
+    expect(result!.keys[0]).toEqual({ rawKey: 'Zhipu Key=zp-test-key', prefix: 'ZHIPU_', platform: 'zhipu', label: 'Zhipu Key' });
+    expect(result!.keys[1]).toEqual({ rawKey: 'Qiniu Key=qn-test-key', prefix: 'QINIU_', platform: 'qiniu', label: 'Qiniu Key' });
     expect(result!.skipped).toHaveLength(0);
   });
 
@@ -229,34 +211,34 @@ describe('key parser', () => {
   // the generated prefix: 'custom' has no PREFIX_MAP entry, so inference alone
   // silently dropped every custom endpoint on import (#687).
   it('parses CSV format with header', () => {
-    const csv = 'platform,key,label\n"google","AIza-test","Google Key"\n"groq","gsk-test","Groq Key"\n';
+    const csv = 'platform,key,label\n"zhipu","zp-test","Zhipu Key"\n"qiniu","qn-test","Qiniu Key"\n';
     expect(parseCsv(csv)).toEqual([
-      { key: 'GOOGLE_KEY', value: 'AIza-test', platform: 'google', label: 'Google Key' },
-      { key: 'GROQ_KEY', value: 'gsk-test', platform: 'groq', label: 'Groq Key' },
+      { key: 'ZHIPU_KEY', value: 'zp-test', platform: 'zhipu', label: 'Zhipu Key' },
+      { key: 'QINIU_KEY', value: 'qn-test', platform: 'qiniu', label: 'Qiniu Key' },
     ]);
   });
 
   it('parses newlines inside quoted CSV fields', () => {
-    const csv = 'platform,key,label,base_url\n"groq","gsk-test","work\nprimary",""\n';
+    const csv = 'platform,key,label,base_url\n"qiniu","qn-test","work\nprimary",""\n';
     expect(parseCsv(csv)).toEqual([
-      { key: 'GROQ_KEY', value: 'gsk-test', platform: 'groq', label: 'work\nprimary' },
+      { key: 'QINIU_KEY', value: 'qn-test', platform: 'qiniu', label: 'work\nprimary' },
     ]);
   });
 
   it('parses multiline and normal CSV records with CRLF line endings', () => {
     const csv = 'platform,key,label,base_url\r\n' +
-      '"groq","gsk-test","work\r\nprimary",""\r\n' +
-      '"google","AIza-test","Google Key",""\r\n';
+      '"qiniu","qn-test","work\r\nprimary",""\r\n' +
+      '"zhipu","zp-test","Zhipu Key",""\r\n';
     expect(parseCsv(csv)).toEqual([
-      { key: 'GROQ_KEY', value: 'gsk-test', platform: 'groq', label: 'work\r\nprimary' },
-      { key: 'GOOGLE_KEY', value: 'AIza-test', platform: 'google', label: 'Google Key' },
+      { key: 'QINIU_KEY', value: 'qn-test', platform: 'qiniu', label: 'work\r\nprimary' },
+      { key: 'ZHIPU_KEY', value: 'zp-test', platform: 'zhipu', label: 'Zhipu Key' },
     ]);
   });
 
   it('parses CSV format without header', () => {
-    const csv = 'google,AIza-test,Google Key\n';
+    const csv = 'zhipu,zp-test,Zhipu Key\n';
     expect(parseCsv(csv)).toEqual([
-      { key: 'GOOGLE_KEY', value: 'AIza-test', platform: 'google', label: 'Google Key' },
+      { key: 'ZHIPU_KEY', value: 'zp-test', platform: 'zhipu', label: 'Zhipu Key' },
     ]);
   });
 
@@ -272,11 +254,11 @@ describe('key parser', () => {
   // regex could not represent those lines and silently dropped the whole row.
   it('parses quoted labels containing commas and escaped quotes', () => {
     const csv = 'platform,key,label,base_url\n' +
-      '"groq","gsk-abc","work, primary",""\n' +
-      '"google","AIza-test","say ""hi""",""\n';
+      '"qiniu","qn-abc","work, primary",""\n' +
+      '"zhipu","zp-test","say ""hi""",""\n';
     expect(parseCsv(csv)).toEqual([
-      { key: 'GROQ_KEY', value: 'gsk-abc', platform: 'groq', label: 'work, primary' },
-      { key: 'GOOGLE_KEY', value: 'AIza-test', platform: 'google', label: 'say "hi"' },
+      { key: 'QINIU_KEY', value: 'qn-abc', platform: 'qiniu', label: 'work, primary' },
+      { key: 'ZHIPU_KEY', value: 'zp-test', platform: 'zhipu', label: 'say "hi"' },
     ]);
   });
 
@@ -295,16 +277,16 @@ describe('key parser', () => {
   it('round-trips a full export through parseKeysFromFile', () => {
     // Exactly what GET /api/keys/export?format=csv writes for three keys.
     const csv = 'platform,key,label,base_url\n' +
-      '"groq","gsk-abc","work, primary",""\n' +
+      '"qiniu","qn-abc","work, primary",""\n' +
       '"custom","sk-local","say ""hi""","http://192.168.1.5:1234/v1"\n';
-    const result = parseKeysFromFile(csv, 'freellmapi-keys.csv');
+    const result = parseKeysFromFile(csv, 'myfreeapi-keys.csv');
     expect(result.skipped).toEqual([]);
-    expect(result.keys.map(k => k.platform)).toEqual(['groq', 'custom']);
+    expect(result.keys.map(k => k.platform)).toEqual(['qiniu', 'custom']);
     expect(result.keys[1]!.baseUrl).toBe('http://192.168.1.5:1234/v1');
     // Labels survive the round trip: rawKey's name half is what the import
     // route stores as the key label, so an export/import cycle used to
-    // rename every key to the generated GROQ_KEY / CUSTOM_KEY.
-    expect(result.keys[0]!.rawKey).toBe('work, primary=gsk-abc');
+    // rename every key to the generated QINIU_KEY / CUSTOM_KEY.
+    expect(result.keys[0]!.rawKey).toBe('work, primary=qn-abc');
     expect(result.keys[1]!.rawKey).toBe('say "hi"=sk-local');
   });
 
@@ -312,22 +294,22 @@ describe('key parser', () => {
     const exportJson = JSON.stringify({
       version: 1,
       exportedAt: '2026-07-06T12:00:00Z',
-      source: 'freellmapi',
+      source: 'myfreeapi',
       keys: [
-        { platform: 'mistral', key: 'mist-test', label: 'Mistral Key' },
+        { platform: 'tokenhub', key: 'th-test', label: 'TokenHub Key' },
       ],
     });
-    const result = parseKeysFromFile(exportJson, 'freellmapi-keys.json');
+    const result = parseKeysFromFile(exportJson, 'myfreeapi-keys.json');
     expect(result.keys).toHaveLength(1);
-    expect(result.keys[0]).toEqual({ rawKey: 'Mistral Key=mist-test', prefix: 'MISTRAL_', platform: 'mistral', label: 'Mistral Key' });
+    expect(result.keys[0]).toEqual({ rawKey: 'TokenHub Key=th-test', prefix: 'TOKENHUB_', platform: 'tokenhub', label: 'TokenHub Key' });
   });
 
   it('handles CSV via parseKeysFromFile', () => {
-    const csv = 'platform,key,label\n"nvidia","nv-test","Nvidia Key"\n';
-    const result = parseKeysFromFile(csv, 'freellmapi-keys.csv');
+    const csv = 'platform,key,label\n"teleai","tl-test","TeleAI Key"\n';
+    const result = parseKeysFromFile(csv, 'myfreeapi-keys.csv');
     expect(result.keys).toHaveLength(1);
     // The CSV label wins over the generated name, matching the export JSON
     // path above: the import route stores the rawKey name as the label.
-    expect(result.keys[0]).toEqual({ rawKey: 'Nvidia Key=nv-test', prefix: 'NVIDIA_', platform: 'nvidia', label: 'Nvidia Key' });
+    expect(result.keys[0]).toEqual({ rawKey: 'TeleAI Key=tl-test', prefix: 'TELEAI_', platform: 'teleai', label: 'TeleAI Key' });
   });
 });

@@ -1,11 +1,11 @@
-# FreeLLMAPI Desktop
+# MyFreeAPI Desktop
 
-Lean Electron menu-bar app for [freellmapi](https://github.com/tashfeenahmed/freellmapi):
+Lean Electron menu-bar app for [myfreeapi](https://github.com/tashfeenahmed/myfreeapi):
 runs the whole router locally on `127.0.0.1:31415`, with a dark-glass tray
 popover (live 24h request chart, quick stats, copy URL/key) and the full
 dashboard in a native-feeling window.
 
-Download an installer from [Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest),
+Download an installer from [Releases](https://github.com/tashfeenahmed/myfreeapi/releases/latest),
 or build against the server and client sources in this checkout.
 
 On macOS, choose **arm64** for Apple Silicon (M-series) or **x64** for Intel.
@@ -26,9 +26,9 @@ From the **repo root** (one-time client build + package):
 ```bash
 npm install
 npm install --prefix desktop  # install desktop dependencies
-npm run desktop:dist          # macOS → desktop/dist-electron/FreeLLMAPI-…-macos-arm64.dmg
-npm run desktop:dist:mac:x64  # Intel Mac → desktop/dist-electron/FreeLLMAPI-…-macos-x64.dmg
-npm run desktop:dist:win      # Windows → desktop/dist-electron/FreeLLMAPI-Setup-….exe
+npm run desktop:dist          # macOS → desktop/dist-electron/MyFreeAPI-…-macos-arm64.dmg
+npm run desktop:dist:mac:x64  # Intel Mac → desktop/dist-electron/MyFreeAPI-…-macos-x64.dmg
+npm run desktop:dist:win      # Windows → desktop/dist-electron/MyFreeAPI-Setup-….exe
 ```
 
 Both Mac commands also produce a ZIP. Prefer building on the matching Mac
@@ -64,8 +64,8 @@ open for real-screen captures.
 
 ## Notes
 
-- DB + config live in `~/Library/Application Support/FreeLLMAPI/` (macOS) /
-  `%APPDATA%/FreeLLMAPI/` (Windows).
+- DB + config live in `~/Library/Application Support/MyFreeAPI/` (macOS) /
+  `%APPDATA%/MyFreeAPI/` (Windows).
 - The server binds loopback only (`0.0.0.0` when **Allow LAN access** is on in
   the tray menu); default port 31415, scan-up on conflict, resolved port
   persisted.

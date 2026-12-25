@@ -8,19 +8,16 @@ import { EmptyState } from '@/components/empty-state'
 import { PausedKeysBanner } from '@/components/paused-keys-banner'
 import { useI18n } from '@/i18n'
 import { toast } from '@/lib/toast'
-import type { Model, Platform } from '@freellmapi/shared/types'
-import type { SearchEngine } from '@/lib/search'
-import type { DecisionModel } from '@/lib/decision'
+import type { Model, Platform } from '@myfreeapi/shared/types'
 import { formatPauseReturnTime } from '@/lib/paused-keys'
 import { MODEL_TEST_MIN_INTERVAL_MS, nowMs, selectTestableModels } from '@/lib/test-models'
 
-// Fire one real "ping" at a model/engine through its own test endpoint and show
+// Fire one real "ping" at a model through its own test endpoint and show
 // pass/fail with latency. Lived on the Providers page before that page was folded
-// into Keys; the dialog lists everything one provider offers — chat models,
-// search engines and decision models — so the Keys page can stay key-centric and
-// still answer "does this provider actually work".
+// into Keys; the dialog lists the chat models one provider offers — so the Keys
+// page can stay key-centric and still answer "does this provider actually work".
 
-type Kind = 'chat' | 'search' | 'decision'
+type Kind = 'chat'
 
 interface TestState {
   loading: boolean
@@ -63,29 +60,12 @@ export function TestModelsDialog({ platform, keyId, label, onAddProvider, onOpen
     queryKey: ['models'],
     queryFn: () => apiFetch('/api/models'),
   })
-  const { data: engines = [], isLoading: enginesLoading } = useQuery<SearchEngine[]>({
-    queryKey: ['search-engines'],
-    queryFn: () => apiFetch('/api/search/engines'),
-  })
-  const { data: decisions = [], isLoading: decisionsLoading } = useQuery<DecisionModel[]>({
-    queryKey: ['decision-models'],
-    queryFn: () => apiFetch('/api/decisions/models'),
-  })
-
-  const isLoading = modelsLoading || enginesLoading || decisionsLoading
+  const isLoading = modelsLoading
 
   const chatItems: Item[] = selectTestableModels(models, platform, keyId)
     .map(m => ({ kind: 'chat', id: m.id, label: m.displayName, sublabel: m.modelId, enabled: m.enabled, keyCount: 1 }))
 
-  const searchItems: Item[] = engines
-    .filter(e => e.platform === platform)
-    .map(e => ({ kind: 'search', id: e.id, label: e.displayName, sublabel: e.engineId, enabled: e.enabled, keyCount: e.keyCount }))
-
-  const decisionItems: Item[] = decisions
-    .filter(d => d.platform === platform)
-    .map(d => ({ kind: 'decision', id: d.id, label: d.displayName, sublabel: d.modelId, enabled: d.enabled, keyCount: d.keyCount }))
-
-  const items = [...chatItems, ...searchItems, ...decisionItems]
+  const items = [...chatItems]
   const [tests, setTests] = useState<Record<string, TestState>>({})
 
   function itemKey(item: Item) { return `${item.kind}:${item.id}` }
@@ -101,7 +81,6 @@ export function TestModelsDialog({ platform, keyId, label, onAddProvider, onOpen
       return
     }
     setTests(prev => ({ ...prev, [key]: { loading: true, lastTestedAt: now } }))
-    const started = nowMs()
     try {
       let success = false
       let latencyMs = 0
@@ -127,20 +106,6 @@ export function TestModelsDialog({ platform, keyId, label, onAddProvider, onOpen
         pausedKeyCount = res.pausedKeyCount
         retryAtMs = res.retryAtMs
         allReturnSameMinute = res.allReturnSameMinute
-      } else if (item.kind === 'search') {
-        try {
-          await apiFetch(`/api/search/engines/${item.id}/test`, { method: 'POST', body: JSON.stringify({ query: 'OpenAI' }) })
-          success = true
-          latencyMs = Math.round(nowMs() - started)
-        } catch (err: unknown) {
-          success = false
-          error = err instanceof Error ? err.message : t('keys.testFailed')
-        }
-      } else {
-        const res = await apiFetch<{ success: boolean; latencyMs: number; error?: string }>(`/api/decisions/models/${item.id}/test`, { method: 'POST' })
-        success = res.success
-        latencyMs = res.latencyMs
-        error = res.error
       }
       setTests(prev => ({ ...prev, [key]: { loading: false, lastTestedAt: nowMs(), result: { success, latencyMs, error, reason, pausedKeyCount, retryAtMs, allReturnSameMinute } } }))
       if (success) toast.success(t('keys.testPassed', { latency: latencyMs }))

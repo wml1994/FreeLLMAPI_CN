@@ -49,8 +49,8 @@ describe('rerank honors the per-key monthly budget (#1158)', () => {
   });
 
   it('skips a capped key and serves from an uncapped one', async () => {
-    addKey('cohere', 1);
-    const capped = getDb().prepare("SELECT id FROM api_keys WHERE platform = 'cohere'").get() as { id: number };
+    addKey('siliconflow', 1);
+    const capped = getDb().prepare("SELECT id FROM api_keys WHERE platform = 'siliconflow'").get() as { id: number };
     spendRequests(capped.id, 1);
     addKey('custom', 0, 'https://relay.example/v1');
     const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(ok([{ index: 0, relevance_score: 0.5 }]));
@@ -62,7 +62,7 @@ describe('rerank honors the per-key monthly budget (#1158)', () => {
   });
 
   it('a capped-only chain answers 429 quota_exceeded, not a 502', async () => {
-    const key = addKey('cohere', 1);
+    const key = addKey('siliconflow', 1);
     spendRequests(key, 1);
     const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(ok([{ index: 0, relevance_score: 0.5 }]));
 
@@ -76,10 +76,10 @@ describe('rerank honors the per-key monthly budget (#1158)', () => {
   });
 
   it('an uncapped chain still serves normally (regression)', async () => {
-    addKey('cohere', 0);
+    addKey('siliconflow', 0);
     vi.spyOn(global, 'fetch').mockResolvedValue(ok([{ index: 1, relevance_score: 0.9 }]));
     const out = await runRerank(undefined, 'q', ['a', 'b'], 1);
-    expect(out.platform).toBe('cohere');
+    expect(out.platform).toBe('siliconflow');
     expect(out.results).toEqual([{ index: 1, relevanceScore: 0.9, document: 'b' }]);
   });
 });

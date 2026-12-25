@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import type { ChatMessage } from '@freellmapi/shared/types.js';
+import type { Request, Response } from 'express';
+import type { ChatMessage } from '@myfreeapi/shared/types.js';
 import { getDb, getUnifiedApiKey } from '../db/index.js';
 
 // Per-client API keys with server-enforced system prompts (#411). A client
@@ -54,7 +55,7 @@ interface ProfileRow {
  * client can't distinguish "disabled" from "deleted".
  */
 /**
- * The 401 text for a rejected inference key. A FreeLLMAPI licence key
+ * The 401 text for a rejected inference key. A MyFreeAPI licence key
  * (`fla_…`) pasted where the API key belongs is the most common cause, and a
  * bare "Invalid API key" sent people hunting for the wrong problem, so that
  * case names the right key. Only the prefix is checked: the licence key is not
@@ -62,8 +63,8 @@ interface ProfileRow {
  */
 export function invalidApiKeyMessage(token: string | undefined): string {
   if (token?.trim().toLowerCase().startsWith('fla_')) {
-    return 'Invalid API key: this is your FreeLLMAPI licence key (fla_...). It unlocks Premium and is not an API key. '
-      + 'Use the Unified API key from the Keys page (it starts with "freellmapi-"), or click "Connect to FreeLLMAPI" on the Agents page.';
+    return 'Invalid API key: this is your MyFreeAPI licence key (fla_...). It unlocks Premium and is not an API key. '
+      + 'Use the Unified API key from the Keys page (it starts with "myfreeapi-"), or click "Connect to MyFreeAPI" on the Agents page.';
   }
   return 'Invalid API key';
 }
@@ -82,6 +83,37 @@ export function resolveAuth(token: string | undefined): ResolvedAuth | null {
     ? row.system_prompt
     : null;
   return { kind: 'profile', profileId: row.id, name: row.name, systemPrompt: prompt };
+}
+
+// Extract the unified API key from an incoming request. Accepts the OpenAI
+// Bearer, Anthropic x-api-key, and Gemini x-goog-api-key headers. Query
+// credentials remain scoped to the Gemini router.
+export function extractApiToken(req: Request): string | undefined {
+  const bearer = req.headers.authorization?.replace(/^Bearer\s+/i, '').trim();
+  if (bearer) return bearer;
+
+  const apiKeyHeader = req.headers['x-api-key'];
+  const xApiKey = Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader;
+  const trimmed = xApiKey?.trim();
+  if (trimmed) return trimmed;
+  const googleHeader = req.headers['x-goog-api-key'];
+  const googleKey = Array.isArray(googleHeader) ? googleHeader[0] : googleHeader;
+  return googleKey?.trim() || undefined;
+}
+
+// Shared auth gate for the /v1 inference endpoints (#411): accepts the unified
+// key (default behavior, no enforced prompt) or an enabled client-profile key
+// (which may carry a server-enforced system prompt). Profile keys are ONLY
+// valid here — never on the /api dashboard surface. Writes the 401 itself so
+// call sites can simply bail on null.
+export function requireInferenceAuth(req: Request, res: Response): ResolvedAuth | null {
+  const token = extractApiToken(req);
+  const auth = resolveAuth(token);
+  if (!auth) {
+    res.status(401).json({ error: { message: invalidApiKeyMessage(token), type: 'authentication_error' } });
+    return null;
+  }
+  return auth;
 }
 
 /**

@@ -15,7 +15,7 @@ import type { ApiKey, ProviderQuotaState } from '../../../../shared/types'
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 
 const state = (over: Partial<ProviderQuotaState>): ProviderQuotaState => ({
-  platform: 'groq', keyId: 1, quotaPoolKey: 'groq::account', metric: 'requests',
+  platform: 'zhipu', keyId: 1, quotaPoolKey: 'groq::account', metric: 'requests',
   limit: 100, remaining: 50, resetAt: null, resetStrategy: 'unknown',
   source: 'header', confidence: 1, notes: null,
   observedAt: '2026-10-04 10:00:00', updatedAt: '2026-10-04 10:00:00', ...over,
@@ -63,7 +63,7 @@ it('skips windows that refill within the hour and windows already reset', () => 
 })
 
 const apiKey = (over: Partial<ApiKey>): ApiKey => ({
-  id: 1, platform: 'groq', label: 'Prod key', maskedKey: 'gsk_…1234', baseUrl: null,
+  id: 1, platform: 'zhipu', label: 'Prod key', maskedKey: 'gsk_…1234', baseUrl: null,
   status: 'healthy', enabled: true, keyless: false, exportable: true,
   createdAt: '2026-10-01 00:00:00', lastCheckedAt: null, lastHealthError: null, ...over,
 })

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
-import { runImageGeneration, runVideoGeneration, runSpeech, runTranscription } from '../../services/media.js';
+import { runImageGeneration, runSpeech, runTranscription } from '../../services/media.js';
 import { stubPublicDns } from '../helpers/dns.js';
 
 // #2270: upstream media bodies are read with a byte cap that applies WHILE
@@ -84,78 +84,39 @@ describe('media upstream body caps (#2270)', () => {
   });
 
   describe('images', () => {
-    it('Pollinations: stops a chunked image over 16 MB', async () => {
-      addMedia('pollinations', 'flux', 'image');
-      const body = chunkedBody(16 * MB + 4 * MB, { headers: { 'content-type': 'image/jpeg' } });
-      serve(body.response);
-      expect(await failure(runImageGeneration('flux', { prompt: 'a cat' }))).toMatchObject({ status: 502 });
-      expectStoppedNear(body.state, 16 * MB);
-    });
-
-    it('Pollinations: still returns a chunked image under the cap', async () => {
-      addMedia('pollinations', 'flux', 'image');
-      serve(chunkedBody(15 * MB, { headers: { 'content-type': 'image/jpeg' } }).response);
-      const result = await runImageGeneration('flux', { prompt: 'a cat' });
-      expect(Buffer.from(result.images[0].b64_json!, 'base64').length).toBe(15 * MB);
-    });
-
-    it('Cloudflare SDXL: stops a chunked raw image over 16 MB', async () => {
-      addMedia('cloudflare', '@cf/stabilityai/stable-diffusion-xl-base-1.0', 'image');
-      addKey('cloudflare', 'acct123:token456');
-      const body = chunkedBody(16 * MB + 4 * MB, { headers: { 'content-type': 'image/png' } });
-      serve(body.response);
-      expect(await failure(runImageGeneration('@cf/stabilityai/stable-diffusion-xl-base-1.0', { prompt: 'x' }))).toMatchObject({ status: 502 });
-      expectStoppedNear(body.state, 16 * MB);
-    });
-
-    it('NVIDIA: stops chunked JSON over the 96 MB image JSON cap', async () => {
-      addMedia('nvidia', 'black-forest-labs/flux.1-schnell', 'image');
-      addKey('nvidia');
+    it('SiliconFlow: stops chunked JSON over the 96 MB image JSON cap', async () => {
+      addMedia('siliconflow', 'black-forest-labs/FLUX.1-schnell', 'image');
+      addKey('siliconflow');
       const body = chunkedBody(96 * MB + 4 * MB, { headers: { 'content-type': 'application/json' } });
       serve(body.response);
-      expect(await failure(runImageGeneration('black-forest-labs/flux.1-schnell', { prompt: 'x' }))).toMatchObject({ status: 502 });
+      expect(await failure(runImageGeneration('black-forest-labs/FLUX.1-schnell', { prompt: 'x' }))).toMatchObject({ status: 502 });
       expectStoppedNear(body.state, 96 * MB);
     });
 
     it('does not read a body whose content-length is over the cap', async () => {
-      addMedia('pollinations', 'flux', 'image');
-      const body = chunkedBody(20 * MB, { headers: { 'content-type': 'image/jpeg', 'content-length': String(20 * MB) } });
+      addMedia('siliconflow', 'black-forest-labs/FLUX.1-schnell', 'image');
+      addKey('siliconflow');
+      const body = chunkedBody(100 * MB, { headers: { 'content-type': 'application/json', 'content-length': String(100 * MB) } });
       serve(body.response);
-      expect(await failure(runImageGeneration('flux', { prompt: 'a cat' }))).toMatchObject({ status: 502 });
+      expect(await failure(runImageGeneration('black-forest-labs/FLUX.1-schnell', { prompt: 'a cat' }))).toMatchObject({ status: 502 });
       expect(body.state.pulled).toBe(0);
     });
 
     it('reads only the start of a long error body', async () => {
-      addMedia('pollinations', 'flux', 'image');
+      addMedia('siliconflow', 'black-forest-labs/FLUX.1-schnell', 'image');
+      addKey('siliconflow');
       const body = chunkedBody(50 * MB, { status: 500 });
       serve(body.response);
-      expect(await failure(runImageGeneration('flux', { prompt: 'a cat' }))).toMatchObject({ message: expect.stringContaining('pollinations 500') });
+      expect(await failure(runImageGeneration('black-forest-labs/FLUX.1-schnell', { prompt: 'a cat' }))).toMatchObject({ message: expect.stringContaining('siliconflow 500') });
       expect(body.state.cancelled).toBe(true);
       expect(body.state.pulled).toBeLessThanOrEqual(MB);
     });
   });
 
-  it('Pollinations video: stops a chunked video over 256 MB', { timeout: 30_000 }, async () => {
-    addMedia('pollinations', 'nova-reel', 'video');
-    addKey('pollinations', 'sk_pollinations_test');
-    const body = chunkedBody(256 * MB + 4 * MB, { headers: { 'content-type': 'video/mp4' } });
-    serve(body.response);
-    expect(await failure(runVideoGeneration('nova-reel', { prompt: 'sunrise' }))).toMatchObject({ status: 502 });
-    expectStoppedNear(body.state, 256 * MB);
-  });
-
   describe('speech', () => {
     const cases: Array<{ name: string; setup: () => void; model: string; input?: string }> = [
-      { name: 'Groq', model: 'canopylabs/orpheus-v1-english',
-        setup: () => { addMedia('groq', 'canopylabs/orpheus-v1-english', 'audio'); addKey('groq'); } },
-      { name: 'OVH', model: 'nvr-tts-en-us',
-        setup: () => { addMedia('ovh', 'nvr-tts-en-us', 'audio'); addKey('ovh'); } },
-      { name: 'ElectronHub', model: 'tts-1',
-        setup: () => { addMedia('electronhub', 'tts-1', 'audio'); addKey('electronhub'); } },
       { name: 'custom endpoint', model: 'local-tts',
         setup: () => addMedia('custom', 'local-tts', 'audio', addCustomKey('http://127.0.0.1:8383/v1')) },
-      { name: 'Cloudflare Aura', model: '@cf/deepgram/aura-1',
-        setup: () => { addMedia('cloudflare', '@cf/deepgram/aura-1', 'audio'); addKey('cloudflare', 'acct:tok'); } },
       { name: 'SiliconFlow', model: 'FunAudioLLM/CosyVoice2-0.5B',
         setup: () => { addMedia('siliconflow', 'FunAudioLLM/CosyVoice2-0.5B', 'audio'); addKey('siliconflow'); } },
     ];
@@ -177,15 +138,15 @@ describe('media upstream body caps (#2270)', () => {
     });
   });
 
-  it('Groq transcription: stops chunked JSON over 32 MB', async () => {
+  it('custom transcription: stops chunked JSON over 32 MB', async () => {
+    const keyId = addCustomKey('http://127.0.0.1:8384/v1');
     getDb().prepare(`
-      INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label)
-      VALUES ('groq', 'whisper-large-v3-turbo', 'Whisper', 'transcription', 0, 1, '')
-    `).run();
-    addKey('groq');
+      INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id)
+      VALUES ('custom', 'local-stt', 'Local STT', 'transcription', 1, 1, '', ?)
+    `).run(keyId);
     const body = chunkedBody(32 * MB + 4 * MB, { headers: { 'content-type': 'application/json' } });
     serve(body.response);
-    expect(await failure(runTranscription('whisper-large-v3-turbo', {
+    expect(await failure(runTranscription('local-stt', {
       file: Buffer.from('RIFFfakewavbytes'), filename: 'clip.wav', mimeType: 'audio/wav', responseFormat: 'json',
     } as any))).toMatchObject({ status: 502 });
     expectStoppedNear(body.state, 32 * MB);

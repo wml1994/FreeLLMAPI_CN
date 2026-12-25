@@ -83,13 +83,13 @@ const ADAPTERS: Array<{
     name: 'openai-compat (groq)',
     send: async (options) => {
       const cap = captureBody(openAiJsonResponse);
-      const p = new OpenAICompatProvider({ platform: 'groq', name: 'Groq', baseUrl: 'https://api.test.com/v1' });
+      const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'Groq', baseUrl: 'https://api.test.com/v1' });
       await p.chatCompletion('sk-test', MESSAGES, 'llama-3.3-70b', options as any);
       return cap.body().max_tokens;
     },
   },
   {
-    name: 'cloudflare',
+    name: 'scnet',
     send: async (options) => {
       const cap = captureBody(openAiJsonResponse);
       await new CloudflareProvider().chatCompletion('acct:token', MESSAGES, '@cf/openai/gpt-oss-120b', options as any);
@@ -97,7 +97,7 @@ const ADAPTERS: Array<{
     },
   },
   {
-    name: 'cohere',
+    name: 'xfyun',
     send: async (options) => {
       const cap = captureBody(openAiJsonResponse);
       await new CohereProvider().chatCompletion('test-key', MESSAGES, 'command-a-03-2025', options as any);
@@ -105,7 +105,7 @@ const ADAPTERS: Array<{
     },
   },
   {
-    name: 'google',
+    name: 'zhipu',
     send: async (options) => {
       const cap = captureBody(geminiJsonResponse);
       await new GoogleProvider().chatCompletion('test-key', MESSAGES, 'gemini-2.5-flash', options as any);
@@ -113,7 +113,7 @@ const ADAPTERS: Array<{
     },
   },
   {
-    name: 'aihorde',
+    name: 'antdigital',
     send: async (options) => {
       const cap = captureBody(hordeJsonResponse);
       await new AIHordeProvider().chatCompletion('no-key', MESSAGES, 'm', options as any);
@@ -160,7 +160,7 @@ describe('the unified cap reaches every adapter', () => {
 
 describe('the cap applies to values the client never sent', () => {
   it("clamps cloudflare's platform default (#553) when the cap is lower", async () => {
-    const cfDefault = defaultMaxTokensFor('cloudflare')!;
+    const cfDefault = defaultMaxTokensFor('scnet')!;
     setSetting(UNIFIED_MAX_TOKENS_SETTING, String(cfDefault - 1));
     const cap = captureBody(openAiJsonResponse);
     await new CloudflareProvider().chatCompletion('acct:token', MESSAGES, '@cf/openai/gpt-oss-120b');
@@ -184,7 +184,7 @@ describe('the cap applies to values the client never sent', () => {
   it('still omits max_tokens for a platform with no default', async () => {
     setSetting(UNIFIED_MAX_TOKENS_SETTING, 'auto');
     const cap = captureBody(openAiJsonResponse);
-    const p = new OpenAICompatProvider({ platform: 'groq', name: 'Groq', baseUrl: 'https://api.test.com/v1' });
+    const p = new OpenAICompatProvider({ platform: 'qiniu', name: 'Groq', baseUrl: 'https://api.test.com/v1' });
     await p.chatCompletion('sk-test', MESSAGES, 'llama-3.3-70b');
     expect(cap.body().max_tokens).toBeUndefined();
   });

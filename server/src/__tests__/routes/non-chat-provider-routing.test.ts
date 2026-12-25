@@ -29,7 +29,7 @@ function mockUpstream() {
     // Return a plausible 200 for any upstream to avoid test flake; the router
     // should never reach the upstream for a non-chat provider because the guard
     // returns null before key selection.
-    if (u.includes('api.groq.com')) {
+    if (u.includes('api.qnaigc.com')) {
       return {
         ok: true,
         status: 200,
@@ -82,12 +82,12 @@ describe('Router guard for non-chat providers (#1741)', () => {
     }
 
     // Also seed a real chat model (groq) with a key so the chain has a valid target
-    const groqKey = addKey('groq');
+    const groqKey = addKey('qiniu');
     const groqId = Number(getDb().prepare(`
       INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
         rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget,
         context_window, enabled, supports_vision, supports_tools, key_id, source)
-      VALUES ('groq', 'llama-3.1-8b-instant', 'Groq Llama', 2, 2, 'Small',
+      VALUES ('qiniu', 'llama-3.1-8b-instant', 'Groq Llama', 2, 2, 'Small',
         NULL, NULL, NULL, NULL, '~1M', 128000, 1, 0, 1, ?, 'user')
     `).run(groqKey).lastInsertRowid);
 

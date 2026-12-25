@@ -86,7 +86,7 @@ describe('Anthropic document blocks', () => {
     db.prepare('DELETE FROM rate_limit_cooldowns').run();
     db.prepare('DELETE FROM rate_limit_usage').run();
     const { status } = await request(app, '/api/keys',
-      { platform: 'groq', key: 'gsk_document_test', label: 't' },
+      { platform: 'qiniu', key: 'gsk_document_test', label: 't' },
       { Authorization: `Bearer ${dashToken}` });
     expect(status).toBe(201);
   });

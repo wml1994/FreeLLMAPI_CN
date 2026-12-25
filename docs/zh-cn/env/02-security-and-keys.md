@@ -2,7 +2,7 @@
 
 # 安全与密钥处理
 
-FreeLLMAPI 如何保护你存进来的提供方 API 密钥，以及让这层保护真正生效的 `ENCRYPTION_KEY` 是如何生成、存储和迁移的。
+MyFreeAPI 如何保护你存进来的提供方 API 密钥，以及让这层保护真正生效的 `ENCRYPTION_KEY` 是如何生成、存储和迁移的。
 
 来源：[`.env.example`](../../../.env.example)（密钥生命周期注释）、[`server/src/lib/crypto.ts`](../../../server/src/lib/crypto.ts) 与 [`server/src/db/index.ts`](../../../server/src/db/index.ts)。
 
@@ -64,7 +64,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ## 数据目录加固（WAL 边车文件）
 
-SQLite 在第一次写入时创建 `-wal` 和 `-shm` 边车文件，并在最后一次干净关闭时删除它们——所以启动那一刻那里可能什么都没有、无从 chmod，这些文件的保护只能来自它们所在的目录。因此 FreeLLMAPI 在打开连接之前就把存放数据库的目录限制为仅属主账户可见（Windows 上 ACL 是继承的，所以先加固目录意味着数据库文件一出生就受到保护，而不是带着父目录给的 ACL 度过最初一段时间）。
+SQLite 在第一次写入时创建 `-wal` 和 `-shm` 边车文件，并在最后一次干净关闭时删除它们——所以启动那一刻那里可能什么都没有、无从 chmod，这些文件的保护只能来自它们所在的目录。因此 MyFreeAPI 在打开连接之前就把存放数据库的目录限制为仅属主账户可见（Windows 上 ACL 是继承的，所以先加固目录意味着数据库文件一出生就受到保护，而不是带着父目录给的 ACL 度过最初一段时间）。
 
 由于锁死一个不属于我们的目录会比它防住的泄漏更糟（把数据库指到 `/tmp/freeapi.db` 绝不能 chmod `0700` 整个 `/tmp`），加固按照「构造上即属主」的原则执行：
 
@@ -75,4 +75,4 @@ SQLite 在第一次写入时创建 `-wal` 和 `-shm` 边车文件，并在最后
 
 ## 首次运行的启动代码
 
-第一个仪表盘账户通过界面创建。连接来自环回地址（`127.0.0.0/8` 或 `::1`）的请求可以直接创建，无需额外步骤。其他所有请求还需要一个一次性的启动代码，它在尚无任何账户时于启动阶段打印到服务器日志中，这样陌生人就无法认领一个刚暴露出来的全新安装。Docker 有一个例外：默认的 `docker-compose.yml` 只在宿主机的 `127.0.0.1` 上发布端口，并把这个地址作为 `FREELLMAPI_HOST_BIND` 传入容器。此时宿主机上的浏览器（从 Docker 网络网关连接容器）无需启动代码。Compose 网络中的其他容器仍需要启动代码。使用 `HOST_BIND=0.0.0.0` 或局域网地址、直接 `docker run`，或没有 `FREELLMAPI_HOST_BIND` 的旧 Compose 文件时，每个浏览器都需要启动代码。在反向代理后面，由转发的客户端地址决定：Docker 之外看最右侧的 `X-Forwarded-For` 地址；对于 Docker 例外，看所有 `X-Forwarded-For`、`Forwarded` 和 `X-Real-IP` 的值。它不是环回地址时，需要启动代码。同一台机器上不发送这些请求头的反向代理会被视为本机。没有关闭启动代码的设置。启动配置（`FREEAPI_CONFIG_PATH`）中的 `admin` 条目会在服务器启动前创建第一个账户，这样就不会生成启动代码（见[安装](../install/01-install.md)）。
+第一个仪表盘账户通过界面创建。连接来自环回地址（`127.0.0.0/8` 或 `::1`）的请求可以直接创建，无需额外步骤。其他所有请求还需要一个一次性的启动代码，它在尚无任何账户时于启动阶段打印到服务器日志中，这样陌生人就无法认领一个刚暴露出来的全新安装。Docker 有一个例外：默认的 `docker-compose.yml` 只在宿主机的 `127.0.0.1` 上发布端口，并把这个地址作为 `MYFREEAPI_HOST_BIND` 传入容器。此时宿主机上的浏览器（从 Docker 网络网关连接容器）无需启动代码。Compose 网络中的其他容器仍需要启动代码。使用 `HOST_BIND=0.0.0.0` 或局域网地址、直接 `docker run`，或没有 `MYFREEAPI_HOST_BIND` 的旧 Compose 文件时，每个浏览器都需要启动代码。在反向代理后面，由转发的客户端地址决定：Docker 之外看最右侧的 `X-Forwarded-For` 地址；对于 Docker 例外，看所有 `X-Forwarded-For`、`Forwarded` 和 `X-Real-IP` 的值。它不是环回地址时，需要启动代码。同一台机器上不发送这些请求头的反向代理会被视为本机。没有关闭启动代码的设置。启动配置（`FREEAPI_CONFIG_PATH`）中的 `admin` 条目会在服务器启动前创建第一个账户，这样就不会生成启动代码（见[安装](../install/01-install.md)）。

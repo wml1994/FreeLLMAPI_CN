@@ -83,13 +83,13 @@ function mockUpstreams(judge: JudgeBehavior) {
   const judgeCalls: JudgeCall[] = [];
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const u = typeof url === 'string' ? url : url.toString();
-    if (!/groq\.com|cerebras\.ai|openrouter\.ai/.test(u)) return origFetch(url as any, init as any);
+    if (!/qnaigc\.com|siliconflow\.cn|siliconflow\.com/.test(u)) return origFetch(url as any, init as any);
     const body = typeof (init as any)?.body === 'string' ? JSON.parse((init as any).body) : {};
     const first = body?.messages?.[0];
     const isJudge = first?.role === 'system' && String(first.content).startsWith('You are the final author');
     if (!isJudge) {
-      if (u.includes('groq.com')) return jsonAnswer(PANEL_SHORT);
-      if (u.includes('cerebras.ai')) return jsonAnswer(PANEL_LONG);
+      if (u.includes('qnaigc.com')) return jsonAnswer(PANEL_SHORT);
+      if (u.includes('siliconflow.cn')) return jsonAnswer(PANEL_LONG);
       return jsonAnswer('unexpected panel host');
     }
     const call: JudgeCall = { url: u, model: body.model, stream: body.stream === true, n: judgeCalls.length };
@@ -143,9 +143,9 @@ describe('fusion judge fallback (slow or failed judge)', () => {
     const pick = (platform: string) => (db.prepare(
       'SELECT m.model_id FROM models m WHERE m.platform = ? AND m.enabled = 1 ORDER BY m.intelligence_rank LIMIT 1',
     ).get(platform) as { model_id: string }).model_id;
-    groqModel = pick('groq');
-    cerebrasModel = pick('cerebras');
-    openrouterModel = pick('openrouter');
+    groqModel = pick('qiniu');
+    cerebrasModel = pick('siliconflowcn');
+    openrouterModel = pick('siliconflow');
   });
 
   beforeEach(async () => {
@@ -153,7 +153,7 @@ describe('fusion judge fallback (slow or failed judge)', () => {
     db.prepare('DELETE FROM api_keys').run();
     db.prepare('DELETE FROM requests').run();
     db.prepare("DELETE FROM settings WHERE key = 'fusion_config'").run();
-    for (const platform of ['groq', 'cerebras', 'openrouter']) {
+    for (const platform of ['qiniu', 'siliconflowcn', 'siliconflow']) {
       const r = await request(app, 'POST', '/api/keys', { platform, key: `k_${platform}_judgefb`, label: 'judge-fallback-test' });
       expect(r.status).toBe(201);
     }

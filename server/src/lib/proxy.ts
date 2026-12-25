@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { getSetting } from '../db/index.js';
 import { decrypt, encrypt } from './crypto.js';
 import { assertProviderUrlAllowed, isLoopbackOrPrivateHostname } from './url-guard.js';
-import type { ProxyMode } from '@freellmapi/shared/types.js';
+import type { ProxyMode } from '@myfreeapi/shared/types.js';
 
 // #590 (per-key proxy): the SAME provider may be reached through different
 // exit IPs per key (geo-ban / risk-control avoidance). Providers are process
@@ -199,6 +199,12 @@ function pickProxySource(dbValue: string): { url: string; source: string } {
   // Settings / Windows Internet Options / GNOME desktop) so the app works
   // without duplicating the OS config. Best-effort: every failure here just
   // falls through to the direct (no-proxy) path.
+  //
+  // FREEAPI_SKIP_SYSTEM_PROXY=1 (set by vitest.config) opts out: a developer's
+  // ambient system proxy routes provider calls through undici's own fetch,
+  // which bypasses the test suite's globalThis.fetch stubs and makes the tests
+  // hit the real internet.
+  if (process.env.FREEAPI_SKIP_SYSTEM_PROXY === '1') return { url: '', source: 'none' };
   const system = detectSystemProxy();
   if (system.url) return system;
   return { url: '', source: 'none' };
@@ -468,7 +474,7 @@ export function getProxyMode(): ProxyMode {
   return _proxyMode;
 }
 
-/** Set the bearer token used only to authenticate FreeLLMAPI to a Fetch Relay.
+/** Set the bearer token used only to authenticate MyFreeAPI to a Fetch Relay.
  * The environment wins so headless deployments never expose or overwrite it
  * through the dashboard. This token is separate from the provider's
  * Authorization header, which is preserved for the upstream request. */
@@ -1047,6 +1053,10 @@ async function dispatchFetch(
   requestType: ProxyRequestType,
   timeoutMs: number | undefined,
 ): Promise<Response> {
+  // Env-derived proxy config (NO_PROXY in particular) must be effective from
+  // the very first request, not only after resolveDispatcher has lazily run
+  // applyProxyUrl — the bypass check below reads that parsed state.
+  if (!_initialized) applyProxyUrl('');
   // #590: a per-key proxy override (set via withKeyProxy around the provider
   // call) takes precedence over the global proxy for THIS request. Empty
   // string (the store default) means "fall back to global".

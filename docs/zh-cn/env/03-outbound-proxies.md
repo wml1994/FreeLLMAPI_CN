@@ -2,7 +2,7 @@
 
 # 出站代理
 
-FreeLLMAPI 如何把发往提供方的流量经由代理转发、多个变量同时设置时谁说了算，以及随之而来的 Docker 网络坑点。
+MyFreeAPI 如何把发往提供方的流量经由代理转发、多个变量同时设置时谁说了算，以及随之而来的 Docker 网络坑点。
 
 来源：[`.env.example`](../../../.env.example)（代理配置块）、[`docker-compose.yml`](../../../docker-compose.yml)、[docs/zh-cn/install/01-install.md](../install/01-install.md) 中的容器网络说明，以及 [`../proxy/01-fetch-relay.md`](../proxy/01-fetch-relay.md) / [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md) 中的代理传输说明（`server/src/lib/proxy.ts`；`TRUST_PROXY` 见 `server/src/lib/config.ts:117-135`）。
 
@@ -31,7 +31,7 @@ PROXY_URL → dashboard setting (proxy_url) → ALL_PROXY → HTTPS_PROXY → HT
 
 | 变量 | 在链中的角色 |
 | --- | --- |
-| `PROXY_URL` | FreeLLMAPI 显式的代理设置；最高优先级。通过 `readEnv('PROXY_URL')` 检查（大写或小写均可）。 |
+| `PROXY_URL` | MyFreeAPI 显式的代理设置；最高优先级。通过 `readEnv('PROXY_URL')` 检查（大写或小写均可）。 |
 | 仪表盘设置 | 密钥 → 出站代理（`getSetting('proxy_url')`）；胜过通用的环境变量——在界面里特意填写的代理，不能被为 curl/git 导出的全机 `ALL_PROXY` 悄悄覆盖。 |
 | `ALL_PROXY` | 标准的兜底代理变量。 |
 | `HTTPS_PROXY` / `HTTP_PROXY` | 常规的按协议变量，在显式环境变量中优先级最低。 |
@@ -101,7 +101,7 @@ isLoopbackRelayHostname(hostname): localhost, 127.0.0.1, ::1, [::1], 127.*  // s
 否则仪表盘要求使用 `https`。通过环境变量设置的明文远程中继仍会使用，但启动时会记录 `Fetch Relay URL must use https, or http only for a loopback relay.`。设置校验器也共用同一道防护，因此仪表盘和无界面安装的判定一致。
 
 > **提示——入站代理与出站代理。**
-> 上面的出站链（`PROXY_URL`、仪表盘、`ALL_PROXY`、… `detectSystemProxy()`、按密钥代理、`NO_PROXY`、环回防护）管的是 **FreeLLMAPI → 提供方** 的流量。`TRUST_PROXY` 管的是相反方向——**客户端 → FreeLLMAPI**——它告诉 Express 是否信任反向代理（Caddy/nginx/Traefik）传来的 `X-Forwarded-For` / `X-Forwarded-Proto`。两者是相互独立的旋钮，设置其中一个并不意味着另一个。对比 `server/src/lib/config.ts:117-135` 的 `parseTrustProxy()` 与 `server/src/lib/proxy.ts` 中的出站链。
+> 上面的出站链（`PROXY_URL`、仪表盘、`ALL_PROXY`、… `detectSystemProxy()`、按密钥代理、`NO_PROXY`、环回防护）管的是 **MyFreeAPI → 提供方** 的流量。`TRUST_PROXY` 管的是相反方向——**客户端 → MyFreeAPI**——它告诉 Express 是否信任反向代理（Caddy/nginx/Traefik）传来的 `X-Forwarded-For` / `X-Forwarded-Proto`。两者是相互独立的旋钮，设置其中一个并不意味着另一个。对比 `server/src/lib/config.ts:117-135` 的 `parseTrustProxy()` 与 `server/src/lib/proxy.ts` 中的出站链。
 
 完整的传输范围另见 [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md)。
 
@@ -109,7 +109,7 @@ isLoopbackRelayHostname(hostname): localhost, 127.0.0.1, ::1, [::1], 127.*  // s
 
 在容器内部，`127.0.0.1` 是容器自己——不是你的机器（#733）。如果你的代理客户端跑在宿主机上（Clash、v2rayN、sing-box 或公司代理），需要两处调整：
 
-1. 让 FreeLLMAPI 指向宿主机的地址而不是环回地址：
+1. 让 MyFreeAPI 指向宿主机的地址而不是环回地址：
 
    ```env
    PROXY_URL=socks5h://host.docker.internal:7890
@@ -129,13 +129,13 @@ extra_hosts:
 想分辨自己撞上的是哪种情况，直接问容器本身：
 
 ```bash
-docker compose exec freellmapi node -e "fetch('https://generativelanguage.googleapis.com/').then(r=>console.log('ok',r.status)).catch(e=>console.log('fail',e.cause?.code||e.message))"
+docker compose exec myfreeapi node -e "fetch('https://generativelanguage.googleapis.com/').then(r=>console.log('ok',r.status)).catch(e=>console.log('fail',e.cause?.code||e.message))"
 ```
 
 ## `TRUST_PROXY`：入站与出站
 
 > **入站与出站——方向不同。**
-> 出站（`PROXY_URL`、仪表盘、`ALL_PROXY`、`HTTPS_PROXY`、`HTTP_PROXY`、`detectSystemProxy()`、按密钥代理、`NO_PROXY`、环回防护）控制 **FreeLLMAPI → 提供方** 的出口流量。`TRUST_PROXY` 控制 **客户端 → FreeLLMAPI** 的入口流量：Express 是否信任反向代理传来的 `X-Forwarded-For` / `X-Forwarded-Proto`，从而让分析和按 IP 的限流器看到真实客户端。其中一个并不意味着另一个。
+> 出站（`PROXY_URL`、仪表盘、`ALL_PROXY`、`HTTPS_PROXY`、`HTTP_PROXY`、`detectSystemProxy()`、按密钥代理、`NO_PROXY`、环回防护）控制 **MyFreeAPI → 提供方** 的出口流量。`TRUST_PROXY` 控制 **客户端 → MyFreeAPI** 的入口流量：Express 是否信任反向代理传来的 `X-Forwarded-For` / `X-Forwarded-Proto`，从而让分析和按 IP 的限流器看到真实客户端。其中一个并不意味着另一个。
 >
 > | 出站 | `PROXY_URL` / `ALL_PROXY` / `detectSystemProxy()` 等 | `server/src/lib/proxy.ts` | 发往提供方的流量 |
 > | 入站 | `TRUST_PROXY`（`false\|true\|<hops>\|addr/CIDR`，`.env.example:446-455`） | `server/src/lib/config.ts:117-135` `parseTrustProxy()` → Express `trust proxy` | 供 `REQUEST_ANALYTICS_LOG_CLIENT` + `PROXY_RATE_LIMIT_RPM` / `ADMIN_RATE_LIMIT_RPM` 使用的客户端 IP |
@@ -153,7 +153,7 @@ docker compose exec freellmapi node -e "fetch('https://generativelanguage.google
 
 ## 相关的入站限流旋钮
 
-虽然都带「proxy」这个名字，下面这两个变量限的是「进入」FreeLLMAPI 自身的流量，而不是发往提供方的出站调用。设置了 `TRUST_PROXY` 时，它们按**真实客户端 IP** 计数，否则按套接字对端计数：
+虽然都带「proxy」这个名字，下面这两个变量限的是「进入」MyFreeAPI 自身的流量，而不是发往提供方的出站调用。设置了 `TRUST_PROXY` 时，它们按**真实客户端 IP** 计数，否则按套接字对端计数：
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |

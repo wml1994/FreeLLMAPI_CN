@@ -4,9 +4,6 @@ import { createApp } from '../../app.js';
 import { initDb, getDb } from '../../db/index.js';
 import { up as mediaProvenanceUp, down as mediaProvenanceDown } from '../../db/migrations/20261125_000001_media_source_provenance.js';
 import { applyCatalog } from '../../services/catalog-sync.js';
-import { TRANSCRIPTION_PLATFORMS, VIDEO_PLATFORMS } from '../../services/media.js';
-import { SEARCH_ENGINE_PLATFORMS, SEARCH_MODALITY } from '../../services/search.js';
-import { CATALOG_DECISION_PLATFORMS, DECISION_MODALITY } from '../../services/decision.js';
 import { mintDashboardToken, isGatedApiPath } from '../helpers/auth.js';
 
 // media_models.source is the provenance column that lets catalog-sync tell its
@@ -17,7 +14,7 @@ import { mintDashboardToken, isGatedApiPath } from '../helpers/auth.js';
 
 type AnyCatalog = Parameters<typeof applyCatalog>[1];
 
-const IMAGE_PLATFORM = 'pollinations';
+const IMAGE_PLATFORM = 'siliconflow';
 
 function imageModel(modelId: string, over: Record<string, unknown> = {}) {
   return {
@@ -113,10 +110,7 @@ describe('media_models.source provenance', () => {
 
   it('user rows of every media modality survive snapshots that omit them', () => {
     const rows: [string, string, string][] = [
-      [[...VIDEO_PLATFORMS][0], 'prov/user-video', 'video'],
-      [[...TRANSCRIPTION_PLATFORMS][0], 'prov/user-stt', 'transcription'],
-      [[...SEARCH_ENGINE_PLATFORMS][0], 'prov-user-search', SEARCH_MODALITY],
-      [[...CATALOG_DECISION_PLATFORMS][0], 'prov/user-decision', DECISION_MODALITY],
+      ['custom', 'prov/user-stt', 'transcription'],
     ];
     for (const [platform, modelId, modality] of rows) {
       insertMedia(platform, modelId, modality, 'user');
@@ -125,7 +119,7 @@ describe('media_models.source provenance', () => {
 
     // Present-but-empty snapshots are authoritative, so each prune runs.
     const counts = applyCatalog(getDb(), catalogOf([], {
-      videoModels: [], transcriptionModels: [], searchEngines: [], decisionModels: [],
+      transcriptionModels: [],
     }));
 
     for (const [platform, modelId] of rows) {
@@ -157,8 +151,6 @@ describe('media_models.source provenance', () => {
   });
 
   describe('migration', () => {
-    const VIDEO_PLATFORM = [...VIDEO_PLATFORMS][0];
-
     function resetWithRows() {
       const db = getDb();
       mediaProvenanceDown(db);
@@ -174,10 +166,9 @@ describe('media_models.source provenance', () => {
          VALUES (?, ?, 'x', ?, 1, 1, '', ?)`,
       );
       insert.run('custom', 'bf/custom', 'image', null);
-      insert.run('nvidia', 'bf/bound', 'image', keyId);
+      insert.run('siliconflow', 'bf/bound', 'image', keyId);
       insert.run(IMAGE_PLATFORM, 'bf/listed', 'image', null);
       insert.run(IMAGE_PLATFORM, 'bf/unlisted', 'image', null);
-      insert.run(VIDEO_PLATFORM, 'bf/video-unlisted', 'video', null);
     }
 
     it('down drops the column and up restores it, idempotently', () => {
@@ -199,20 +190,18 @@ describe('media_models.source provenance', () => {
       getDb().prepare("DELETE FROM settings WHERE key = 'catalog_applied_json'").run();
       mediaProvenanceUp(getDb());
       expect(mediaRow('custom', 'bf/custom')?.source).toBe('user');
-      expect(mediaRow('nvidia', 'bf/bound')?.source).toBe('user');
+      expect(mediaRow('siliconflow', 'bf/bound')?.source).toBe('user');
       expect(mediaRow(IMAGE_PLATFORM, 'bf/unlisted')?.source).toBe('catalog');
     });
 
     it('marks rows the applied catalog does not list as user, per modality snapshot', () => {
       resetWithRows();
       getDb().prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('catalog_applied_json', ?)").run(
-        JSON.stringify({ version: '2026.01.01', models: [imageModel('bf/listed')], videoModels: [] }),
+        JSON.stringify({ version: '2026.01.01', models: [imageModel('bf/listed')] }),
       );
       mediaProvenanceUp(getDb());
       expect(mediaRow(IMAGE_PLATFORM, 'bf/listed')?.source).toBe('catalog');
       expect(mediaRow(IMAGE_PLATFORM, 'bf/unlisted')?.source).toBe('user');
-      // An empty snapshot means "leave untouched", so the video row keeps the default.
-      expect(mediaRow(VIDEO_PLATFORM, 'bf/video-unlisted')?.source).toBe('catalog');
     });
 
     it('survives a corrupt applied catalog', () => {

@@ -4,9 +4,9 @@ import { stubPublicDns } from '../helpers/dns.js';
 
 // Mutable so the scope tests can hand the service different key rows.
 let mockRows: Array<{ id: number; platform: string; base_url: string | null; encrypted_key: string; iv: string; auth_tag: string; model_scope_json?: string | null }> = [
-  // cohere first in insertion order; the service must still try the
+  // siliconflow first in insertion order; the service must still try the
   // custom endpoint first.
-  { id: 1, platform: 'cohere', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a' },
+  { id: 1, platform: 'siliconflow', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a' },
   { id: 2, platform: 'custom', base_url: 'https://relay.example/v1', encrypted_key: 'e', iv: 'i', auth_tag: 'a' },
   // a custom row without a base_url is not a candidate
   { id: 3, platform: 'custom', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a' },
@@ -41,7 +41,7 @@ describe('runRerank', () => {
       .mockResolvedValueOnce(ok([{ index: 1, relevance_score: 0.9 }]));
     const out = await runRerank(undefined, 'q', ['a', 'b'], 1);
     expect((fetch.mock.calls[0][0] as string)).toBe('https://relay.example/v1/rerank');
-    expect(out.platform).toBe('cohere');
+    expect(out.platform).toBe('siliconflow');
     expect(out.results).toEqual([{ index: 1, relevanceScore: 0.9, document: 'b' }]);
   });
 
@@ -54,11 +54,11 @@ describe('runRerank', () => {
     const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(ok([{ index: 0, relevance_score: 1 }]));
     mockRows = [
       // scoped to a chat model — must be skipped for the default rerank model
-      { id: 4, platform: 'cohere', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a', model_scope_json: '["llama-3.1-8b"]' },
-      { id: 5, platform: 'cohere', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a' },
+      { id: 4, platform: 'siliconflow', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a', model_scope_json: '["llama-3.1-8b"]' },
+      { id: 5, platform: 'siliconflow', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a' },
     ];
     const out = await runRerank(undefined, 'q', ['a']);
-    expect(out.platform).toBe('cohere');
+    expect(out.platform).toBe('siliconflow');
     // Only the unscoped key may be called — one attempt, not two.
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -66,17 +66,17 @@ describe('runRerank', () => {
   it('serves a requested model through a key scoped exactly to it', async () => {
     const fetch = vi.spyOn(global, 'fetch').mockResolvedValue(ok([{ index: 0, relevance_score: 1 }]));
     mockRows = [
-      { id: 6, platform: 'cohere', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a', model_scope_json: '["rerank-v3.5"]' },
+      { id: 6, platform: 'siliconflow', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a', model_scope_json: '["BAAI/bge-reranker-v2-m3"]' },
     ];
-    const out = await runRerank('rerank-v3.5', 'q', ['a']);
-    expect(out.modelId).toBe('rerank-v3.5');
+    const out = await runRerank('BAAI/bge-reranker-v2-m3', 'q', ['a']);
+    expect(out.modelId).toBe('BAAI/bge-reranker-v2-m3');
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('reports no capable key (503) when every key is scoped out', async () => {
     const fetch = vi.spyOn(global, 'fetch');
     mockRows = [
-      { id: 7, platform: 'cohere', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a', model_scope_json: '["some-other-model"]' },
+      { id: 7, platform: 'siliconflow', base_url: null, encrypted_key: 'e', iv: 'i', auth_tag: 'a', model_scope_json: '["some-other-model"]' },
     ];
     await expect(runRerank(undefined, 'q', ['a'])).rejects.toMatchObject({ status: 503 });
     expect(fetch).not.toHaveBeenCalled();

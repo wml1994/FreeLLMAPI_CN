@@ -47,7 +47,7 @@ describe('Routing Key Exhaustion', () => {
     // This suite asserts deterministic key/model fallback mechanics, which are
     // strategy-independent — pin the legacy priority order so the bandit's
     // score-based reordering (now the default) doesn't pick seeded catalog
-    // models that share the 'google' platform.
+    // models that share the 'zhipu' platform.
     setRoutingStrategy('priority');
     const db = getDb();
     
@@ -59,8 +59,8 @@ describe('Routing Key Exhaustion', () => {
 
     // Setup: 2 models (Pro and Flash)
     // Pro is higher priority (priority 1), Flash is lower (priority 2)
-    db.prepare("INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('google', 'gemini-1.5-pro', 'Pro', 1, 1, 1)").run();
-    db.prepare("INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('google', 'gemini-1.5-flash', 'Flash', 2, 2, 1)").run();
+    db.prepare("INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('zhipu', 'gemini-1.5-pro', 'Pro', 1, 1, 1)").run();
+    db.prepare("INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('zhipu', 'gemini-1.5-flash', 'Flash', 2, 2, 1)").run();
     
     const proId = db.prepare("SELECT id FROM models WHERE model_id = 'gemini-1.5-pro'").get().id;
     const flashId = db.prepare("SELECT id FROM models WHERE model_id = 'gemini-1.5-flash'").get().id;
@@ -69,8 +69,8 @@ describe('Routing Key Exhaustion', () => {
     db.prepare("INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, 2, 1)").run(flashId);
     
     // Setup: 2 keys for Google
-    db.prepare("INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('google', 'Key A', 'enc', 'iv', 'tag', 'healthy', 1)").run();
-    db.prepare("INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('google', 'Key B', 'enc', 'iv', 'tag', 'healthy', 1)").run();
+    db.prepare("INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('zhipu', 'Key A', 'enc', 'iv', 'tag', 'healthy', 1)").run();
+    db.prepare("INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES ('zhipu', 'Key B', 'enc', 'iv', 'tag', 'healthy', 1)").run();
 
     vi.clearAllMocks();
   });

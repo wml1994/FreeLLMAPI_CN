@@ -46,10 +46,6 @@ const PURE_MODULES = [
   'provider-identity.ts',
   'provider-size-parser.ts',
   'retry-hint.ts',
-  // Search platform list; the provider list, keys route and search service import it.
-  'search-platforms.ts',
-  // Shared by chat discovery, provider guards and the specialist adapters.
-  'specialist-ids.ts',
   // SSE keep-alive helper (#1642); env is injected, the response is a callback.
   'stream-keepalive.ts',
   'structured-output.ts',
@@ -75,6 +71,10 @@ const PURE_MODULES = [
 // dependency. They are listed only so the classification check below has an
 // answer for them — moving one up to PURE_MODULES is the way to promote it.
 const NOT_GUARDED = [
+  // Streamed-body byte cap; only touches the Response it is handed.
+  'bounded-body.ts',
+  // Reads env once at import; consumers inject the connected set.
+  'connected-only.ts',
   'config.ts',
   'custom-provider-cleanup.ts',
   'endpoint-scope.ts',
@@ -84,6 +84,9 @@ const NOT_GUARDED = [
   'log-redaction.ts',
   'model-scope.ts',
   'process-safety-net.ts',
+  // Runtime copy of shared SEARCH_PLATFORMS; now an empty set after the
+  // foreign-platform removal, but still pinned pure.
+  'search-platforms.ts',
   'provider-timeout.ts',
   'scheduler.ts',
   'served-model.ts',

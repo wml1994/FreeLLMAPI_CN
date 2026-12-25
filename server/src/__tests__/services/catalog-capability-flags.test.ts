@@ -12,7 +12,7 @@ type CatalogModel = AnyCatalog['models'][number];
 
 function row(modelId: string, over: Partial<CatalogModel> = {}): CatalogModel {
   return {
-    platform: 'openrouter',
+    platform: 'siliconflow',
     modelId,
     displayName: modelId,
     intelligenceRank: 10,
@@ -40,7 +40,7 @@ function apply(models: CatalogModel[]): void {
 
 function flags(modelId: string): { v: number; t: number } {
   return getDb().prepare(
-    "SELECT supports_vision v, supports_tools t FROM models WHERE platform = 'openrouter' AND model_id = ?",
+    "SELECT supports_vision v, supports_tools t FROM models WHERE platform = 'siliconflow' AND model_id = ?",
   ).get(modelId) as { v: number; t: number };
 }
 
@@ -87,7 +87,7 @@ describe('catalog capability flags (#2260)', () => {
   });
 
   it('keeps a local dashboard override over the documented value', () => {
-    upsertModelOverrides(getDb(), 'openrouter', 'openai/gpt-4o-mini', { supportsVision: false });
+    upsertModelOverrides(getDb(), 'siliconflow', 'openai/gpt-4o-mini', { supportsVision: false });
     apply(ROWS.map((id) => row(id)));
     expect(flags('openai/gpt-4o-mini')).toEqual({ v: 0, t: 1 });
     apply(ROWS.map((id) => row(id, { supportsTools: false })));

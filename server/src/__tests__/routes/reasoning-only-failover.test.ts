@@ -88,7 +88,7 @@ function insertKey(label: string): void {
   const { encrypted, iv, authTag } = encrypt('test-key');
   db.prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-    VALUES ('groq', ?, ?, ?, ?, 'healthy', 1)
+    VALUES ('qiniu', ?, ?, ?, ?, 'healthy', 1)
   `).run(label, encrypted, iv, authTag);
 }
 

@@ -81,7 +81,7 @@ describe('dashboard files check', () => {
   <head>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>/* theme bootstrap */</script>
-    <title>FreeLLMAPI · Unified LLM Router</title>
+    <title>MyFreeAPI · Unified LLM Router</title>
     <script type="module" crossorigin src="/assets/index-BznidUKp.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/react-dom-Cz2ke7I0.js">
     <link rel="stylesheet" crossorigin href="/assets/index-vu-UapTc.css">

@@ -1,4 +1,4 @@
-# Muse 本地聚合网关（freellmapi 改造）
+# Muse 本地聚合网关（myfreeapi 改造）
 
 唯一入口：`http://127.0.0.1:31415/v1`（OpenAI 兼容，只监听本机）。
 
@@ -93,6 +93,13 @@ API Key（Base URL `https://tokenhub.tencentmaas.com/v1`，免费额度至
 （Base URL `https://api.siliconflow.cn/v1`。已有 硅基流动 平台指向国际站
 api.siliconflow.com，两边账号/Key 不通用，实测 .cn 无 Key 返回 401
 "Token is invalid"。种子模型 `Qwen/Qwen3-8B`，上下文 131072）。
+阿里云百炼同为本地新增提供方：密钥页选 阿里云百炼 填 DashScope API Key
+（Base URL 用业务空间专属域名
+`https://llm-j7ebdo864v7unjm3.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`，
+OpenAI 兼容格式。注意 Key 与域名必须同地域（cn-beijing），跨地域混用直接失败。
+种子模型 `qwen-max`、`qwen-plus`、`qwen-turbo`、`qwen-flash`、`deepseek-v3.2`，
+与 dashscope.aliyuncs.com 通用同一套模型 ID；导入 .env 时识别
+`DASHSCOPE_API_KEY` / `BAILIAN_API_KEY` 前缀）。
 
 已连接服务方（以 `config/muse-gateway.json` 为准，21 个模型）：
 七牛云、讯飞星火、腾讯 TokenHub（2 个模型）、SCNet、智谱、Gemini、魔搭社区、
@@ -161,20 +168,20 @@ VoidAI/ElectronHub 烧 credits，排尾部。
 
 公网访问已取消，唯一入口 `http://127.0.0.1:31415/v1`。
 Cloudflare Worker / 域名 / KV、Pinggy 隧道及对应脚本（`bin/tunnel-*`、`fixed-domain/`）已删除。
-看门狗 hook freellmapi-gateway-watch 保留，只管本地网关。
+看门狗 hook myfreeapi-gateway-watch 保留，只管本地网关。
 
 ## 代码仓库与维护
 
-- 代码备份：GitHub 私人仓库 https://github.com/wml1994/FreeLLMAPI_CN
-  （remote 名 github-private；上游 origin 仍是 GitHub tashfeenahmed/freellmapi）。
+- 代码备份：GitHub 私人仓库 https://github.com/wml1994/MyFreeAPI_CN
+  （remote 名 github-private；上游 origin 仍是 GitHub tashfeenahmed/myfreeapi）。
   经 Muse GitHub 连接器 snapshot push（push-files）推送：单次上限
   2000 文件 / 16 MiB UTF-8，不支持二进制文件，图片等二进制资产未进备份仓，
   需要时从上游取。本地 Git 历史不随 snapshot 推送。
-- Codeup 仓库 https://codeup.aliyun.com/692e4607f3eec50950f6b6ce/FreeLLMAPI.git
+- Codeup 仓库 https://codeup.aliyun.com/692e4607f3eec50950f6b6ce/MyFreeAPI.git
   未通：SSH 被云电脑出网代理挡，保险库令牌只能 Bearer 头发出、
   Codeup git 只认 Basic，实测 401。令牌保留在保险库 custom.codeup。
 - 以后改动流程：本地改完先验证网关（/v1/models、chat auto），再 commit，
-  用 GitHub 连接器 push-files 把改动文件 snapshot 推到 wml1994/FreeLLMAPI_CN main，
+  用 GitHub 连接器 push-files 把改动文件 snapshot 推到 wml1994/MyFreeAPI_CN main，
   并更新相邻 sync 记录。不要把任何令牌写进 remote URL 或文件。
 - 绝不进仓库：.env、data/、data/local-token、ENCRYPTION_KEY、任何平台 Key。
   提交前核对 `git status` 暂存清单。
@@ -184,8 +191,8 @@ Cloudflare Worker / 域名 / KV、Pinggy 隧道及对应脚本（`bin/tunnel-*`�
 前提：Node.js >= 20.18。Windows 没装 Node 可用 mamba：`mamba install -c conda-forge nodejs`，装完重开终端，`node -v`、`npm -v` 验证。
 
 ```bash
-git clone https://github.com/wml1994/FreeLLMAPI_CN.git
-cd FreeLLMAPI_CN
+git clone https://github.com/wml1994/MyFreeAPI_CN.git
+cd MyFreeAPI_CN
 npm install
 ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 printf "ENCRYPTION_KEY=%s\nPORT=31415\n" "$ENCRYPTION_KEY" > .env

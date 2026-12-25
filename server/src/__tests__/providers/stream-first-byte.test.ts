@@ -5,8 +5,8 @@ import { OpenAICompatProvider } from '../../providers/openai-compat.js';
 import { GoogleProvider } from '../../providers/google.js';
 import { resetTimeoutWarnings } from '../../lib/provider-timeout.js';
 import { isClientAbortError, isRetryableError, newClientAbortError } from '../../lib/error-classify.js';
-import type { ChatMessage } from '@freellmapi/shared/types.js';
-import type { ChatCompletionChunk } from '@freellmapi/shared/types.js';
+import type { ChatMessage } from '@myfreeapi/shared/types.js';
+import type { ChatCompletionChunk } from '@myfreeapi/shared/types.js';
 
 /**
  * First-byte grace period for streaming (issue #584).
@@ -37,7 +37,7 @@ const STALL_ENV_VARS = [
 
 function makeProvider(timeoutMs: number): OpenAICompatProvider {
   return new OpenAICompatProvider({
-    platform: 'groq',
+    platform: 'qiniu',
     name: 'TestProvider',
     baseUrl: 'https://api.test.com/v1',
     timeoutMs,
@@ -253,7 +253,7 @@ describe('client abort composition under the grace period (#601 non-regression)'
 
     try {
       const provider = new OpenAICompatProvider({
-        platform: 'groq', name: 'TestProvider',
+        platform: 'qiniu', name: 'TestProvider',
         baseUrl: `http://127.0.0.1:${port}/v1`,
         timeoutMs: 30_000, // long grace: the abort must NOT wait for it
       });

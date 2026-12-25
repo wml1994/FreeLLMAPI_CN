@@ -13,7 +13,7 @@ beforeEach(() => {
   keys = [{ ...key }];
   output = '';
   calls.length = 0;
-  vi.stubEnv('FREELLMAPI_DASHBOARD_TOKEN', token);
+  vi.stubEnv('MYFREEAPI_DASHBOARD_TOKEN', token);
   vi.spyOn(process.stdout, 'write').mockImplementation(chunk => { output += String(chunk); return true; });
   vi.stubGlobal('fetch', vi.fn(async (input: string, init: RequestInit = {}) => {
     const path = new URL(input).pathname;
@@ -131,8 +131,8 @@ describe('provider key commands', () => {
     expect(output).not.toContain(secret);
   });
 
-  it('prefers FREELLMAPI_PROVIDER_KEY over stdin and never reads it as a flag', async () => {
-    vi.stubEnv('FREELLMAPI_PROVIDER_KEY', ` ${secret}
+  it('prefers MYFREEAPI_PROVIDER_KEY over stdin and never reads it as a flag', async () => {
+    vi.stubEnv('MYFREEAPI_PROVIDER_KEY', ` ${secret}
 `);
     await withStdin('ignored', async () => {
       expect(await main(['keys', 'add', 'groq'])).toBe(0);
@@ -148,16 +148,16 @@ describe('provider key commands', () => {
     expect(calls.some(c => c.init.method === 'POST')).toBe(false);
   });
 
-  it('--key wins over FREELLMAPI_PROVIDER_KEY and stdin', async () => {
-    vi.stubEnv('FREELLMAPI_PROVIDER_KEY', 'from-env');
+  it('--key wins over MYFREEAPI_PROVIDER_KEY and stdin', async () => {
+    vi.stubEnv('MYFREEAPI_PROVIDER_KEY', 'from-env');
     await withStdin('from-stdin', async () => {
       expect(await main(['keys', 'add', 'groq', '--key', secret])).toBe(0);
     });
     expect(JSON.parse(calls[1].init.body as string)).toEqual({ platform: 'groq', key: secret });
   });
 
-  it('a whitespace-only FREELLMAPI_PROVIDER_KEY falls through to stdin', async () => {
-    vi.stubEnv('FREELLMAPI_PROVIDER_KEY', ' \n ');
+  it('a whitespace-only MYFREEAPI_PROVIDER_KEY falls through to stdin', async () => {
+    vi.stubEnv('MYFREEAPI_PROVIDER_KEY', ' \n ');
     await withStdin(`\r\n${secret}\r\n`, async () => {
       expect(await main(['keys', 'add', 'groq'])).toBe(0);
     });
@@ -165,7 +165,7 @@ describe('provider key commands', () => {
   });
 
   it('uses the env key in a TTY without touching stdin', async () => {
-    vi.stubEnv('FREELLMAPI_PROVIDER_KEY', secret);
+    vi.stubEnv('MYFREEAPI_PROVIDER_KEY', secret);
     const descriptor = Object.getOwnPropertyDescriptor(process, 'stdin');
     const tty = { isTTY: true, [Symbol.asyncIterator]: () => { throw new Error('stdin was read'); } };
     Object.defineProperty(process, 'stdin', { configurable: true, value: tty });
@@ -233,9 +233,9 @@ describe('provider key commands', () => {
   });
 
   it('requires a dashboard token rather than using the unified API key', async () => {
-    vi.stubEnv('FREELLMAPI_DASHBOARD_TOKEN', '');
-    vi.stubEnv('FREELLMAPI_API_KEY', 'unified-secret');
-    await expect(main(['keys', 'list'])).rejects.toThrow('FREELLMAPI_DASHBOARD_TOKEN');
+    vi.stubEnv('MYFREEAPI_DASHBOARD_TOKEN', '');
+    vi.stubEnv('MYFREEAPI_API_KEY', 'unified-secret');
+    await expect(main(['keys', 'list'])).rejects.toThrow('MYFREEAPI_DASHBOARD_TOKEN');
     expect(calls).toEqual([]);
   });
 
@@ -280,10 +280,10 @@ describe('provider key commands', () => {
   });
 
   it('shows key-specific help without requiring credentials or making requests', async () => {
-    vi.stubEnv('FREELLMAPI_DASHBOARD_TOKEN', '');
+    vi.stubEnv('MYFREEAPI_DASHBOARD_TOKEN', '');
     expect(await main(['keys', '--help'])).toBe(0);
     expect(output).toContain('keys add <platform>');
-    expect(output).toContain('FREELLMAPI_DASHBOARD_TOKEN');
+    expect(output).toContain('MYFREEAPI_DASHBOARD_TOKEN');
     expect(calls).toEqual([]);
   });
 });

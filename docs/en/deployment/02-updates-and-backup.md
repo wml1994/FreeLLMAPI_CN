@@ -20,7 +20,7 @@ docker compose pull && docker compose up -d
 Two invariants across any upgrade:
 
 1. **Keep the same `.env` `ENCRYPTION_KEY`.** Provider keys are encrypted at rest; a changed key makes every stored key undecryptable. See [02-security-and-keys.md](../env/02-security-and-keys.md).
-2. **Keep the same data volume** (`freellmapi-data` at `/app/server/data`). Migrations run idempotently on boot.
+2. **Keep the same data volume** (`myfreeapi-data` at `/app/server/data`). Migrations run idempotently on boot.
 
 The dashboard's update dialog shows this exact command for Docker installs (see below).
 
@@ -30,21 +30,21 @@ The dashboard has a single update surface, the update dialog (**⋯ → Check fo
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `FREELLMAPI_UPDATE_CHECK` | Enabled | Set to `off` to switch off the checker and prevent Git discovery or outbound update-check requests. This also switches off the automatic release reminder, a separate dashboard setting (the **Automatic update check** switch in the update dialog) that is off until turned on there. |
-| `FREELLMAPI_UPDATE_GITHUB_TOKEN` | Empty (anonymous checks) | Optional token used only for update checks against GitHub. Use a narrowly scoped token only if higher rate limits are needed; generic `GITHUB_TOKEN` values are intentionally ignored. |
+| `MYFREEAPI_UPDATE_CHECK` | Enabled | Set to `off` to switch off the checker and prevent Git discovery or outbound update-check requests. This also switches off the automatic release reminder, a separate dashboard setting (the **Automatic update check** switch in the update dialog) that is off until turned on there. |
+| `MYFREEAPI_UPDATE_GITHUB_TOKEN` | Empty (anonymous checks) | Optional token used only for update checks against GitHub. Use a narrowly scoped token only if higher rate limits are needed; generic `GITHUB_TOKEN` values are intentionally ignored. |
 
-Two build-level facts back the version display: `FREELLMAPI_INSTALL_METHOD=docker` tells the server which upgrade path to suggest, and the runtime image copies `desktop/package.json` — where the release version lives, since `server/package.json` tracks the workspace — as a ~400-byte manifest so a container install can name its own version (#703).
+Two build-level facts back the version display: `MYFREEAPI_INSTALL_METHOD=docker` tells the server which upgrade path to suggest, and the runtime image copies `desktop/package.json` — where the release version lives, since `server/package.json` tracks the workspace — as a ~400-byte manifest so a container install can name its own version (#703).
 
 ## Backing up the SQLite data volume
 
-Everything that matters lives in one place: the named volume `freellmapi-data` mounted at `/app/server/data`, containing the SQLite database (`freeapi.db`, or wherever `FREEAPI_DB_PATH` points), its `-wal`/`-shm` sidecars, and the `.encryption-key` file for dev-style installs. Back up all of it together, and keep the matching `ENCRYPTION_KEY` safe — without it, backed-up provider keys are undecryptable ciphertext.
+Everything that matters lives in one place: the named volume `myfreeapi-data` mounted at `/app/server/data`, containing the SQLite database (`freeapi.db`, or wherever `FREEAPI_DB_PATH` points), its `-wal`/`-shm` sidecars, and the `.encryption-key` file for dev-style installs. Back up all of it together, and keep the matching `ENCRYPTION_KEY` safe — without it, backed-up provider keys are undecryptable ciphertext.
 
-Built-in encrypted backups (recommended, zero downtime). FreeLLMAPI can push an encrypted backup of the live database on a schedule:
+Built-in encrypted backups (recommended, zero downtime). MyFreeAPI can push an encrypted backup of the live database on a schedule:
 
 ```env
-FREEAPI_DB_BACKUP_PATH=/app/server/data/freellmapi.db.backup
+FREEAPI_DB_BACKUP_PATH=/app/server/data/myfreeapi.db.backup
 # or:
-FREEAPI_DB_BACKUP_URL=https://example.com/freellmapi.db.backup
+FREEAPI_DB_BACKUP_URL=https://example.com/myfreeapi.db.backup
 FREEAPI_DB_BACKUP_TOKEN=optional-bearer-token
 FREEAPI_DB_BACKUP_KEY=64-char-hex-backup-key        # defaults to ENCRYPTION_KEY
 FREEAPI_DB_BACKUP_INTERVAL_MS=300000
@@ -52,20 +52,20 @@ FREEAPI_DB_BACKUP_INTERVAL_MS=300000
 
 `FREEAPI_DB_BACKUP_TARGET` is a third name for the same setting. It takes a file path or a URL and, if set, wins over `FREEAPI_DB_BACKUP_URL` and `FREEAPI_DB_BACKUP_PATH` (in that order).
 
-Restore semantics: when the configured database file is missing at startup, FreeLLMAPI restores the backup before migrations run; while the server is running it uploads a fresh encrypted backup periodically. On hosts with ephemeral disks this is the primary protection.
+Restore semantics: when the configured database file is missing at startup, MyFreeAPI restores the backup before migrations run; while the server is running it uploads a fresh encrypted backup periodically. On hosts with ephemeral disks this is the primary protection.
 
 Volume snapshot (plain Docker approach). The standard pattern works unchanged:
 
 ```bash
-docker run --rm -v freellmapi-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/freellmapi-data.tar.gz -C /data .
+docker run --rm -v myfreeapi-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/myfreeapi-data.tar.gz -C /data .
 ```
 
 Because the server keeps the database open (WAL mode), prefer doing this while the container is stopped (`docker compose stop`) so you capture a quiescent copy, then `docker compose start`.
 
 ## Declarative config & catalog controls (#f4cd7b4)
 
-For repeatable Docker/server installs, FreeLLMAPI can apply a JSON config on every boot. Set `FREEAPI_CONFIG_PATH=/path/to/freellmapi.config.json`, or put the same JSON inline in `FREEAPI_CONFIG_JSON`. The application is idempotent: existing keys, custom providers, model edits, fallback rows, and routing settings are updated instead of duplicated, after migrations, on every boot.
+For repeatable Docker/server installs, MyFreeAPI can apply a JSON config on every boot. Set `FREEAPI_CONFIG_PATH=/path/to/myfreeapi.config.json`, or put the same JSON inline in `FREEAPI_CONFIG_JSON`. The application is idempotent: existing keys, custom providers, model edits, fallback rows, and routing settings are updated instead of duplicated, after migrations, on every boot.
 
 ```json
 {
@@ -105,4 +105,4 @@ If two custom endpoints serve the same model id, add `"endpoint"` to a `models` 
 }
 ```
 
-Catalog side: an install keeps its model roster current from the signed catalog feed (the full catalog is listed at freellmapi.co/models), so no manual roster maintenance is required alongside upgrades.
+Catalog side: an install keeps its model roster current from the signed catalog feed (the full catalog is listed at myfreeapi.co/models), so no manual roster maintenance is required alongside upgrades.

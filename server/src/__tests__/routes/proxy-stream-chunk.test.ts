@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { streamChunkText } from '../../routes/proxy.js';
+import { streamChunkText } from '../../lib/content.js';
 
 // Regression for the mid-stream crash: a streaming chunk with no `choices`
 // array (Groq and others emit usage/keepalive frames like this) used to throw

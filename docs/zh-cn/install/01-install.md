@@ -4,7 +4,7 @@
 
 [← 返回 README](../README.md) · [文档索引](../README.md)
 
-把 FreeLLMAPI 跑起来所需的一切：一行命令、Docker Compose、本地开发、声明式配置、生产构建、桌面应用、你的数据存放在哪里，以及如何重置密码、查看日志或卸载。
+把 MyFreeAPI 跑起来所需的一切：一行命令、Docker Compose、本地开发、声明式配置、生产构建、桌面应用、你的数据存放在哪里，以及如何重置密码、查看日志或卸载。
 
 - [快速开始（一行命令）](#快速开始一行命令)
 - [Docker Compose](#docker-compose)
@@ -17,21 +17,21 @@
 
 ## 快速开始（一行命令）
 
-需要 Docker。它会建好 `~/freellmapi`、生成加密密钥、拉取镜像并启动容器：
+需要 Docker。它会建好 `~/myfreeapi`、生成加密密钥、拉取镜像并启动容器：
 
 ```bash
-curl -fsSL https://freellmapi.co/install.sh | bash
+curl -fsSL https://myfreeapi.co/install.sh | bash
 ```
 
-不放心直接管道给 bash？[脚本在这里](https://freellmapi.co/install.sh)。重复执行是安全的：你的 `.env`（以及加密密钥）会被保留，容器会更新到 `:latest`。可以用 `FREELLMAPI_DIR`、`PORT` 或 `HOST_BIND` 环境变量覆盖默认值。
+不放心直接管道给 bash？[脚本在这里](https://myfreeapi.co/install.sh)。重复执行是安全的：你的 `.env`（以及加密密钥）会被保留，容器会更新到 `:latest`。可以用 `MYFREEAPI_DIR`、`PORT` 或 `HOST_BIND` 环境变量覆盖默认值。
 
-在 Windows 上，最省事的方式是 **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** 里的桌面应用（已签名，因此智能应用控制会放行，并由 Store 负责更新），或者未签名的 **[Releases 里的 `.exe` 安装包](https://github.com/tashfeenahmed/freellmapi/releases/latest)**（见[下文](#桌面应用)）；上面的 Docker 步骤在 WSL 或任意 bash shell 里同样可用。
+在 Windows 上，最省事的方式是 **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** 里的桌面应用（已签名，因此智能应用控制会放行，并由 Store 负责更新），或者未签名的 **[Releases 里的 `.exe` 安装包](https://github.com/tashfeenahmed/myfreeapi/releases/latest)**（见[下文](#桌面应用)）；上面的 Docker 步骤在 WSL 或任意 bash shell 里同样可用。
 
 在 Android 上，参见实验性的 [Termux 安装指南](02-android-termux.md)。它使用 Node 内置的 SQLite 驱动，不需要 Android NDK。
 
 打开 http://localhost:3001 ，在 **密钥** 页添加你的提供方密钥，按喜好调整 **回退链** 的顺序，然后在 **密钥** 页顶部拿到你的统一 API 密钥。这个统一密钥就是你的 OpenAI SDK 要指向的东西。
 
-你的部署会自行从签名的目录源保持更新。当前的完整目录列在 [freellmapi.co/models](https://freellmapi.co/models.html)。
+你的部署会自行从签名的目录源保持更新。当前的完整目录列在 [myfreeapi.co/models](https://myfreeapi.co/models.html)。
 
 ## Docker Compose
 
@@ -41,8 +41,8 @@ curl -fsSL https://freellmapi.co/install.sh | bash
 
 *在 macOS / Linux 上（Bash）：*
 ```bash
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
+git clone https://github.com/tashfeenahmed/myfreeapi.git
+cd myfreeapi
 
 # 生成用于静态存储密钥的加密密钥
 ENCRYPTION_KEY="$(openssl rand -hex 32)"
@@ -53,8 +53,8 @@ docker compose up -d
 
 *在 Windows 上（PowerShell）：*
 ```powershell
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
+git clone https://github.com/tashfeenahmed/myfreeapi.git
+cd myfreeapi
 
 $Bytes = New-Object Byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($Bytes)
@@ -63,7 +63,7 @@ $ENCRYPTION_KEY = -join ($Bytes | ForEach-Object { "{0:x2}" -f $_ })
 docker compose up -d
 ```
 
-> **在 Docker 下创建第一个账户。** 使用这个 Compose 文件时，端口只发布在 `127.0.0.1` 上，所以本机的浏览器无需代码即可创建第一个账户。使用 `HOST_BIND=0.0.0.0`、直接 `docker run`，或前面有反向代理时，需要启动代码：在还没有任何仪表盘账户时，服务器每次启动都会在日志（`docker compose logs freellmapi`）里打印一个一次性代码：`First-run setup code: <代码>`。第一次提交后，注册表单会显示 **启动代码** 字段，在其中输入代码。早前安装的 `docker-compose.yml` 在更新之前仍会要求代码。[声明式启动配置](#声明式启动配置)中的 `admin` 条目可以直接创建账户，此时不会生成代码。
+> **在 Docker 下创建第一个账户。** 使用这个 Compose 文件时，端口只发布在 `127.0.0.1` 上，所以本机的浏览器无需代码即可创建第一个账户。使用 `HOST_BIND=0.0.0.0`、直接 `docker run`，或前面有反向代理时，需要启动代码：在还没有任何仪表盘账户时，服务器每次启动都会在日志（`docker compose logs myfreeapi`）里打印一个一次性代码：`First-run setup code: <代码>`。第一次提交后，注册表单会显示 **启动代码** 字段，在其中输入代码。早前安装的 `docker-compose.yml` 在更新之前仍会要求代码。[声明式启动配置](#声明式启动配置)中的 `admin` 条目可以直接创建账户，此时不会生成代码。
 
 > **想从另一台机器访问？** 默认情况下容器只发布在 `127.0.0.1` 上，所以从别的设备打开 `http://<服务器 IP>:3001` 是加载不出来的（页面会一直卡住）。想把它暴露到局域网，比如让树莓派在 `http://192.168.1.x:3001` 上可访问，就用 `HOST_BIND=0.0.0.0` 启动：
 >
@@ -75,13 +75,13 @@ docker compose up -d
 
 > **宿主机连得上提供方，容器里却连不上？** 容器有自己独立的网络栈，所以有两件在你机器上成立的事，到了容器里并不成立：
 >
-> - **`127.0.0.1` 在容器里指的是容器自己，不是你的机器。** 如果你是通过宿主机上的代理客户端（Clash、v2rayN、sing-box，或公司代理）访问提供方，请把 FreeLLMAPI 指向宿主机：`PROXY_URL=socks5h://host.docker.internal:7890`。仓库自带的 `docker-compose.yml` 已经把 `host.docker.internal` 映射到宿主网关，所以在 Linux 上的原生 Docker 里同样可用，不只是 Docker Desktop。另外代理本身也要允许来自 loopback 以外的连接（Clash 里是 `allow-lan: true`）。
+> - **`127.0.0.1` 在容器里指的是容器自己，不是你的机器。** 如果你是通过宿主机上的代理客户端（Clash、v2rayN、sing-box，或公司代理）访问提供方，请把 MyFreeAPI 指向宿主机：`PROXY_URL=socks5h://host.docker.internal:7890`。仓库自带的 `docker-compose.yml` 已经把 `host.docker.internal` 映射到宿主网关，所以在 Linux 上的原生 Docker 里同样可用，不只是 Docker Desktop。另外代理本身也要允许来自 loopback 以外的连接（Clash 里是 `allow-lan: true`）。
 > - **纯 IPv6 的宿主机需要在 Docker 里开启 IPv6。** 默认的 bridge 网络只有 IPv4，所以在没有 IPv4 出口的宿主机上，容器什么都连不上，连 DNS 也一样。在 `/etc/docker/daemon.json` 里加上 `"ipv6": true`、`"ip6tables": true` 和一个 `"fixed-cidr-v6"` 网段，然后重启 Docker。
 >
 > 想知道自己属于哪一种，直接问容器：
 >
 > ```bash
-> docker compose exec freellmapi node -e "fetch('https://generativelanguage.googleapis.com/').then(r=>console.log('ok',r.status)).catch(e=>console.log('fail',e.cause?.code||e.message))"
+> docker compose exec myfreeapi node -e "fetch('https://generativelanguage.googleapis.com/').then(r=>console.log('ok',r.status)).catch(e=>console.log('fail',e.cause?.code||e.message))"
 > ```
 
 ## 本地开发
@@ -90,8 +90,8 @@ docker compose up -d
 
 *在 macOS / Linux 上（Bash）：*
 ```bash
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
+git clone https://github.com/tashfeenahmed/myfreeapi.git
+cd myfreeapi
 npm install
 ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
@@ -100,8 +100,8 @@ npm run dev
 
 *在 Windows 上（PowerShell）：*
 ```powershell
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
+git clone https://github.com/tashfeenahmed/myfreeapi.git
+cd myfreeapi
 npm install
 $ENCRYPTION_KEY = node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 "ENCRYPTION_KEY=$ENCRYPTION_KEY`nPORT=3001" | Out-File -Encoding utf8 .env
@@ -129,7 +129,7 @@ ENCRYPTION_KEY=<旧密钥> npm run rotate-encryption-key -- --new-key "$NEW_KEY"
 
 `--old-key <hex>` 可以覆盖从 `ENCRYPTION_KEY` 读到的密钥，`--db <path>` 用来指向 `server/data` 以外的数据库。只有当每一个值都能解密时才会写入，所以旧密钥填错会以非零状态退出，数据库保持原样。
 
-之后把新密钥写进 `.env`（`ENCRYPTION_KEY=$NEW_KEY`）并重启。Docker 镜像里没有 `tsx`，也没有 TypeScript 源码，所以 `npm run rotate-encryption-key` 在那里不能用。请先停止容器（`docker compose stop freellmapi`），再在一次性容器中运行编译后的脚本，它从 `.env` 读取旧密钥并使用挂载的数据库：`docker compose run --rm freellmapi node server/dist/scripts/rotate-encryption-key.js --new-key "$NEW_KEY"`。然后用更新后的 `.env` 重启容器。轮换前请先备份数据库文件。
+之后把新密钥写进 `.env`（`ENCRYPTION_KEY=$NEW_KEY`）并重启。Docker 镜像里没有 `tsx`，也没有 TypeScript 源码，所以 `npm run rotate-encryption-key` 在那里不能用。请先停止容器（`docker compose stop myfreeapi`），再在一次性容器中运行编译后的脚本，它从 `.env` 读取旧密钥并使用挂载的数据库：`docker compose run --rm myfreeapi node server/dist/scripts/rotate-encryption-key.js --new-key "$NEW_KEY"`。然后用更新后的 `.env` 重启容器。轮换前请先备份数据库文件。
 
 请求分析数据默认保留 90 天或 100000 条请求记录，以先触发的那个上限为准。在 `.env` 里设置 `REQUEST_ANALYTICS_RETENTION_DAYS=0` 或 `REQUEST_ANALYTICS_MAX_ROWS=0` 可以分别关掉对应的保留上限。提供方额度历史（`provider_quota_observations`）默认保留 7 天或 50000 行；可用 `QUOTA_OBSERVATIONS_RETENTION_DAYS` 和 `QUOTA_OBSERVATIONS_MAX_ROWS` 调整。清理会释放数据库文件内部的页，但不会缩小文件本身；要回收磁盘空间，请在应用停止时运行 `VACUUM`。
 
@@ -146,12 +146,12 @@ node server/dist/index.js     # 服务和仪表盘都在 :3001 上提供
 
 ## 声明式启动配置
 
-为了让 Docker 或服务器安装可以重复复现，FreeLLMAPI 支持在每次启动时应用一份 JSON 配置。设置 `FREEAPI_CONFIG_PATH=/path/to/freellmapi.config.json`，或者把同样的 JSON 放进 `FREEAPI_CONFIG_JSON`。这份配置是幂等的：已存在的密钥、自定义提供方、模型改动、回退链条目和路由设置会被更新，而不是重复添加。
+为了让 Docker 或服务器安装可以重复复现，MyFreeAPI 支持在每次启动时应用一份 JSON 配置。设置 `FREEAPI_CONFIG_PATH=/path/to/myfreeapi.config.json`，或者把同样的 JSON 放进 `FREEAPI_CONFIG_JSON`。这份配置是幂等的：已存在的密钥、自定义提供方、模型改动、回退链条目和路由设置会被更新，而不是重复添加。
 
 ```json
 {
   "admin": { "email": "ops@example.com", "password": "change-me-min-8-chars" },
-  "license": "premium license key from freellmapi.co",
+  "license": "premium license key from myfreeapi.co",
   "keys": [
     { "platform": "groq", "key": "gsk_...", "label": "main" },
     { "platform": "google", "key": "AIza...", "enabled": true }
@@ -183,7 +183,7 @@ node server/dist/index.js     # 服务和仪表盘都在 :3001 上提供
 有两个可选的顶层字段用于首次运行时的初始化：
 
 - **`admin`** 创建第一个仪表盘账户，但仅限于尚无任何账户时——已被认领的安装会忽略该条目并给出警告，因此这份配置永远无法接管它。由于配置在 HTTP 监听器启动之前应用，`admin` 条目还会彻底关闭未鉴权的首次运行设置窗口：不会生成启动代码，`POST /api/auth/setup` 从第一个请求起就返回 409。
-- **`license`** 是来自 freellmapi.co 的 Premium 密钥。它在存储之前会先经许可证服务校验——与仪表盘 Premium 页面的约定相同——随后立即开始一次实时档位的目录同步。激活在后台运行，因此许可证服务不可达时绝不会拖慢启动；已存储的密钥与配置中的相同时，会在任何网络调用之前直接短路；密钥有变化时则重新激活（轮换）。
+- **`license`** 是来自 myfreeapi.co 的 Premium 密钥。它在存储之前会先经许可证服务校验——与仪表盘 Premium 页面的约定相同——随后立即开始一次实时档位的目录同步。激活在后台运行，因此许可证服务不可达时绝不会拖慢启动；已存储的密钥与配置中的相同时，会在任何网络调用之前直接短路；密钥有变化时则重新激活（轮换）。
 
 这份配置里含有明文机密（提供方密钥、管理员密码、许可证密钥），所以要像对待 `ENCRYPTION_KEY` 一样保护这个文件或环境变量的值。
 
@@ -201,10 +201,10 @@ node server/dist/index.js     # 服务和仪表盘都在 :3001 上提供
 
 ## Docker 镜像与运维
 
-FreeLLMAPI 发布一个生产镜像，里面包含 Express 服务和构建好的 React 仪表盘：
+MyFreeAPI 发布一个生产镜像，里面包含 Express 服务和构建好的 React 仪表盘：
 
 ```bash
-docker pull ghcr.io/tashfeenahmed/freellmapi:latest   # 也可以固定到某个版本，例如 :v1.2.3
+docker pull ghcr.io/tashfeenahmed/myfreeapi:latest   # 也可以固定到某个版本，例如 :v1.2.3
 ```
 
 镜像是多架构的（`linux/amd64` 和 `linux/arm64`，所以树莓派上也能跑）。发布的标签有：`latest`（最新发布版本）、`main`（默认分支）、`v*.*.*`（git 发布标签）和 `sha-<commit>`。
@@ -213,7 +213,7 @@ docker pull ghcr.io/tashfeenahmed/freellmapi:latest   # 也可以固定到某个
 
 ```bash
 docker compose up -d
-docker compose logs -f freellmapi
+docker compose logs -f myfreeapi
 ```
 
 **更新：** 运行 `docker compose pull && docker compose up -d`（数据卷和 `.env` 会保留）。如果想直接在仪表盘里更新，请在 `.env` 中设置 `WATCHTOWER_TOKEN`（例如 `openssl rand -hex 32`），并用可选的 profile 启动：
@@ -222,26 +222,26 @@ docker compose logs -f freellmapi
 docker compose --profile autoupdate up -d
 ```
 
-之后在 **⋯ → 检查更新** 中，有新版本时会出现 **立即更新**：一个 [Watchtower](https://github.com/nicholas-fedor/watchtower) 辅助容器会拉取镜像并重建 `freellmapi` 容器，仪表盘在服务恢复后自动重新加载。Watchtower 只开启受令牌保护的更新接口，不会定时更新，不对外暴露端口，也只处理 `freellmapi` 容器；但它需要挂载 Docker socket，这相当于宿主机的 root 权限，所以除非你主动启动该 profile，否则它不会运行。
+之后在 **⋯ → 检查更新** 中，有新版本时会出现 **立即更新**：一个 [Watchtower](https://github.com/nicholas-fedor/watchtower) 辅助容器会拉取镜像并重建 `myfreeapi` 容器，仪表盘在服务恢复后自动重新加载。Watchtower 只开启受令牌保护的更新接口，不会定时更新，不对外暴露端口，也只处理 `myfreeapi` 容器；但它需要挂载 Docker socket，这相当于宿主机的 root 权限，所以除非你主动启动该 profile，否则它不会运行。
 
 容器端口默认绑定在 `127.0.0.1`（仅本机）。想从网络里的另一台机器访问仪表盘或 API，用 `HOST_BIND=0.0.0.0 docker compose up -d` 把它发布到所有网卡上。只在可信的局域网里这么做，因为这个代理是单用户的。
 
 用局域网地址走纯 HTTP 是可以直接工作的：那些只对 HTTPS 生效的安全响应头（`upgrade-insecure-requests`、`Cross-Origin-Opener-Policy`、`Origin-Agent-Cluster`）只有在请求确实经由 TLS 到达时才会发出，或者是在 loopback 上，因为浏览器本来就把 loopback 当作安全上下文。放在 HTTPS 反向代理后面时它们会自动恢复，只要代理转发了 `X-Forwarded-Proto`。如果你的部署有特殊需要，`CSP_UPGRADE_INSECURE_REQUESTS=true|false` 可以强制开关那条升级指令。
 
-SQLite 数据存放在 `freellmapi-data` 卷的 `/app/server/data` 下。升级时请保持 `.env` 里的 `ENCRYPTION_KEY` 和这个卷不变，因为提供方密钥是加密存储的。如果你的宿主机只持久化某个特定目录，可以设置 `FREEAPI_DB_PATH=/that/path/freellmapi.db`。
+SQLite 数据存放在 `myfreeapi-data` 卷的 `/app/server/data` 下。升级时请保持 `.env` 里的 `ENCRYPTION_KEY` 和这个卷不变，因为提供方密钥是加密存储的。如果你的宿主机只持久化某个特定目录，可以设置 `FREEAPI_DB_PATH=/that/path/myfreeapi.db`。
 
 在磁盘不持久的宿主机上，配置一个加密备份目标：
 
 ```env
-FREEAPI_DB_BACKUP_PATH=/app/server/data/freellmapi.db.backup
+FREEAPI_DB_BACKUP_PATH=/app/server/data/myfreeapi.db.backup
 # 或者：
-FREEAPI_DB_BACKUP_URL=https://example.com/freellmapi.db.backup
+FREEAPI_DB_BACKUP_URL=https://example.com/myfreeapi.db.backup
 FREEAPI_DB_BACKUP_TOKEN=optional-bearer-token
 FREEAPI_DB_BACKUP_KEY=64-char-hex-backup-key
 FREEAPI_DB_BACKUP_INTERVAL_MS=300000
 ```
 
-启动时如果数据库文件不存在，FreeLLMAPI 会先恢复备份，再执行迁移。服务运行期间，它会定期上传一份新的加密备份。如果没有设置 `FREEAPI_DB_BACKUP_KEY`，备份信封也会使用 `ENCRYPTION_KEY`。
+启动时如果数据库文件不存在，MyFreeAPI 会先恢复备份，再执行迁移。服务运行期间，它会定期上传一份新的加密备份。如果没有设置 `FREEAPI_DB_BACKUP_KEY`，备份信封也会使用 `ENCRYPTION_KEY`。
 
 更多 Docker 运维内容和示例在 [docker/README.md](../../../docker/README.md)。
 
@@ -249,9 +249,9 @@ FREEAPI_DB_BACKUP_INTERVAL_MS=300000
 
 [`desktop/`](../../../desktop) 里有一个原生的菜单栏应用：整个路由器加仪表盘就在你的托盘里本地运行，还有一个玻璃质感的悬浮窗显示实时请求统计。
 
-![FreeLLMAPI 桌面应用](../../../repo-assets/desktop.png)
+![MyFreeAPI 桌面应用](../../../repo-assets/desktop.png)
 
-在 Windows 上可以 **[从 Microsoft Store 获取](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**，或者 **[从 Releases 下载](https://github.com/tashfeenahmed/freellmapi/releases/latest)** —— macOS 的 `.dmg`、Windows 的 `FreeLLMAPI-Setup-<version>.exe` 安装包和便携版 `FreeLLMAPI-<version>-win.zip` 由 [`desktop-release`](../../../.github/workflows/desktop-release.yml) 工作流在每个版本发布时构建并附带。如果 Store 装不上，就用 `.exe` 或 `.zip`（解压后运行 `FreeLLMAPI.exe`）；两者都没有签名，所以 Windows SmartScreen 或 Defender 可能会警告。运行或恢复下载的文件之前，请参见 [Windows 安全警告与下载校验](04-windows-warnings.md) 校验 SHA-256 哈希。你也可以花几分钟从本仓库自己构建：
+在 Windows 上可以 **[从 Microsoft Store 获取](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**，或者 **[从 Releases 下载](https://github.com/tashfeenahmed/myfreeapi/releases/latest)** —— macOS 的 `.dmg`、Windows 的 `MyFreeAPI-Setup-<version>.exe` 安装包和便携版 `MyFreeAPI-<version>-win.zip` 由 [`desktop-release`](../../../.github/workflows/desktop-release.yml) 工作流在每个版本发布时构建并附带。如果 Store 装不上，就用 `.exe` 或 `.zip`（解压后运行 `MyFreeAPI.exe`）；两者都没有签名，所以 Windows SmartScreen 或 Defender 可能会警告。运行或恢复下载的文件之前，请参见 [Windows 安全警告与下载校验](04-windows-warnings.md) 校验 SHA-256 哈希。你也可以花几分钟从本仓库自己构建：
 
 **Mac 下载：** Apple Silicon 请选择 `arm64`，Intel 请选择 `x64`。两者都要求 macOS 12 Monterey 或更高版本，并提供 DMG 和 ZIP 下载。
 
@@ -262,9 +262,9 @@ FREEAPI_DB_BACKUP_INTERVAL_MS=300000
 ```bash
 npm install
 npm install --prefix desktop  # 安装桌面端依赖
-npm run desktop:dist          # macOS  → desktop/dist-electron/FreeLLMAPI-…-macos-arm64.dmg
-npm run desktop:dist:mac:x64  # Intel Mac → desktop/dist-electron/FreeLLMAPI-…-macos-x64.dmg
-npm run desktop:dist:win      # Windows → "desktop/dist-electron/FreeLLMAPI-Setup-….exe"
+npm run desktop:dist          # macOS  → desktop/dist-electron/MyFreeAPI-…-macos-arm64.dmg
+npm run desktop:dist:mac:x64  # Intel Mac → desktop/dist-electron/MyFreeAPI-…-macos-x64.dmg
+npm run desktop:dist:win      # Windows → "desktop/dist-electron/MyFreeAPI-Setup-….exe"
 ```
 
 > 本地构建出来的应用没有签名，所以 Windows SmartScreen 首次运行时可能会警告（点「更多信息」→「仍要运行」）；macOS 构建则不会触发 Gatekeeper 提示。
@@ -274,7 +274,7 @@ npm run desktop:dist:win      # Windows → "desktop/dist-electron/FreeLLMAPI-Se
 
 桌面应用 **不需要设置用户名或密码**。服务器版会用邮箱加密码的账号把仪表盘挡在登录后面，而桌面版不同：它用一个隐藏的本地账号自动登录仪表盘，所以你永远不会被要求输入凭据，也不需要有一个。
 
-你唯一需要的凭据是那把 **统一 API 密钥**，也就是你的 OpenAI/Anthropic 客户端要指向的 `freellmapi-…` 令牌。可以从这两个地方拿到：
+你唯一需要的凭据是那把 **统一 API 密钥**，也就是你的 OpenAI/Anthropic 客户端要指向的 `myfreeapi-…` 令牌。可以从这两个地方拿到：
 
 - 托盘悬浮窗：点击托盘图标，然后点 **复制密钥**；或者
 - 仪表盘 **密钥** 页的顶部（托盘 → **打开仪表盘**）。
@@ -285,9 +285,9 @@ npm run desktop:dist:win      # Windows → "desktop/dist-electron/FreeLLMAPI-Se
 
 | 操作系统 | 位置 |
 |----|----------|
-| Windows | `%APPDATA%\FreeLLMAPI\`（例如 `C:\Users\<你>\AppData\Roaming\FreeLLMAPI\`） |
-| macOS | `~/Library/Application Support/FreeLLMAPI/` |
-| Linux | `~/.config/FreeLLMAPI/` |
+| Windows | `%APPDATA%\MyFreeAPI\`（例如 `C:\Users\<你>\AppData\Roaming\MyFreeAPI\`） |
+| macOS | `~/Library/Application Support/MyFreeAPI/` |
+| Linux | `~/.config/MyFreeAPI/` |
 
 这个文件夹里有 `freeapi.db`（全部密钥、模型和设置，加密存储）、`config.json`（窗口、主题、端口、局域网偏好）和 `logs/freeapi.log`（如果应用有终端，本该打印到终端里的内容）。搬迁安装时复制前两个即可。对于服务器（非桌面）部署，对应的状态是 `.env` 文件和位于 `server/data/freeapi.db`（或者 `FREEAPI_DB_PATH` 指向的位置）的 SQLite 数据库。
 
@@ -315,13 +315,13 @@ npm run desktop:dist:win      # Windows → "desktop/dist-electron/FreeLLMAPI-Se
 
 | 安装方式 | 日志去向 |
 |----------------|--------------------|
-| Docker Compose | `docker compose logs -f freellmapi` |
+| Docker Compose | `docker compose logs -f myfreeapi` |
 | 纯 Docker | `docker logs -f <container>`（用 `docker ps` 查看名称） |
-| 一行命令安装 | `cd ~/freellmapi && docker compose logs -f freellmapi` |
+| 一行命令安装 | `cd ~/myfreeapi && docker compose logs -f myfreeapi` |
 | `npm run dev` / `node server/dist/index.js` | 运行服务器的那个终端 |
 | 桌面应用 | `<数据目录>/logs/freeapi.log`——托盘图标 → 右键 → **打开日志文件夹** |
 
-桌面应用没有附带终端，所以它还会把打印的所有内容同时写进一个文件：[上文](#凭据与数据存放位置)列出的数据目录下 `logs` 文件夹里的 `freeapi.log`，例如 macOS 上的 `~/Library/Application Support/FreeLLMAPI/logs/freeapi.log`。它保留当前文件加一个轮转出来的 `freeapi.log.1`，每个 1 MB。用任意文本编辑器打开即可；上面的重置验证码也会出现在里面。
+桌面应用没有附带终端，所以它还会把打印的所有内容同时写进一个文件：[上文](#凭据与数据存放位置)列出的数据目录下 `logs` 文件夹里的 `freeapi.log`，例如 macOS 上的 `~/Library/Application Support/MyFreeAPI/logs/freeapi.log`。它保留当前文件加一个轮转出来的 `freeapi.log.1`，每个 1 MB。用任意文本编辑器打开即可；上面的重置验证码也会出现在里面。
 
 ### 如何卸载？
 
@@ -329,22 +329,22 @@ npm run desktop:dist:win      # Windows → "desktop/dist-electron/FreeLLMAPI-Se
 
 **桌面应用**
 
-1. 从托盘菜单退出（**退出 FreeLLMAPI**）。如果你在悬浮窗里打开过 *登录时启动*，请先把它关掉，以免留下失效的登录项。
+1. 从托盘菜单退出（**退出 MyFreeAPI**）。如果你在悬浮窗里打开过 *登录时启动*，请先把它关掉，以免留下失效的登录项。
 2. 移除应用：
-   - **macOS**——把 `FreeLLMAPI.app` 从 `/Applications` 拖到废纸篓。
-   - **Windows**——*设置 → 应用 → 已安装的应用 → FreeLLMAPI → 卸载*。
-   - **Linux**——删除 AppImage；`.deb` 用 `sudo apt remove freellmapi`，`.rpm` 用 `sudo dnf remove freellmapi`。
+   - **macOS**——把 `MyFreeAPI.app` 从 `/Applications` 拖到废纸篓。
+   - **Windows**——*设置 → 应用 → 已安装的应用 → MyFreeAPI → 卸载*。
+   - **Linux**——删除 AppImage；`.deb` 用 `sudo apt remove myfreeapi`，`.rpm` 用 `sudo dnf remove myfreeapi`。
 3. 删除数据目录，彻底移除你的密钥、设置和日志：
-   - **Windows**——`%APPDATA%\FreeLLMAPI\`
-   - **macOS**——`~/Library/Application Support/FreeLLMAPI/`
-   - **Linux**——`~/.config/FreeLLMAPI/`
+   - **Windows**——`%APPDATA%\MyFreeAPI\`
+   - **macOS**——`~/Library/Application Support/MyFreeAPI/`
+   - **Linux**——`~/.config/MyFreeAPI/`
 
 **Docker**
 
 ```bash
-docker compose down -v            # -v 会一并删除 freellmapi-data 卷
-docker image rm ghcr.io/tashfeenahmed/freellmapi:latest
-rm -rf ~/freellmapi               # 一行命令安装的目录：.env + compose 文件
+docker compose down -v            # -v 会一并删除 myfreeapi-data 卷
+docker image rm ghcr.io/tashfeenahmed/myfreeapi:latest
+rm -rf ~/myfreeapi               # 一行命令安装的目录：.env + compose 文件
 ```
 
 如果想保留数据库以便日后重装，就去掉 `-v`。

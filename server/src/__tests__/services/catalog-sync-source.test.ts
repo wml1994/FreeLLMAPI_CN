@@ -17,7 +17,7 @@ type AnyCatalog = Parameters<typeof applyCatalog>[1];
 
 function baseModel(over: Partial<AnyCatalog['models'][number]> = {}): AnyCatalog['models'][number] {
   return {
-    platform: 'groq',
+    platform: 'qiniu',
     modelId: 'test-model',
     displayName: 'Test Model',
     intelligenceRank: 10,
@@ -122,7 +122,7 @@ describe('models.source provenance', () => {
     const models = existingAsCatalogModels();
     models.push(baseModel({ modelId: 'provenance-new-model' }));
     applyCatalog(getDb(), catalogOf(models));
-    expect(modelRow('groq', 'provenance-new-model')?.source).toBe('catalog');
+    expect(modelRow('qiniu', 'provenance-new-model')?.source).toBe('catalog');
   });
 
   it('declarative config stamps source=user on models it creates', () => {
@@ -134,19 +134,19 @@ describe('models.source provenance', () => {
         models: ['prov-local-chat'],
       }],
       models: [{
-        platform: 'groq',
+        platform: 'qiniu',
         modelId: 'prov-declarative-model',
         displayName: 'Declared By Hand',
         sizeLabel: 'Large', // deliberately NOT the 'User' convention
       }],
     });
     expect(modelRow('custom', 'prov-local-chat')?.source).toBe('user');
-    expect(modelRow('groq', 'prov-declarative-model')?.source).toBe('user');
+    expect(modelRow('qiniu', 'prov-declarative-model')?.source).toBe('user');
   });
 
   it('declarative patch of an existing catalog model keeps it catalog-owned', () => {
     const target = getDb()
-      .prepare("SELECT platform, model_id FROM models WHERE source = 'catalog' AND platform = 'groq' ORDER BY id LIMIT 1")
+      .prepare("SELECT platform, model_id FROM models WHERE source = 'catalog' AND platform = 'qiniu' ORDER BY id LIMIT 1")
       .get() as { platform: string; model_id: string };
     applyDeclarativeConfig({
       models: [{ platform: target.platform, modelId: target.model_id, displayName: 'Patched Name' }],
@@ -180,11 +180,11 @@ describe('models.source provenance', () => {
     const models = existingAsCatalogModels().filter((m) => m.modelId !== 'provenance-new-model');
     const counts = applyCatalog(getDb(), catalogOf(models));
 
-    expect(modelRow('groq', 'provenance-new-model')).toBeUndefined();
+    expect(modelRow('qiniu', 'provenance-new-model')).toBeUndefined();
     expect(counts.removed).toBeGreaterThanOrEqual(1);
     // The declaratively-added native-platform model survives even though its
     // size_label ('Large') would have failed the old heuristic guard.
-    expect(modelRow('groq', 'prov-declarative-model')?.source).toBe('user');
+    expect(modelRow('qiniu', 'prov-declarative-model')?.source).toBe('user');
     expect(modelRow('custom', 'prov-local-chat')?.source).toBe('user');
     expect(modelRow('custom', 'prov-endpoint-model')?.source).toBe('user');
   });
@@ -196,7 +196,7 @@ describe('models.source provenance', () => {
     applyCatalog(getDb(), catalogOf(models));
 
     const row = getDb()
-      .prepare("SELECT display_name, context_window, source FROM models WHERE platform = 'groq' AND model_id = 'prov-declarative-model'")
+      .prepare("SELECT display_name, context_window, source FROM models WHERE platform = 'qiniu' AND model_id = 'prov-declarative-model'")
       .get() as { display_name: string; context_window: number | null; source: string };
     expect(row.source).toBe('user');
     expect(row.display_name).toBe('Declared By Hand');
@@ -204,6 +204,6 @@ describe('models.source provenance', () => {
 
     // And when the colliding entry leaves the catalog again, the user row stays.
     applyCatalog(getDb(), catalogOf(existingAsCatalogModels()));
-    expect(modelRow('groq', 'prov-declarative-model')?.source).toBe('user');
+    expect(modelRow('qiniu', 'prov-declarative-model')?.source).toBe('user');
   });
 });

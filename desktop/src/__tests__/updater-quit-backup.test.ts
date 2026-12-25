@@ -24,7 +24,7 @@ const { events, appEvents, autoUpdater } = vi.hoisted(() => {
 vi.mock('electron', () => ({
   app: {
     getVersion: () => '0.0.0',
-    getName: () => 'FreeLLMAPI',
+    getName: () => 'MyFreeAPI',
     isReady: () => true,
     on: vi.fn((name: string, fn: (...args: unknown[]) => void) => { appEvents.set(name, fn); }),
     whenReady: vi.fn(() => Promise.resolve()),

@@ -57,328 +57,78 @@ export interface ImportSelectedResponse {
 // SambaNova was dropped in V23 (free tier permanently retired — 402
 // "payment method required" once the one-time $5 trial credit lapses).
 export type Platform =
-  | 'google'
-  | 'groq'
-  | 'cerebras'
-  // Sail Research — native Responses API provider. $5 in free credits refreshes
-  // monthly when a payment method is attached; usage beyond the grant is
-  // pay-as-you-go. Background polling is required for its flex-only models.
-  | 'sail'
-  // Responses-only gateway; a shared monthly free allowance, not per model.
-  | 'aclide'
-  // OpenAI-compatible chat and embeddings; one shared $1 monthly allowance.
-  | 'speka'
-  // Named free chat/image routes share one renewable daily account allowance.
-  | 'kenari'
-  | 'kiosapi'
-  // Decision-only JEV adapter; promotional availability is catalog-managed.
-  | 'beatapi'
-  // Free-category chat and decisions share one weighted daily allowance.
-  | 'apinex'
-  // OpenAI-compatible gateway; free models share a 30-calls/5-hour account
-  // allowance on top of a site-wide pool (issue #1460).
-  | 'onomeo'
-  // OpenAI-compatible gateway; the free tier is one account-wide monthly
-  // token allowance (30M, resets monthly; issue #1649).
-  | 'iteracompute'
-  // Ongoing free research API for chat and speech recognition; catalog only.
-  | 'typhoon'
-  // Permanent free chat aliases, shared fair-use quota; signed catalog only.
-  | 'plugsky'
-  // Catalog-only free chat gateways; shared monthly/daily account allowances.
-  | 'inferbase'
-  | 'simplellm'
-  // Selected zero-priced routes have daily/rolling quotas without a top-up;
-  // signed catalog only. The public roster also includes paid/promotional IDs.
-  | 'llmtr'
-  // Catalog-managed free routes: monthly request quota / ongoing $0 models.
-  | 'gizmo'
-  | 'blockrun'
-  // Hosted vision API: $5/workspace in recurring monthly credits, shared
-  // across models. Signed catalog only; no bundled model seeds.
-  | 'moondream'
-  | 'jamai'
-  // One shared renewable monthly credit allowance; signed catalog only.
-  | 'nabh'
-  // Zro by MoonMath.ai: selected chat routes share daily free usage. The
-  // allowance is not monthly cash credit; model rows are hosted-catalog only.
-  | 'zro'
-  // Daily-free video route; signed catalog only.
-  | 'novai'
-  | 'apify'
-  | 'hfspaces'
-  | 'varosity'
-  // Native TTS and transcription; one shared renewable monthly credit grant.
-  | 'speechflow'
-  | 'cloudinary'
-  | 'nyckel'
-  | 'sttai'
-  | 'meldport'
-  | '60db'
-  | 'rime'
-  // Native speech: shared monthly credits, non-commercial Free output.
-  | 'typecast'
-  | 'cartesia'
-  // OpenAI-compatible gateway; one shared daily free allowance.
-  | 'silvr'
-  // Local personal BYOK TTS; shared monthly characters, watermarked Free audio.
-  | 'freetts'
-  | 'replicavox'
-  // Research API; chat and embeddings share a daily quota. Requests are logged.
-  | 'freeinference'
-  | 'meganova'
-  | 'voidai'
-  | 'munito'
-  | 'kado'
-  // Personal BYOK client; shared monthly account allowance, Telegram verification.
-  | 'freemodel'
-  // Hosted gateways; model rows are delivered by the signed catalog only.
-  // ElectronHub renews weekly credits; Experiential renews monthly credits.
-  | 'electronhub'
-  | 'experiential'
-  // Catalog-managed gateways: monthly shared credits vs daily free-model quota.
-  | 'router9'
-  | 'septor'
-  | 'clod'
-  | 'speechify'
-  // Self-hosted TTS: shared 30K tokens/day and 1K API requests/month, no card.
-  // Model rows arrive only through the signed, freshness-gated catalog.
-  | 'freeai'
-  | 'roboflow'
-  | 'blaze'
-  // Lucidity Composite, Api.Airforce and DreamPrompting expose daily free
-  // allowances; Waterfall and Logfare publish community / fair-use tiers.
-  | 'lucidity'
-  | 'airforce'
-  | 'dreamprompting'
-  | 'waterfall'
-  | 'logfare'
-  // B.AI — OpenAI-compatible gateway. Its catalog row is a live-tested,
-  // limited-time 0-credit promotion, not a recurring free allowance.
-  | 'bai'
-  // AnyAPI — OpenAI-compatible gateway. Free tier is $0/no card/recurring but
-  // capped at 100K tokens/day over "free and basic" models only; no RPM/RPD is
-  // published. Catalog rows live in the hosted catalog (premium now, free after
-  // 30 days).
-  | 'anyapi'
-  // PowerTokens — OpenAI-compatible gateway (api.powertokens.ai). Free model
-  // glm-4.7-flash ($0 / 1M in+out, 0 Credits). RPM/RPD unpublished. Hosted
-  // catalog only (no migration seed), same as the anyapi/bai gateways.
-  | 'powertokens'
-  // cheapllm.shop - OpenAI-compatible host for one model, DeepSeek V4.1 Flash
-  // 1017. Free with no rate limit during its beta; afterwards a permanent free
-  // tier of at least 5,000 input + 1,000 output tokens per hour per account.
-  // Email sign-up, no card. Hosted catalog only (no migration seed).
-  | 'cheapllm'
-  // LLM.kiwi - OpenAI-compatible. Ongoing free plan, no card: `auto` and
-  // `hrllm` only (other models answer 403 pro_model_access_denied). 20
-  // requests/minute per account from its x-ratelimit headers, 2026-11-23.
-  // Hosted catalog only.
-  | 'llmkiwi'
-  // TokenReply - OpenAI-compatible relay. A changing set of free models next to
-  // paid ones in one roster; only live-verified free ids go in the hosted
-  // catalog. Some free ids need a linked Discord account. 2026-11-23.
-  | 'tokenreply'
-  | 'puter'
-  // AMD Radeon Cloud TokenFactory — OpenAI-compatible shared inference. Its
-  // rotating public-model roster is free without consuming instance credits,
-  // with recurring account-level allowance and request/concurrency controls.
-  | 'radeon'
-  | 'nvidia'
-  | 'mistral'
-  | 'sambanova'
-  | 'openrouter'
-  | 'cohere'
-  // Web search APIs (#1174), not chat providers. Their keys serve POST
-  // /v1/search (and the agents' web_search tools) through the catalog's
-  // searchEngines registry; chat calls to them are rejected. See
-  // SEARCH_PLATFORMS below.
-  | 'tavily'
-  | 'exa'
-  | 'firecrawl'
-  | 'linkup'
-  | 'parallel'
-  | 'serpsearch'
-  | 'keenable'
-  | 'halx'
-  | 'aisense'
-  | 'classifierdev'
-  | 'tanod'
-  | 'nutrient'
-  | 'brave'
-  | 'outcrawl'
-  | 'tinyfish'
-  | 'cloudflare'
+  // Zhipu (Z.ai / bigmodel.cn, 智谱) — OpenAI-compatible. ZhipuProvider adds
+  // console autodetect: the domestic open.bigmodel.cn host is the default, and
+  // a key it rejects is re-probed against the global api.z.ai host.
   | 'zhipu'
-  | 'ollama'
-  | 'kilo'
-  | 'pollinations'
-  | 'llm7'
-  | 'huggingface'
-  // OpenCode Zen — OpenAI-compatible gateway. Free promotional models require a
-  // free (no-card) account key from opencode.ai/auth; see migrateModelsV18.
-  | 'opencode'
-  // OVHcloud AI Endpoints — OpenAI-compatible, keyless anonymous tier
-  // (2 req/min per IP per model); see migrateModelsV26.
-  | 'ovh'
-  // Agnes AI (Sapiens AI) — OpenAI-compatible (LiteLLM + vLLM backend). Serves
-  // its own proprietary Agnes models; the free key comes from
-  // platform.agnes-ai.com (no card).
-  | 'agnes'
-  // Reka — OpenAI-compatible. Native multimodal models (reka-edge takes
-  // image/video). New accounts need prepaid credits (#1202); key from
-  // platform.reka.ai.
-  | 'reka'
-  // SiliconFlow — OpenAI-compatible. Registered for its FREE generative-media
-  // models (FLUX.1-schnell image, CosyVoice2 TTS) routed via services/media.ts;
-  // chat is supported too. Key from siliconflow.com (no card).
-  | 'siliconflow'
-  // Routeway — OpenAI-compatible aggregator. Free ':free' models ($0) on a
-  // rate-limited pool (~5 rpm observed); requires a browser User-Agent (CF
-  // blocks others). Key from routeway.ai (no card).
-  | 'routeway'
-  // BazaarLink — OpenAI-compatible aggregator. Free 'auto:free' route picks an
-  // available zero-cost model. Key from bazaarlink.ai (no card).
-  | 'bazaarlink'
-  // AINative Studio — OpenAI-compatible aggregator. Paid plans only (#2019);
-  // no free allocation to advertise. Key from ainative.studio.
-  | 'ainative'
-  // Aion Labs — OpenAI-compatible aggregator with a no-card free API key.
-  // Catalog rows live in the Oracle catalog (premium now, free after 30 days).
-  | 'aion'
-  // Requesty — OpenAI-compatible router with no-card free models/credits.
-  // Catalog rows live in the Oracle catalog (premium now, free after 30 days).
-  | 'requesty'
-  // NavyAI — OpenAI-compatible unified API. Free plan is 150K tokens/day and
-  // 20 RPM; catalog rows live in the Oracle catalog (premium now, free after 30 days).
-  | 'navy'
-  // NaraRouter — OpenAI-compatible aggregator. Free account key from
-  // router.bynara.id after Telegram channel/link verification; free-plan routes
-  // reset daily and are catalog-managed (premium now, free after 30 days).
-  | 'nara'
-  // SEA-LION (AI Singapore) — OpenAI-compatible first-party API. Free key
-  // (Google sign-in, no card, no region wall) at 10 RPM; catalog rows live in
-  // the Oracle catalog (premium now, free after 30 days).
-  | 'sealion'
-  // OrcaRouter — OpenAI-compatible aggregator (api.orcarouter.ai/v1). Free key
-  // from orcarouter.ai (no card); recurring rate-limited free aliases at $0
-  // (never fall back to paid). Catalog rows live in the Oracle catalog
-  // (premium now, free after the 30-day model-age gate).
-  | 'orcarouter'
-  // UnoRouter (unorouter.com) — OpenAI-compatible aggregator. The web app is a
-  // Next.js site at unorouter.com; the API lives at api.unorouter.com/v1. Free
-  // key from unorouter.com (no card); free models carry a `:free` suffix and a
-  // per-minute rate limit (429 on cap, e.g. "1 request(s) every 1 min").
-  // Live-probed 2026-08-23: /v1/models is public without a key but 401s on a
-  // wrong key, and /v1/chat/completions 401s without a key, so default key
-  // validation works. Catalog rows live in the hosted catalog (premium now,
-  // free after the 30-day model-age gate).
-  | 'unorouter'
-  // xKiro (xkiro.com) — OpenAI-compatible gateway at api.xkiro.com/v1. Free key
-  // from xkiro.com (no card); free plan is 5M tokens/day on its free models,
-  // paid models 403 on a free key.
-  // /v1/models is public (200 with no key), so key validation must probe
-  // /v1/usage, which 401s on a missing/invalid ClientApiKey. Catalog rows live
-  // in the hosted catalog (premium now, free after the 30-day model-age gate).
-  | 'xkiro'
   // ModelScope (魔搭社区, Alibaba) — OpenAI-compatible inference API
-  // (api-inference.modelscope.cn/v1). Free tier moved to magic-grain (魔粒)
-  // metering in 2026-08: ~250 魔粒/day account-wide at ~2 魔粒 per request
-  // (observed 2026-08-14) ≈ 125 requests/day, but calls only work after the
-  // ModelScope account is bound to an Alibaba Cloud CHINA-site (cn) account
-  // with Chinese real-name verification — tokens mint without binding, then
-  // every call 401s. Catalog rows land after community testing confirms
-  // per-model behavior (#581).
+  // (api-inference.modelscope.cn/v1). Calls only work after the ModelScope
+  // account is bound to an Alibaba Cloud CHINA-site (cn) account with Chinese
+  // real-name verification. See providers/modelscope.ts and #581.
   | 'modelscope'
+  // SiliconFlow (硅基流动) — OpenAI-compatible (api.siliconflow.com/v1).
+  // Chinese company, international host; registered for its FREE
+  // generative-media models routed via services/media.ts; chat supported too.
+  | 'siliconflow'
+  // SiliconFlow China site (硅基流动中国站) — OpenAI-compatible
+  // (https://api.siliconflow.cn/v1). Separate account/key namespace from the
+  // international 'siliconflow' platform above.
+  | 'siliconflowcn'
   // ── Chinese domestic providers (#922/#923/#924) ────────────────────────────
-  // All four need Chinese real-name verification (实名认证) on the cloud account
-  // before a key will serve traffic, the same wall ModelScope hits above.
-  // LongCat is the exception worth knowing: its platform accepts an email
-  // signup from outside mainland China.
+  // All of these need Chinese real-name verification (实名认证) on the cloud
+  // account before a key will serve traffic. LongCat is the exception worth
+  // knowing: its platform accepts an email signup from outside mainland China.
   //
   // Baidu Qianfan (百度千帆) — OpenAI-compatible (https://qianfan.baidubce.com/v2).
   // The ERNIE-Speed / ERNIE-Lite / ERNIE-Tiny series are free indefinitely via
-  // pay-as-you-go billing rather than a token pool, so the ceiling is rate
-  // limits, not a balance. Baidu calls the arrangement "long-term". Real-name
-  // auth (individual or enterprise) required.
+  // pay-as-you-go billing rather than a token pool.
   | 'qianfan'
   // Volcengine Ark (火山方舟, ByteDance) — OpenAI-compatible
   // (https://ark.cn-beijing.volces.com/api/v3). Individual developers get a
-  // RECURRING daily per-model free reward quota (raised from 500K to 2M
-  // tokens/day/model), on top of a one-time 500K new-user grant. The strongest
-  // recurring free tier of the four.
+  // RECURRING daily per-model free reward quota (2M tokens/day/model).
   | 'volcengine'
   // LongCat (Meituan / 美团) — OpenAI-compatible
-  // (https://api.longcat.chat/openai/v1); also exposes an Anthropic-compatible
-  // surface at /anthropic. Free tier is daily; the figure quoted at platform
-  // launch was 100K tokens/day. Meituan has ANNOUNCED a 50M tokens/day
-  // Flash-Lite free tier but it was described as a future plan, so it is not
-  // treated as live here.
+  // (https://api.longcat.chat/openai/v1). Free tier is daily.
   | 'longcat'
   // iFlytek Spark (讯飞星火) — OpenAI-compatible
-  // (https://spark-api-open.xf-yun.com/v1), Bearer auth using the console's
-  // APIPassword (not the APIKey/APISecret pair the older WebSocket API used).
-  // The Lite model (model id `lite`) is documented as free to call; iFlytek
-  // does not publish a token ceiling or a QPS figure for it, so neither is
-  // claimed here.
+  // (https://spark-api-open.xf-yun.com/v1), Bearer auth using the console
+  // APIPassword. The Lite model is documented as free to call.
   | 'xfyun'
   // Qiniu Conatus (七牛云) — OpenAI-compatible (https://api.qnaigc.com/v1).
-  // Real-name accounts get 100M free tokens/day on qiniu/conatus-free
-  // (activity through 2026-12-31); quota exhaustion rejects, no balance drain.
+  // Real-name accounts get 100M free tokens/day on qiniu/conatus-free.
   | 'qiniu'
   // Ant Digital DTMaaS (蚂蚁数科大模型服务平台) — OpenAI-compatible
   // (https://maas-api.antdigital.com/v1), Bearer sk-... API key. The free
-  // Token Plan tier allows 100 prompts / 5 hours (1,000/week); quota is
-  // counted by model calls, not tokens. Model IDs must match the console's
-  // current catalog (GET /compatible-mode/v1/models with the key).
+  // Token Plan tier allows 100 prompts / 5 hours (1,000/week).
   | 'antdigital'
   // 天翼 AI 开放平台 (TeleAI, 中国电信星辰 MaaS) — OpenAI-compatible
   // (https://api-maas.teleai.com.cn/v1), Bearer API key. Each subscribed model
   // carries a no-threshold trial grant of ~100M tokens (~3 months, 5 QPS).
-  // Model IDs are case-sensitive (TeleChat3-438B-A24B, Xing4.0-29B-A4B,
-  // Xing4.1-Preview, Xing4.0-29B-Intent); max_tokens is deprecated in favor
-  // of max_completion_tokens. Model rows seeded by migration 20261221_000003.
   | 'teleai'
   // 超算互联网 (SCNet, 国家超算互联网综合服务平台) — OpenAI-compatible
-  // (https://api.scnet.cn/api/llm/v1), Bearer API key from the SCNet console
-  // (scnet.cn). Standard chat/completions surface; model ids are the console's
-  // catalog ids (e.g. GLM-5.3-Flash). Model rows seeded by migration
-  // 20261221_000004; note the separate muse helper route uses the same "scnet"
-  // slug for its keyless vault helpers (muse helper ids are `<slug>:<model>`,
-  // which never collide with this platform id).
+  // (https://api.scnet.cn/api/llm/v1), Bearer API key from the SCNet console.
+  // Model ids are the console catalog ids (e.g. GLM-5.3-Flash); the muse
+  // helper route reuses the "scnet" slug for keyless vault helpers, which
+  // never collides with this platform id.
   | 'scnet'
   // iFlytek Xingchen MaaS (讯飞星辰 MaaS) — OpenAI-compatible
   // (https://maas-api.cn-huabei-1.xf-yun.com/v2). A separate platform from
-  // 'xfyun' (讯飞星火 spark-api-open): different console and key namespace.
-  // Free quota is order-bound; contributor notes from 2026-12-21 report
-  // sustained 403 ("no valid order"/quota exhausted) on that date, so treat
-  // it as offline until the platform recovers — not a fallback candidate.
-  // Live-verified 2026-12-21: GET /v2/models answers 401 without a key, so
-  // the default key-validation probe is meaningful. Model row seeded by
-  // migration 20261221_000005.
+  // 'xfyun' (different console and key namespace).
   | 'xfmaas'
   // Tencent Cloud TokenHub (腾讯云 TokenHub, 广州站) — OpenAI-compatible
-  // (https://tokenhub.tencentmaas.com/v1). Free quota through 2027-12-18
-  // (contributor-verified 2026-12-21). Live-verified 2026-12-21: GET
-  // /v1/models answers 401 (code 401001) without a key, so the default
-  // key-validation probe is meaningful. Model rows seeded by migration
-  // 20261221_000006.
+  // (https://tokenhub.tencentmaas.com/v1). Free quota through 2027-12-18.
   | 'tokenhub'
-  // SiliconFlow China site (硅基流动中国站) — OpenAI-compatible
-  // (https://api.siliconflow.cn/v1). The 'siliconflow' platform above serves
-  // the INTERNATIONAL host (api.siliconflow.com); the two sites run separate
-  // account/key namespaces, so a China-console key 401s on .com and vice
-  // versa. Live-verified 2026-12-21: GET /v1/models answers 401 code 30014
-  // "Token is invalid" without a valid key, so the default key-validation
-  // probe is meaningful. Model row seeded by migration 20261221_000007.
-  | 'siliconflowcn'
-  // AI Horde — free, community-powered inference (volunteer workers) via an
-  // OpenAI-compatible proxy (https://oai.aihorde.net/v1). Queue-based, so calls
-  // can take tens of seconds; no tool support; usage is reported as kudos, not
-  // tokens. Anonymous key `0000000000` works (lowest priority); a registered
-  // aihorde.net key raises queue priority. Has a dedicated AIHordeProvider that
-  // normalizes the proxy's OpenAI divergences. See issue #345.
-  | 'aihorde'
+  // Aliyun Bailian (阿里云百炼, Model Studio) — OpenAI-compatible via the
+  // workspace-scoped dedicated host
+  // (https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1).
+  // Standard DashScope API keys (sk-...); a key only works against a host in
+  // its own region. Model ids are the standard Bailian roster (qwen-plus,
+  // deepseek-v3.2, ...).
+  | 'bailian'
+  // Ollama Cloud — OpenAI-compatible subscription cloud endpoint
+  // (https://ollama.com/v1). Free plan: 1 concurrent model, 5h session caps,
+  // GPU-time-based quota; catalog rows are filtered to confirmed-Free entries.
+  | 'ollama'
   // User-configured OpenAI-compatible endpoint (llama.cpp, LM Studio, vLLM,
   // Ollama, any base_url). The endpoint URL lives on the api_keys row; see #117.
   // Muse local helper route: keyless shell over ~/workspace/custom-connectors helpers.
@@ -389,7 +139,7 @@ export type Platform =
  *  web_search tools), never chat. Search engine rows arrive through the
  *  catalog's `searchEngines` registry. The server keeps its own runtime copy in
  *  server/src/lib/search-platforms.ts (shared is type-only on the server). */
-export const SEARCH_PLATFORMS = ['tavily', 'exa', 'firecrawl', 'linkup', 'parallel', 'serpsearch', 'keenable', 'brave', 'outcrawl', 'tinyfish'] as const;
+export const SEARCH_PLATFORMS = [] as const;
 export type SearchPlatform = (typeof SEARCH_PLATFORMS)[number];
 
 export function isSearchPlatform(platform: string): platform is SearchPlatform {

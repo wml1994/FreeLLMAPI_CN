@@ -1,11 +1,11 @@
-import type { ChatMessage } from '@freellmapi/shared/types.js';
+import type { ChatMessage } from '@myfreeapi/shared/types.js';
 
 // OpenAI-spec message content can be one of:
 //   - string                        (plain text)
 //   - null                          (assistant with tool_calls only)
 //   - Array<ContentBlock>           (multimodal envelope; we extract text only)
 //
-// freellmapi accepts the array envelope so clients like opencode and
+// myfreeapi accepts the array envelope so clients like opencode and
 // continue.dev (which always serialize as arrays) don't 400. Non-text blocks
 // are dropped silently — vision/audio aren't supported (see README).
 export type ContentTextBlock = { type: 'text'; text: string };
@@ -140,4 +140,36 @@ export function normalizeOutboundContent<T>(payload: T): T {
     }
   }
   return payload;
+}
+
+// Pull the incremental text out of a streaming chunk for token counting.
+// Must tolerate chunks that carry no `choices` array at all: some providers
+// (e.g. Groq) emit usage/keepalive frames shaped like `{usage:{...}}` with no
+// `choices`. Indexing `chunk.choices[0]` on those throws "Cannot read
+// properties of undefined (reading '0')", which — once the SSE stream has
+// started — aborts the response mid-flight with no chance to fall back.
+export function streamChunkText(chunk: any): string {
+  return chunk?.choices?.[0]?.delta?.content ?? '';
+}
+
+// Pull the incremental reasoning text out of a streaming chunk. Reasoning
+// models stream thinking via `reasoning_content` (Z.ai, DeepSeek-style — the
+// <think> extractor in base.ts normalizes inline tags into the same field) or
+// `reasoning` (Ollama-style) before the first visible answer token; both
+// spellings must count for ttfb and output-token estimates. Same shape
+// tolerance as streamChunkText. (#764)
+export function streamReasoningText(chunk: any): string {
+  const delta = chunk?.choices?.[0]?.delta;
+  const r = delta?.reasoning_content ?? delta?.reasoning;
+  return typeof r === 'string' ? r : '';
+}
+
+// Non-streaming counterpart of streamReasoningText: reasoning models attach
+// thinking to the completed message as `reasoning_content` or `reasoning`.
+// Included in the chars/4 output estimate so analytics and the rate-limit
+// ledger aren't undercounted for thinking models. (#764)
+export function completionReasoningText(result: any): string {
+  const msg = result?.choices?.[0]?.message;
+  const r = msg?.reasoning_content ?? msg?.reasoning;
+  return typeof r === 'string' ? r : '';
 }

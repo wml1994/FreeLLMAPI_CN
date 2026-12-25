@@ -40,7 +40,7 @@ function addModel(modelId: string): number {
   const db = getDb();
   const id = Number(db.prepare(`
     INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, enabled)
-    VALUES ('groq', ?, ?, 500, 500, 'Small', 1)
+    VALUES ('qiniu', ?, ?, 500, 500, 'Small', 1)
   `).run(modelId, `Test ${modelId}`).lastInsertRowid);
   db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, 900, 1)').run(id);
   return id;
@@ -173,9 +173,9 @@ describe('model network route API (#1947)', () => {
     const { encrypted, iv, authTag } = encrypt('sk-test');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
-    const model = db.prepare("SELECT id FROM models WHERE platform = 'groq' LIMIT 1").get() as { id: number };
+    const model = db.prepare("SELECT id FROM models WHERE platform = 'qiniu' LIMIT 1").get() as { id: number };
     db.prepare('UPDATE models SET enabled = 1, rpm_limit = NULL, rpd_limit = NULL, tpm_limit = NULL, tpd_limit = NULL WHERE id = ?').run(model.id);
 
     const before = routePinnedModel(model.id, 100);

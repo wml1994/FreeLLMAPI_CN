@@ -29,7 +29,7 @@ beforeAll(async () => {
   const enc = encrypt('gsk_system_date_test_key_123456');
   getDb().prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, enabled, status)
-    VALUES ('groq', 'test', ?, ?, ?, 1, 'healthy')
+    VALUES ('qiniu', 'test', ?, ?, ?, 1, 'healthy')
   `).run(enc.encrypted, enc.iv, enc.authTag);
 });
 

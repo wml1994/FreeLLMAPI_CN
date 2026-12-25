@@ -41,7 +41,7 @@ function mockJson(response: any) {
   const captured: { body: any } = { body: null };
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+    if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
       captured.body = JSON.parse(String((init as RequestInit).body));
       return { ok: true, json: () => Promise.resolve(response) } as any;
     }
@@ -55,7 +55,7 @@ function mockStream(body: string) {
   const captured: { body: any } = { body: null };
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+    if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
       captured.body = JSON.parse(String((init as RequestInit).body));
       return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
@@ -122,7 +122,7 @@ describe('request-side reasoning control (end-to-end)', () => {
     db.prepare('DELETE FROM rate_limit_cooldowns').run();
     db.prepare('DELETE FROM rate_limit_usage').run();
     const { status } = await request(app, '/api/keys',
-      { platform: 'groq', key: 'gsk_reasoning_control_test', label: 't' },
+      { platform: 'qiniu', key: 'gsk_reasoning_control_test', label: 't' },
       { Authorization: `Bearer ${dashToken}` });
     expect(status).toBe(201);
   });
@@ -245,7 +245,7 @@ describe('Anthropic surface: thinking knob + thinking blocks', () => {
     db.prepare('DELETE FROM rate_limit_cooldowns').run();
     db.prepare('DELETE FROM rate_limit_usage').run();
     const { status } = await request(app, '/api/keys',
-      { platform: 'groq', key: 'gsk_reasoning_anthropic_test', label: 't' },
+      { platform: 'qiniu', key: 'gsk_reasoning_anthropic_test', label: 't' },
       { Authorization: `Bearer ${dashToken}` });
     expect(status).toBe(201);
   });

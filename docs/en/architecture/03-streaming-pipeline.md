@@ -8,7 +8,7 @@
 
 - **SSE only** — zero WebSockets. Every surface (`/v1/chat/completions`, `/v1/responses`, `/v1/messages`, legacy `/completions`) streams via Server-Sent Events.
 - **Turn integrity**: the stream is validated as a *turn*, not a transport. Real content is held until the first usable payload, so a failing attempt before content fails over cleanly to the next provider.
-- **Opt-in keep-alive (`STREAM_KEEPALIVE_MS`, default `0`, recommended `10000`)**: off by default. When set (recommended `10000` ms for clients with short response-header timeouts such as 15s, #2217), while a stream waits longer than the interval before its first real content (including pre-routing awaits like decision routing), FreeLLMAPI flushes HTTP 200 streaming headers: SSE routes emit content-free frames (`: keepalive` on OpenAI/Responses/Gemini SSE, `ping` on `/v1/messages`), while non-SSE formats (Ollama NDJSON, Gemini JSON-array) flush headers once with no body bytes. The timer stops at the commit point, so fast streams stay byte-for-byte unchanged for their whole life. Because no model content has been sent, provider failover still runs on the same open stream. Trade-off when enabled for waits past the interval: `X-Routed-Via` / `X-Fallback-*` headers cannot be sent after early headers flush (HTTP trailers are intentionally not used because Fetch ignores them and proxies often buffer or strip them), and failures after early flush arrive as HTTP 200 with a protocol-valid in-stream error rather than a non-200 status + `Retry-After` (`retryAtMs` stays in the error body where supported). Keep `STREAM_KEEPALIVE_MS=0` for setups that depend on HTTP status codes (for example a LiteLLM router in front).
+- **Opt-in keep-alive (`STREAM_KEEPALIVE_MS`, default `0`, recommended `10000`)**: off by default. When set (recommended `10000` ms for clients with short response-header timeouts such as 15s, #2217), while a stream waits longer than the interval before its first real content (including pre-routing awaits like decision routing), MyFreeAPI flushes HTTP 200 streaming headers: SSE routes emit content-free frames (`: keepalive` on OpenAI/Responses/Gemini SSE, `ping` on `/v1/messages`), while non-SSE formats (Ollama NDJSON, Gemini JSON-array) flush headers once with no body bytes. The timer stops at the commit point, so fast streams stay byte-for-byte unchanged for their whole life. Because no model content has been sent, provider failover still runs on the same open stream. Trade-off when enabled for waits past the interval: `X-Routed-Via` / `X-Fallback-*` headers cannot be sent after early headers flush (HTTP trailers are intentionally not used because Fetch ignores them and proxies often buffer or strip them), and failures after early flush arrive as HTTP 200 with a protocol-valid in-stream error rather than a non-200 status + `Retry-After` (`retryAtMs` stays in the error body where supported). Keep `STREAM_KEEPALIVE_MS=0` for setups that depend on HTTP status codes (for example a LiteLLM router in front).
 - **Failover mid-stream**: if an error arrives before real content is sent, it fails over; after real content is sent, an error frame is surfaced honestly (`stream_error`, Anthropic `error`, or `response.failed`).
 - **Unified fallback loop** — all surfaces share `lib/fallback-loop.ts` for retry budget, cooldowns, attempt trail, exhaustion rendering.
 
@@ -20,7 +20,7 @@
 
 ```
 parse + validate (zod)
-  ├─ compression (optional, X-FreeLLM-Compress)
+  ├─ compression (optional, X-MyFree-Compress)
   ├─ system-prompt injection (profile-enforced)
   ├─ image downscale (normalizeMessageImages)
   ├─ token estimation (chars/4 heuristic)
@@ -217,8 +217,8 @@ Thin adapter over shared fallback loop:
 | `X-Fallback-Trail` | `platform/model keyN=class; …` (max 10) |
 | `X-Fallback-Detail` | **Opt-in**: `platform/model keyN=outcome t=start+durationMs msg=summary; …` |
 | `Retry-After` | Seconds until soonest cooldown expiry (429 exhaustions) |
-| `X-FreeLLM-Cache` | `HIT` / `MISS` / `OFF` (response cache) |
-| `X-FreeLLM-Compress` | Compression pipeline metadata |
+| `X-MyFree-Cache` | `HIT` / `MISS` / `OFF` (response cache) |
+| `X-MyFree-Compress` | Compression pipeline metadata |
 
 ---
 
@@ -248,14 +248,14 @@ Thin adapter over shared fallback loop:
 
 ## 12. Compression Pipeline (Opt-In)
 
-`X-FreeLLM-Compress` header → `compressRequest(messages, {header, tools, cacheControlPrefixLength})` → returns compressed messages + cache key. Engines: `lite`, `jsoncompact`, `dedup`, `aging`, `relevance`, `hard-budget`, `filter-definitions`, `custom-filters`, `toolfilter`, `read-lifecycle`. Cache key includes `compression.cacheKey` so different compression levels never collide.
+`X-MyFree-Compress` header → `compressRequest(messages, {header, tools, cacheControlPrefixLength})` → returns compressed messages + cache key. Engines: `lite`, `jsoncompact`, `dedup`, `aging`, `relevance`, `hard-budget`, `filter-definitions`, `custom-filters`, `toolfilter`, `read-lifecycle`. Cache key includes `compression.cacheKey` so different compression levels never collide.
 
 ---
 
 ## 13. Response Cache (Opt-In)
 
-- **Scope**: streaming and non-streaming, cacheable temperature (`temperature ≤ 1` or unset), `X-FreeLLM-Cache: on` or `RESPONSE_CACHE=1`.
+- **Scope**: streaming and non-streaming, cacheable temperature (`temperature ≤ 1` or unset), `X-MyFree-Cache: on` or `RESPONSE_CACHE=1`.
 - **Key**: SHA-256 over canonical request (model, messages, all sampling params, tools, stop, response_format, n, seed, penalties, logit_bias, logprobs, top_logprobs, reasoning_effort, compression).
 - **Store**: in-memory LRU, TTL + temperature gates. Two stores — JSON bodies (persisted to SQLite) and streaming SSE (memory-only) — sharing one `RESPONSE_CACHE_MAX_ENTRIES` budget; `entries` in the stats counts both.
-- **Hit**: returns cached body, `X-Routed-Via: cache`, `X-FreeLLM-Cache: HIT`, **zero provider quota consumed**. A streaming hit replays the stored SSE byte for byte.
+- **Hit**: returns cached body, `X-Routed-Via: cache`, `X-MyFree-Cache: HIT`, **zero provider quota consumed**. A streaming hit replays the stored SSE byte for byte.
 - **Streaming store**: frames are buffered only when the request is cacheable (nothing is retained with the cache off) and dropped past a 2 MB replay ceiling. A truncated (`finish_reason: length`), errored, or aborted stream is never stored.

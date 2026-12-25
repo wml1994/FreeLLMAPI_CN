@@ -140,9 +140,9 @@ describe('custom endpoint groups (#1176)', () => {
     });
 
     it('rejects a group on a built-in provider key', async () => {
-      const added = await post(app, '/api/keys', { platform: 'groq', key: 'gsk_test_key_123456' });
+      const added = await post(app, '/api/keys', { platform: 'qiniu', key: 'gsk_test_key_123456' });
       expect(added.status).toBeLessThan(300);
-      const id = (getDb().prepare("SELECT id FROM api_keys WHERE platform = 'groq'").get() as { id: number }).id;
+      const id = (getDb().prepare("SELECT id FROM api_keys WHERE platform = 'qiniu'").get() as { id: number }).id;
       const res = await patch(app, `/api/keys/${id}`, { groupLabel: 'Work' });
       expect(res.status).toBe(400);
     });

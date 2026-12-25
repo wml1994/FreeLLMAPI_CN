@@ -14,6 +14,6 @@
 
 ## 相关
 
-- [../api/](../api/) —— API 参考，展示 `X-FreeLLM-Compress` 响应头。
+- [../api/](../api/) —— API 参考，展示 `X-MyFree-Compress` 响应头。
 - [../clients/](../clients/) —— 能从自动压缩中受益的编程智能体。
 - [./](./) —— 简体中文镜像（本目录）。

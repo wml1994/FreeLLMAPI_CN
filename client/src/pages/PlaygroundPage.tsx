@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleAlert, FileText, Globe, X } from 'lucide-react'
+import { ChevronRight, CircleAlert, FileText, X } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { buildModelOptions } from '@/lib/model-groups'
 import type { Chain } from '@/components/chain-manager'
@@ -36,9 +36,6 @@ import { ChatImage } from '@/components/playground/chat-image'
 import { ConversationSidebar } from '@/components/playground/conversation-sidebar'
 import { SettingsRail } from '@/components/playground/settings-rail'
 import { LiquidComposer } from '@/components/playground/liquid-composer'
-import { SearchSources } from '@/components/playground/search-sources'
-import { searchContextMessage, searchProviderName, searchReadinessHint, type SearchResult } from '@/lib/search'
-import { useSearchReadiness } from '@/hooks/use-search-readiness'
 import { ModelMakerIcon } from '@/components/model-maker-icon'
 import { composerHasContent } from '@/lib/composer-geometry'
 import {
@@ -81,7 +78,6 @@ import {
   updateConversation,
   writeActiveConversationId,
   type ChatMessage,
-  type WebSearchMeta,
   type ConversationSummary,
   type FusionPanelEntry,
 } from '@/lib/playground-conversations'
@@ -187,9 +183,8 @@ function FusionTrace({ panel, judge, streaming, answerStarted }: {
 // visual language as FusionTrace (minimal font, muted, hanging rule, chevron
 // toggle) and the same behaviour: open while it streams so you can watch the
 // model work, auto-collapsing once the answer itself starts.
-function ReplyTrace({ reasoning, search, answerStarted }: {
+function ReplyTrace({ reasoning, answerStarted }: {
   reasoning?: string
-  search?: WebSearchMeta
   answerStarted?: boolean
 }) {
   const { t } = useI18n()
@@ -204,7 +199,6 @@ function ReplyTrace({ reasoning, search, answerStarted }: {
   useEffect(() => {
     if (reasoning && !answerStarted && !touched.current) setOpen(true)
   }, [reasoning, answerStarted])
-  const sourceCount = search?.sources.length ?? 0
   return (
     <div className="mb-2 text-muted-foreground/80">
       <button
@@ -215,14 +209,8 @@ function ReplyTrace({ reasoning, search, answerStarted }: {
       >
         <ChevronRight className={`size-3 transition-transform duration-300 ${open ? 'rotate-90' : ''}`} />
         {open ? t('common.hide') : t('common.show')}
-        {sourceCount > 0 && (
-          <span className="inline-flex items-center gap-1 opacity-80">
-            · <Globe className="size-2.5" /> {t('search.traceSources', { count: sourceCount })}
-          </span>
-        )}
       </button>
       <Collapse open={open}>
-        {search && sourceCount > 0 && <SearchSources search={search} />}
         {reasoning && (
           // Same type as the answer beneath it, size and leading, only quieter.
           <div className="mt-1 whitespace-pre-wrap border-l border-border/60 pl-2.5 text-sm leading-relaxed text-muted-foreground">
@@ -288,16 +276,6 @@ export default function PlaygroundPage() {
   // Reasoning effort and thinking budget, remembered per model (#2028) in
   // localStorage like the sampling knobs, keyed by the picker value.
   const [reasoningPrefs, setReasoningPrefs] = useState<ReasoningPrefs>(() => readReasoningPrefs())
-  // "Search the web" (#1174): look the question up with POST /v1/search first
-  // and hand the model numbered sources to cite. A preference like the
-  // sampling knobs, so it is remembered here rather than per conversation.
-  const [webSearch, setWebSearch] = useState<boolean>(
-    () => localStorage.getItem('playground.webSearch') === '1',
-  )
-  const updateWebSearch = (enabled: boolean) => {
-    setWebSearch(enabled)
-    localStorage.setItem('playground.webSearch', enabled ? '1' : '0')
-  }
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [selectedModel, setSelectedModel] = useState<string>(
@@ -358,11 +336,6 @@ export default function PlaygroundPage() {
   })
   const mediaModels = mediaData?.models ?? []
 
-  const searchReadiness = useSearchReadiness()
-  const usableEngines = searchReadiness.readyEngines
-  const webSearchAvailable = searchReadiness.available
-  const webSearchUnavailableHint = searchReadinessHint(searchReadiness.data, searchReadiness.failed, searchReadiness.loading, t)
-  const webSearchOn = webSearch && webSearchAvailable
   const transcriptionAvailable = hasTranscription(mediaModels)
   const shortcutHintKey = systemDictationHintKey(mediaData?.models)
   const dictationUnavailableHint = transcriptionAvailable ? undefined : t(shortcutHintKey ?? 'playground.dictationUnavailable')
@@ -789,7 +762,6 @@ export default function PlaygroundPage() {
     routedVia: string | null,
     fallbackAttempts: string | null,
     save: (msgs: ChatMessage[]) => Promise<void>,
-    webSearchMeta?: WebSearchMeta,
   ) => {
     const via = routedVia
       ? { platform: routedVia.split('/')[0], model: routedVia.split('/').slice(1).join('/') }
@@ -815,7 +787,6 @@ export default function PlaygroundPage() {
             model: via?.model,
             latency: Date.now() - start,
             fallbackAttempts: fallbackAttempts ? parseInt(fallbackAttempts) : undefined,
-            ...(webSearchMeta ? { webSearch: webSearchMeta } : {}),
           },
         })
       }
@@ -925,38 +896,6 @@ export default function PlaygroundPage() {
       if (keyData?.apiKey) headers['Authorization'] = `Bearer ${keyData.apiKey}`
       const base = import.meta.env.BASE_URL.replace(/\/$/, '')
 
-      // Web search first, when it is on and there is a question to look up. A
-      // failed search is reported and the question is answered without it.
-      let searchContext: string | null = null
-      let webSearchMeta: WebSearchMeta | undefined
-      if (webSearchOn && text) {
-        const searchStart = Date.now()
-        try {
-          const res = await fetch(`${base}/v1/search`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({ query: text, max_results: 5 }),
-            signal: controller.signal,
-          })
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({ error: { message: `HTTP ${res.status}` } }))
-            throw new Error(err.error?.message ?? err.message ?? `HTTP ${res.status}`)
-          }
-          const found = await res.json() as SearchResult
-          if (found.results.length > 0) {
-            searchContext = searchContextMessage(found)
-            webSearchMeta = {
-              engine: searchProviderName(found.provider),
-              latency: Date.now() - searchStart,
-              sources: found.results.map(r => ({ title: r.title, url: r.url })),
-            }
-          }
-        } catch (err) {
-          if ((err as Error)?.name === 'AbortError') throw err
-          toast.error(t('search.playgroundFailed', { reason: err instanceof Error ? err.message : String(err) }))
-        }
-      }
-
       const isFusion = selectedModel === 'fusion'
       const sysPrompt = systemPrompt.trim()
       // A reopened chat holds stored image references; the model gets the
@@ -969,7 +908,6 @@ export default function PlaygroundPage() {
       const body: any = {
         messages: [
           ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
-          ...(searchContext ? [{ role: 'system', content: searchContext }] : []),
           ...history,
         ],
         // Only the knobs switched on in the settings rail: temperature, top_p
@@ -1034,7 +972,7 @@ export default function PlaygroundPage() {
       // fall back to the buffered path rather than trusting that: a proxy in
       // front of us, or a future non-streaming route, can still hand back JSON.
       if (!isFusion && res.body && (res.headers.get('Content-Type') ?? '').includes('text/event-stream')) {
-        await streamChat(res.body, newMessages, start, routedVia, fallbackAttempts, save, webSearchMeta)
+        await streamChat(res.body, newMessages, start, routedVia, fallbackAttempts, save)
         return
       }
 
@@ -1062,7 +1000,6 @@ export default function PlaygroundPage() {
           fallbackAttempts: fallbackAttempts ? parseInt(fallbackAttempts) : undefined,
           fusionPanel: fusion?.panel,
           fusionJudge: fusion?.judge,
-          ...(webSearchMeta ? { webSearch: webSearchMeta } : {}),
         },
       }]
       setMessages(answered)
@@ -1228,10 +1165,9 @@ export default function PlaygroundPage() {
                             </div>
                           ) : msg.role === 'assistant' ? (
                             <>
-                              {(msg.reasoning || (msg.meta?.webSearch && msg.meta.webSearch.sources.length > 0)) && (
+                              {msg.reasoning && (
                                 <ReplyTrace
                                   reasoning={msg.reasoning}
-                                  search={msg.meta?.webSearch}
                                   answerStarted={msg.content.length > 0}
                                 />
                               )}
@@ -1407,13 +1343,6 @@ export default function PlaygroundPage() {
                 inputRef.current?.focus()
               },
             }}
-            webSearch={{
-              enabled: webSearchOn,
-              available: webSearchAvailable,
-              label: t('search.playgroundToggle'),
-              unavailableHint: webSearchUnavailableHint,
-              onToggle: updateWebSearch,
-            }}
           />
         </div>
       </div>
@@ -1450,11 +1379,6 @@ export default function PlaygroundPage() {
         onSamplingChange={updateSampling}
         reasoning={reasoningControl && reasoningChoice ? { control: reasoningControl, choice: reasoningChoice } : null}
         onReasoningChange={updateReasoning}
-        webSearch={webSearch}
-        onWebSearchChange={updateWebSearch}
-        webSearchAvailable={webSearchAvailable}
-        webSearchUnavailableHint={webSearchUnavailableHint}
-        webSearchChain={usableEngines.map(e => e.displayName).join(' → ')}
       />
       )}
     </div>

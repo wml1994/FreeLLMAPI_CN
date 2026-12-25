@@ -33,14 +33,14 @@ export type CredentialSync =
   | { status: 'unchanged' | 'no-database' | 'no-table' | 'no-row'; dbPath: string }
   | { status: 'unavailable' | 'failed'; dbPath: string; error?: string };
 
-const PROVIDER_ID = 'freellmapi';
+const PROVIDER_ID = 'myfreeapi';
 
 export function opencodeDbPath(homeDir: string): string {
   const dataHome = process.env.XDG_DATA_HOME?.trim() || path.join(homeDir, '.local', 'share');
   return path.join(dataHome, 'opencode', 'opencode.db');
 }
 
-/** Point OpenCode's stored freellmapi credential at `key`. `open` is null
+/** Point OpenCode's stored myfreeapi credential at `key`. `open` is null
  *  when the host has no SQLite driver. */
 export function syncOpencodeCredential(dbPath: string, key: string, open: OpenSqlite | null): CredentialSync {
   if (!existsSync(dbPath)) return { status: 'no-database', dbPath };
@@ -94,7 +94,7 @@ export async function nodeSqliteOpener(): Promise<OpenSqlite | null> {
 export function credentialSyncNote(result: CredentialSync): string | null {
   switch (result.status) {
     case 'updated':
-      return `Updated the FreeLLMAPI key stored in OpenCode's database (${result.dbPath}).`;
+      return `Updated the MyFreeAPI key stored in OpenCode's database (${result.dbPath}).`;
     case 'unavailable':
       return 'OpenCode 2.4+ keeps a stored copy of the key that this Node.js cannot update. If OpenCode says '
         + '"Invalid API key", run this command again with Node.js 22.13 or newer.';

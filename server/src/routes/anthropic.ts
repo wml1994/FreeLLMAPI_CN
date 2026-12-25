@@ -8,10 +8,11 @@ import type {
   ChatToolDefinition,
   ChatToolChoice,
   ChatContentBlock,
-} from '@freellmapi/shared/types.js';
+} from '@myfreeapi/shared/types.js';
 import { routeRequest, resolveModelGroupCandidates, resolveRoutingChain, resolveStickyPreference, routingReserveTokens, failureAttributionFor, type RouteResult, type ResolvedChain, type ChainRow } from '../services/router.js';
 import { getDb, getSetting } from '../db/index.js';
-import { resolveAuth, prependSystemPrompt, invalidApiKeyMessage, type ResolvedAuth } from '../lib/system-prompt.js';
+import { extractApiToken, resolveAuth, prependSystemPrompt, invalidApiKeyMessage, type ResolvedAuth } from '../lib/system-prompt.js';
+import { isAutoModel } from '../lib/auto-model.js';
 import { maybeInjectSystemDate } from '../lib/system-date.js';
 import { contentToString, estimateInputTokens } from '../lib/content.js';
 import { checkVisionCapacity } from '../lib/vision-gate.js';
@@ -25,7 +26,8 @@ import { midStreamErrorMessage, sanitizeProviderErrorMessage } from '../lib/erro
 import { convertDocumentBlock, documentRejectionMessage } from '../lib/anthropic-documents.js';
 import { isClientAbortError, newClientAbortError, newHedgeAbortError, isUpstreamClassificationOutput } from '../lib/error-classify.js';
 import { logRequest } from '../lib/request-log.js';
-import { extractApiToken, getStickyModel, setStickyModel, providerSafeStop, sessionIdentityMessages } from './proxy.js';
+import { getStickyModel, setStickyModel, sessionIdentityMessages } from '../lib/sticky-model.js';
+import { providerSafeStop } from '../lib/sampling-params.js';
 import { runFallbackLoop, newFallbackState, fallbackRoutingTokens, recordUpstreamSuccess, type ExhaustionBody, setFallbackHeaders, setExhaustionHeaders, type AttemptRecord, type FallbackState, REASONING_HOLD_MAX_MS } from '../lib/fallback-loop.js';
 import { routedViaValue, safeHeaderValue } from '../lib/header-value.js';
 import { isFusionModel, runFusion, fusionConfigSchema, FusionError, FUSION_MODEL_ID, type FusionConfig } from '../services/fusion.js';
@@ -38,7 +40,26 @@ import type { ReasoningEffort } from '../lib/sampling-params.js';
 import { buildModelListing, readyNowFilter, wantsReadyOnlyListing } from '../services/model-listing.js';
 import { compressRequest, formatCompressionHeader } from '../services/compression/pipeline.js';
 import { normalizeMessageImages } from '../lib/image-normalize.js';
-import { maybeServeAnthropicWebSearch, serverToolUseToText, webSearchResultToText } from '../lib/anthropic-web-search.js';
+// Replayed web-search blocks from earlier conversations are rendered as
+// text. The web search feature itself was removed with the foreign search
+// providers, so no new blocks are ever produced here.
+function serverToolUseToText(block: { name?: unknown; input?: { query?: unknown } }): string {
+  const query = typeof block?.input?.query === 'string' ? block.input.query : '';
+  return query ? `[Searched the web for: ${query}]` : '';
+}
+
+function webSearchResultToText(block: { content?: unknown }): string {
+  const content = block?.content;
+  if (!Array.isArray(content)) return '[Web search returned an error]';
+  if (content.length === 0) return '[Web search returned no results]';
+  const lines = ['[Web search results]'];
+  for (const hit of content) {
+    if (!hit || typeof (hit as { url?: unknown }).url !== 'string') continue;
+    const h = hit as { url: string; title?: unknown };
+    lines.push(`- ${typeof h.title === 'string' && h.title ? h.title : h.url} (${h.url})`);
+  }
+  return lines.join('\n');
+}
 import { applyDecisionRouting, routingStrategyHeader } from '../services/routing-decision.js';
 
 // Anthropic-compatible Messages API (`POST /v1/messages`). This is a thin
@@ -54,14 +75,6 @@ import { applyDecisionRouting, routingStrategyHeader } from '../services/routing
 // model the chain picks. Auth accepts Anthropic's native `x-api-key` header
 // (already handled by extractApiToken) as well as a bearer token.
 export const anthropicRouter = Router();
-
-const AUTO_MODEL_ID = 'auto';
-
-function isAutoModel(modelId: string | undefined): boolean {
-  if (!modelId) return true;
-  const lower = modelId.toLowerCase();
-  return lower === AUTO_MODEL_ID || lower.startsWith(`${AUTO_MODEL_ID}:`);
-}
 
 const MAX_RETRIES = 20;
 // Anthropic requires `max_tokens`; mirror the OpenAI route's routing-budget
@@ -597,7 +610,6 @@ function rescuedToToolCalls(
 // loop (lib/anthropic-web-search.ts) when a search key exists; it re-enters
 // handleMessages once per model turn. Everything else goes straight through.
 anthropicRouter.post('/messages', async (req: Request, res: Response) => {
-  if (await maybeServeAnthropicWebSearch(handleMessages, req, res)) return;
   await handleMessages(req, res);
 });
 
@@ -671,7 +683,7 @@ export async function handleMessages(req: Request, res: Response): Promise<void>
   // Session identity before compression can rewrite the first user turn (#1889).
   const sessionMessages = sessionIdentityMessages(messages);
   const compressionResult = compressRequest(messages, {
-    header: req.headers['x-freellm-compress'],
+    header: req.headers['x-myfree-compress'],
     tools,
     // Claude Code normally marks the system prefix. If a later native message
     // carries a breakpoint, conservatively cap the translated prefix at
@@ -679,7 +691,7 @@ export async function handleMessages(req: Request, res: Response): Promise<void>
     cacheControlPrefixLength: messageHasCacheControl ? messages.length : (systemHasCacheControl ? 1 : 0),
   });
   messages = compressionResult.messages;
-  res.setHeader('X-FreeLLM-Compress', formatCompressionHeader(compressionResult));
+  res.setHeader('X-MyFree-Compress', formatCompressionHeader(compressionResult));
 
   // Opt-in system date (#1931): injected after compression and behind any
   // client-profile enforced prompt. Skipped if caller already states the date.
@@ -937,7 +949,7 @@ export async function handleMessages(req: Request, res: Response): Promise<void>
   // this turn routes with. Skipped when the client pinned a model or the
   // conversation is sticky to one. Any doubt routes as Balanced.
   const routingPick = await applyDecisionRouting(messages, { pinned: pinnedModelId != null || preferredModel != null, preset: resolvedChain?.strategyOverride, signal: clientAbort.signal });
-  if (routingPick && !res.headersSent) res.setHeader('X-FreeLLM-Routing-Strategy', routingStrategyHeader(routingPick));
+  if (routingPick && !res.headersSent) res.setHeader('X-MyFree-Routing-Strategy', routingStrategyHeader(routingPick));
 
   await runFallbackLoop({
     maxRetries: MAX_RETRIES,
@@ -1695,11 +1707,11 @@ anthropicRouter.post('/messages/count_tokens', (req: Request, res: Response) => 
   }
   const { messages, tools } = converted;
   const compressionResult = compressRequest(messages, {
-    header: req.headers['x-freellm-compress'],
+    header: req.headers['x-myfree-compress'],
     tools,
     recordStats: false,
   });
-  res.setHeader('X-FreeLLM-Compress', formatCompressionHeader(compressionResult));
+  res.setHeader('X-MyFree-Compress', formatCompressionHeader(compressionResult));
   res.json({ input_tokens: estimateInputTokens(compressionResult.messages, tools) });
 });
 

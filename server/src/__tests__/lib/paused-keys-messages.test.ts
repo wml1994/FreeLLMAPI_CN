@@ -42,7 +42,7 @@ async function request(
 
 function record(classes: AttemptErrorClass[]): AttemptRecord[] {
   return classes.map((errorClass, i) => ({
-    platform: 'groq',
+    platform: 'qiniu',
     modelId: `model-${i}`,
     keyOrdinal: i + 1,
     errorClass,
@@ -119,10 +119,10 @@ describe('paused keys exhaustion across OpenAI, Anthropic, Responses, and model 
   }
 
   it('case (a): returns clear paused-keys 429 on OpenAI, Anthropic, and Responses routes while preserving protocol shapes', async () => {
-    const groqKey = insertKey('groq', 'Groq 1');
-    const googleKey = insertKey('google', 'Google 1');
-    expect(pauseAllModelsForPlatform('groq', groqKey, 6 * 60_000)).toBeGreaterThan(0);
-    expect(pauseAllModelsForPlatform('google', googleKey, 12 * 60_000)).toBeGreaterThan(0);
+    const groqKey = insertKey('qiniu', 'Groq 1');
+    const googleKey = insertKey('zhipu', 'Google 1');
+    expect(pauseAllModelsForPlatform('qiniu', groqKey, 6 * 60_000)).toBeGreaterThan(0);
+    expect(pauseAllModelsForPlatform('zhipu', googleKey, 12 * 60_000)).toBeGreaterThan(0);
 
     const summary = getPausedKeysSummary();
     expect(summary.pausedKeyCount).toBe(2);
@@ -178,11 +178,11 @@ describe('paused keys exhaustion across OpenAI, Anthropic, Responses, and model 
   });
 
   it('case (a) same-minute return: says "and come back" when all paused keys expire in the same minute', async () => {
-    const groqKey = insertKey('groq', 'Groq Same');
-    const googleKey = insertKey('google', 'Google Same');
+    const groqKey = insertKey('qiniu', 'Groq Same');
+    const googleKey = insertKey('zhipu', 'Google Same');
     const sharedDuration = 6 * 60_000;
-    expect(pauseAllModelsForPlatform('groq', groqKey, sharedDuration)).toBeGreaterThan(0);
-    expect(pauseAllModelsForPlatform('google', googleKey, sharedDuration)).toBeGreaterThan(0);
+    expect(pauseAllModelsForPlatform('qiniu', groqKey, sharedDuration)).toBeGreaterThan(0);
+    expect(pauseAllModelsForPlatform('zhipu', googleKey, sharedDuration)).toBeGreaterThan(0);
 
     const summary = getPausedKeysSummary();
     expect(summary.pausedKeyCount).toBe(2);
@@ -253,8 +253,8 @@ describe('paused keys exhaustion across OpenAI, Anthropic, Responses, and model 
     expect(ctx.message).toContain('add keys from more providers in Keys.');
 
     // If a tool-capable model IS present but paused, it must stay a 429 rate_limit_exceeded.
-    const k = insertKey('groq', 'Tool Key');
-    setCooldown('groq', 'tool-model', k, 6 * 60_000);
+    const k = insertKey('qiniu', 'Tool Key');
+    setCooldown('qiniu', 'tool-model', k, 6 * 60_000);
     const toolsPaused = routingExhaustionBody({
       message: 'All models exhausted.',
       status: 429,
@@ -281,7 +281,7 @@ describe('paused keys exhaustion across OpenAI, Anthropic, Responses, and model 
   });
 
   it('diagnosePinnedModelUnavailable distinguishes paused keys from missing keys', () => {
-    const model = getDb().prepare("SELECT id, platform, model_id FROM models WHERE platform = 'groq' AND enabled = 1 LIMIT 1").get() as {
+    const model = getDb().prepare("SELECT id, platform, model_id FROM models WHERE platform = 'qiniu' AND enabled = 1 LIMIT 1").get() as {
       id: number; platform: string; model_id: string;
     };
     expect(model).toBeDefined();
@@ -292,8 +292,8 @@ describe('paused keys exhaustion across OpenAI, Anthropic, Responses, and model 
     expect(noKey.error).toContain('No enabled API key');
 
     // Key exists and is paused by cooldown
-    const keyId = insertKey('groq', 'Groq Paused');
-    setCooldown('groq', model.model_id, keyId, 6 * 60_000);
+    const keyId = insertKey('qiniu', 'Groq Paused');
+    setCooldown('qiniu', model.model_id, keyId, 6 * 60_000);
     const paused = diagnosePinnedModelUnavailable(model.id);
     expect(paused.reason).toBe('paused');
     expect(paused.pausedKeyCount).toBe(1);

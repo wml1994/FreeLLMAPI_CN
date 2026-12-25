@@ -14,7 +14,7 @@ vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 
 const providers = [
   { platform: 'groq', name: 'Groq', configured: true, keyless: false },
-  { platform: 'openrouter', name: 'OpenRouter', configured: false, keyless: false },
+  { platform: 'volcengine', name: 'Volcengine', configured: false, keyless: false },
   { platform: 'ollama', name: 'Ollama', configured: false, keyless: true },
 ]
 const payload = { providers, summary: { configured: 1, total: 3 } }
@@ -81,10 +81,10 @@ describe('provider checklist signup links (#1225)', () => {
   it('renders a signup link on unconfigured keyed chips pointing at the platform URL', async () => {
     await renderExpanded()
     const link = Array.from(container.querySelectorAll('a')).find(a =>
-      (a.getAttribute('aria-label') ?? '').toLowerCase().includes('openrouter'),
+      (a.getAttribute('aria-label') ?? '').toLowerCase().includes('volcengine'),
     )
     expect(link).toBeDefined()
-    expect(link!.getAttribute('href')).toBe('https://openrouter.ai/keys')
+    expect(link!.getAttribute('href')).toBe('https://console.volcengine.com/ark')
     expect(link!.getAttribute('rel')).toContain('noopener')
   })
 
@@ -100,11 +100,11 @@ describe('provider checklist signup links (#1225)', () => {
   it('keeps the chip button adding a key when clicked', async () => {
     await renderExpanded()
     const chip = Array.from(container.querySelectorAll('button')).find(b =>
-      b.textContent?.includes('OpenRouter'),
+      b.textContent?.includes('Volcengine'),
     )!
     await act(async () => {
       chip.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
-    expect(onAddKey).toHaveBeenCalledWith('openrouter')
+    expect(onAddKey).toHaveBeenCalledWith('volcengine')
   })
 })

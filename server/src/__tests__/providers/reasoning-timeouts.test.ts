@@ -17,8 +17,8 @@ describe('reasoning-model chat timeouts', () => {
   });
 
   it.each([
-    ['mistral', 60_000],
-    ['openrouter', 60_000],
+    ['volcengine', 60_000],
+    ['siliconflow', 60_000],
     ['zhipu', 60_000],
     ['agnes', 60_000],
     ['opencode', 60_000],
@@ -29,7 +29,7 @@ describe('reasoning-model chat timeouts', () => {
     ['radeon', 600_000],
     // NVIDIA NIM prefills 100k-token prompts for minutes before the first SSE
     // byte; this value doubles as the streaming first-byte grace budget (#584).
-    ['nvidia', 180_000],
+    ['modelscope', 180_000],
   ] as const)('%s is registered with a %dms chat timeout', (platform, ms) => {
     const provider = resolveProvider(platform);
     expect(provider).toBeDefined();

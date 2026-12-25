@@ -101,10 +101,10 @@ describe('Tools-aware routing', () => {
     const { encrypted, iv, authTag } = encrypt('test-google-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('google', 'test', ?, ?, ?, 'healthy', 1)
+      VALUES ('zhipu', 'test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
 
-    const gemma = db.prepare("SELECT id FROM models WHERE platform = 'google' AND LOWER(model_id) LIKE '%gemma%' AND enabled = 1").get() as { id: number } | undefined;
+    const gemma = db.prepare("SELECT id FROM models WHERE platform = 'zhipu' AND LOWER(model_id) LIKE '%gemma%' AND enabled = 1").get() as { id: number } | undefined;
     expect(gemma).toBeDefined();
     db.prepare('UPDATE fallback_config SET priority = 0, enabled = 1 WHERE model_db_id = ?').run(gemma!.id);
 

@@ -54,7 +54,7 @@ function mockUpstream(opts: { upstreamModel: string; stream?: boolean }) {
   const origFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (!urlStr.includes('api.groq.com')) return origFetch(url as any, init as any);
+    if (!urlStr.includes('api.qnaigc.com')) return origFetch(url as any, init as any);
     if (opts.stream) {
       const chunk = (delta: object, finish: string | null) => ({
         id: 'c1', object: 'chat.completion.chunk', created: 1, model: opts.upstreamModel,
@@ -97,7 +97,7 @@ describe('served-model drift guard (#534)', () => {
     groqModelId = (getDb().prepare(`
       SELECT m.model_id FROM models m
       JOIN fallback_config fc ON fc.model_db_id = m.id
-      WHERE m.platform = 'groq' AND m.enabled = 1
+      WHERE m.platform = 'qiniu' AND m.enabled = 1
       ORDER BY fc.priority LIMIT 1
     `).get() as { model_id: string }).model_id;
   });
@@ -110,7 +110,7 @@ describe('served-model drift guard (#534)', () => {
     db.prepare('DELETE FROM rate_limit_cooldowns').run();
     db.prepare('DELETE FROM rate_limit_usage').run();
     const addKey = await request(app, 'POST', '/api/keys',
-      { platform: 'groq', key: 'gsk_served_model_guard_test', label: 'served-model' });
+      { platform: 'qiniu', key: 'gsk_served_model_guard_test', label: 'served-model' });
     expect(addKey.status).toBe(201);
     vi.spyOn(console, 'warn');
   });

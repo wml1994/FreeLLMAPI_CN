@@ -7,7 +7,7 @@ import { mintDashboardToken } from '../helpers/auth.js';
 
 // Upstream safeguard response metadata compatibility (related to #1589).
 //
-// FreeLLMAPI converts Anthropic → internal OpenAI-shaped chat and routes it
+// MyFreeAPI converts Anthropic → internal OpenAI-shaped chat and routes it
 // through the normal fallback loop; it is not a raw proxy to api.anthropic.com,
 // so an upstream that DOES return `safeguard_results` needs the field carried
 // through the response, and the client's `safeguards` request field + the
@@ -64,7 +64,7 @@ function mockJson(response: any) {
   const captured: { body: any; headers: any } = { body: null, headers: null };
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+    if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
       captured.body = JSON.parse(String((init as RequestInit).body));
       captured.headers = (init as RequestInit).headers;
       return { ok: true, json: () => Promise.resolve(response) } as any;
@@ -79,7 +79,7 @@ function mockStream(body: string) {
   const origFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+    if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
       return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
     return origFetch(url as any, init);
@@ -122,7 +122,7 @@ describe('Anthropic safeguards passthrough (#1589)', () => {
     db.prepare('DELETE FROM rate_limit_usage').run();
     db.prepare("DELETE FROM settings WHERE key = 'anthropic_model_map'").run();
     const { status } = await request(app, '/api/keys',
-      { platform: 'groq', key: 'gsk_anthropic_test', label: 't' },
+      { platform: 'qiniu', key: 'gsk_anthropic_test', label: 't' },
       { Authorization: `Bearer ${dashToken}` });
     expect(status).toBe(201);
   });

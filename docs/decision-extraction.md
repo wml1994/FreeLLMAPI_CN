@@ -29,7 +29,7 @@ Content-Type: application/json
 
 ### System One format (#2148)
 
-Set the format to `systemone` for servers that serve decision models at `POST {base_url}/systemone`: llama.cpp server, Ollama 0.35.0 and later, LM Studio, or another FreeLLMAPI. The request is the one `POST /v1/systemone` accepts here, forwarded with every question in one call:
+Set the format to `systemone` for servers that serve decision models at `POST {base_url}/systemone`: llama.cpp server, Ollama 0.35.0 and later, LM Studio, or another MyFreeAPI. The request is the one `POST /v1/systemone` accepts here, forwarded with every question in one call:
 
 ```http
 POST {base_url}/systemone

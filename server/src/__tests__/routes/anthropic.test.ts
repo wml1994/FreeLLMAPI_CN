@@ -77,7 +77,7 @@ function mockJson(response: any) {
   const captured: { body: any } = { body: null };
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+    if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
       captured.body = JSON.parse(String((init as RequestInit).body));
       return { ok: true, json: () => Promise.resolve(response) } as any;
     }
@@ -91,7 +91,7 @@ function mockGoogleJsonSequence(responses: any[]) {
   const capturedBodies: any[] = [];
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent')) {
+    if (urlStr.includes('open.bigmodel.cn/v1beta/models/gemini-3.5-flash:generateContent')) {
       capturedBodies.push(JSON.parse(String((init as RequestInit).body)));
       const response = responses.shift();
       if (!response) throw new Error('No mocked Google response left');
@@ -107,7 +107,7 @@ function mockStream(body: string) {
   const origFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const urlStr = typeof url === 'string' ? url : url.toString();
-    if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+    if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
       return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
     return origFetch(url as any, init);
@@ -155,7 +155,7 @@ describe('Anthropic-compatible /v1/messages', () => {
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
     `).run();
     const { status } = await request(app, '/api/keys',
-      { platform: 'groq', key: 'gsk_anthropic_test', label: 't' },
+      { platform: 'qiniu', key: 'gsk_anthropic_test', label: 't' },
       { Authorization: `Bearer ${dashToken}` });
     expect(status).toBe(201);
   });
@@ -181,13 +181,13 @@ describe('Anthropic-compatible /v1/messages', () => {
     expect(status).toBe(200);
     expect(body.type).toBe('message');
     expect(body.role).toBe('assistant');
-    expect(headers.get('x-routed-via')).toMatch(/^groq\//);
-    expect(body.model).toBe(headers.get('x-routed-via')!.slice('groq/'.length));
+    expect(headers.get('x-routed-via')).toMatch(/^qiniu\//);
+    expect(body.model).toBe(headers.get('x-routed-via')!.slice('qiniu/'.length));
     expect(body.content).toEqual([{ type: 'text', text: 'Hello from a free model.' }]);
     expect(body.stop_reason).toBe('end_turn');
     expect(body.usage).toEqual({ input_tokens: 11, output_tokens: 7 });
     expect(body.id).toMatch(/^msg_/);
-    expect(headers.get('x-routed-via')).toMatch(/^groq\//);
+    expect(headers.get('x-routed-via')).toMatch(/^qiniu\//);
   });
 
   it('forwards tool_choice.disable_parallel_tool_use as parallel_tool_calls: false', async () => {
@@ -269,71 +269,6 @@ describe('Anthropic-compatible /v1/messages', () => {
     expect(body.content[0]).toEqual({ type: 'text', text: 'It is sunny and 35C in Karachi.' });
   });
 
-  it('preserves Gemini thought_signature across an Anthropic tool loop (#487)', async () => {
-    const db = getDb();
-    db.prepare('DELETE FROM api_keys').run();
-    const addGoogle = await request(app, '/api/keys',
-      { platform: 'google', key: 'google_anthropic_thought_signature_test', label: 'g' },
-      { Authorization: `Bearer ${dashToken}` });
-    expect(addGoogle.status).toBe(201);
-
-    const capturedBodies = mockGoogleJsonSequence([
-      {
-        candidates: [{
-          content: {
-            parts: [{
-              thoughtSignature: 'sig_gemini_tool_1',
-              functionCall: {
-                id: 'call_gemini_1',
-                name: 'get_weather',
-                args: { city: 'Dublin' },
-              },
-            }],
-          },
-          finishReason: 'STOP',
-        }],
-        usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 4, totalTokenCount: 16 },
-      },
-      {
-        candidates: [{ content: { parts: [{ text: 'Rainy, 12C.' }] }, finishReason: 'STOP' }],
-        usageMetadata: { promptTokenCount: 18, candidatesTokenCount: 5, totalTokenCount: 23 },
-      },
-    ]);
-
-    const first = await request(app, '/v1/messages', {
-      model: 'gemini-3.5-flash', max_tokens: 128,
-      messages: [{ role: 'user', content: 'weather in Dublin?' }],
-      tools: [WEATHER_TOOL],
-    }, anthropicHeaders());
-
-    expect(first.status).toBe(200);
-    const toolUse = first.body.content.find((b: any) => b.type === 'tool_use');
-    expect(toolUse).toMatchObject({
-      id: 'call_gemini_1',
-      name: 'get_weather',
-      input: { city: 'Dublin' },
-      thought_signature: 'sig_gemini_tool_1',
-    });
-
-    const second = await request(app, '/v1/messages', {
-      model: 'gemini-3.5-flash', max_tokens: 128,
-      messages: [
-        { role: 'user', content: 'weather in Dublin?' },
-        { role: 'assistant', content: [toolUse] },
-        { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolUse.id, content: '{"temp":12,"condition":"rain"}' }] },
-      ],
-      tools: [WEATHER_TOOL],
-    }, anthropicHeaders());
-
-    expect(second.status).toBe(200);
-    expect(second.body.content).toEqual([{ type: 'text', text: 'Rainy, 12C.' }]);
-    const assistantEntry = capturedBodies[1].contents.find((c: any) => c.role === 'model');
-    expect(assistantEntry.parts[0]).toMatchObject({
-      thoughtSignature: 'sig_gemini_tool_1',
-      functionCall: { id: 'call_gemini_1', name: 'get_weather' },
-    });
-  });
-
   it('accepts an Anthropic image block and forwards it as an image_url block', async () => {
     const captured = mockJson(textCompletion('a cat'));
     const { status } = await request(app, '/v1/messages', {
@@ -375,8 +310,8 @@ describe('Anthropic-compatible /v1/messages', () => {
     expect(status).toBe(200);
     expect(headers.get('content-type')).toMatch(/text\/event-stream/);
     const events = sseEvents(text);
-    expect(headers.get('x-routed-via')).toMatch(/^groq\//);
-    expect(events[0].data.message.model).toBe(headers.get('x-routed-via')!.slice('groq/'.length));
+    expect(headers.get('x-routed-via')).toMatch(/^qiniu\//);
+    expect(events[0].data.message.model).toBe(headers.get('x-routed-via')!.slice('qiniu/'.length));
     const order = events.map(e => e.event);
     expect(order[0]).toBe('message_start');
     expect(order).toContain('content_block_start');
@@ -580,7 +515,7 @@ describe('Anthropic-compatible /v1/messages', () => {
 
   it('maps a Claude family to a pinned catalog model via the settings API', async () => {
     // Pick a real enabled groq model to pin "sonnet" to.
-    const groqModel = (getDb().prepare("SELECT model_id FROM models WHERE platform = 'groq' AND enabled = 1 ORDER BY intelligence_rank LIMIT 1").get() as { model_id: string }).model_id;
+    const groqModel = (getDb().prepare("SELECT model_id FROM models WHERE platform = 'qiniu' AND enabled = 1 ORDER BY intelligence_rank LIMIT 1").get() as { model_id: string }).model_id;
 
     const put = await send(app, 'PUT', '/api/settings/anthropic-map', { sonnet: groqModel }, { Authorization: `Bearer ${dashToken}` });
     expect(put.status).toBe(200);
@@ -595,7 +530,7 @@ describe('Anthropic-compatible /v1/messages', () => {
     }, anthropicHeaders());
     expect(status).toBe(200);
     expect(captured.body.model).toBe(groqModel);
-    expect(headers.get('x-routed-via')).toBe(`groq/${groqModel}`);
+    expect(headers.get('x-routed-via')).toBe(`qiniu/${groqModel}`);
   });
 
   it('GET /api/settings/anthropic-map returns defaults (all auto) when unset', async () => {
@@ -652,13 +587,13 @@ describe('Anthropic-compatible /v1/messages', () => {
       addedIds = [
         // The SAME model_id served by two platforms. Groq is tried first
         // (priority 10 < 20) and is the one that fails.
-        addModel('groq', SHARED, 'Shared Fallback Model', 10),
-        addModel('cerebras', SHARED, 'Shared Fallback Model', 20),
+        addModel('qiniu', SHARED, 'Shared Fallback Model', 10),
+        addModel('siliconflowcn', SHARED, 'Shared Fallback Model', 20),
         // A different model on the healthy platform, with the BEST priority in
         // the catalog — before the fix this is what answered the request.
-        addModel('cerebras', UNRELATED, 'Unrelated Test Model', 1),
+        addModel('siliconflowcn', UNRELATED, 'Unrelated Test Model', 1),
       ];
-      addKey('cerebras'); // the groq key is created by the outer beforeEach
+      addKey('siliconflowcn'); // the groq key is created by the outer beforeEach
     });
 
     afterEach(() => {
@@ -680,12 +615,12 @@ describe('Anthropic-compatible /v1/messages', () => {
       vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
         const u = String(url);
         const sent = init?.body ? JSON.parse(String(init.body)) : {};
-        if (u.includes('api.groq.com')) {
-          seen.push(`groq/${sent.model}`);
+        if (u.includes('api.qnaigc.com')) {
+          seen.push(`qiniu/${sent.model}`);
           return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 });
         }
-        if (u.includes('api.cerebras.ai')) {
-          seen.push(`cerebras/${sent.model}`);
+        if (u.includes('api.siliconflow.cn')) {
+          seen.push(`siliconflowcn/${sent.model}`);
           return new Response(JSON.stringify({
             id: 'chatcmpl-c', object: 'chat.completion', created: 1, model: sent.model,
             choices: [{ index: 0, message: { role: 'assistant', content: `answer from cerebras ${sent.model}` }, finish_reason: 'stop' }],
@@ -706,9 +641,9 @@ describe('Anthropic-compatible /v1/messages', () => {
 
       expect(status).toBe(200);
       // Same model, second provider — not the better-priority unrelated model.
-      expect(headers.get('x-routed-via')).toBe(`cerebras/${SHARED}`);
+      expect(headers.get('x-routed-via')).toBe(`siliconflowcn/${SHARED}`);
       expect(body.content[0].text).toBe(`answer from cerebras ${SHARED}`);
-      expect(seen).toEqual([`groq/${SHARED}`, `cerebras/${SHARED}`]);
+      expect(seen).toEqual([`qiniu/${SHARED}`, `siliconflowcn/${SHARED}`]);
       expect(seen.some(s => s.includes(UNRELATED))).toBe(false);
     });
 
@@ -718,8 +653,8 @@ describe('Anthropic-compatible /v1/messages', () => {
       vi.spyOn(global, 'fetch').mockImplementation(async (url: any, init?: any) => {
         const u = String(url);
         const sent = init?.body ? JSON.parse(String(init.body)) : {};
-        if (u.includes('api.groq.com') || u.includes('api.cerebras.ai')) {
-          seen.push(`${u.includes('api.groq.com') ? 'groq' : 'cerebras'}/${sent.model}`);
+        if (u.includes('api.qnaigc.com') || u.includes('api.siliconflow.cn')) {
+          seen.push(`${u.includes('api.qnaigc.com') ? 'qiniu' : 'siliconflowcn'}/${sent.model}`);
           return new Response(JSON.stringify({ error: { message: 'rate limited' } }), { status: 429 });
         }
         return orig(url, init);
@@ -746,7 +681,7 @@ describe('Anthropic-compatible /v1/messages', () => {
       }, anthropicHeaders());
 
       expect(status).toBe(200);
-      expect(headers.get('x-routed-via')).toBe(`cerebras/${UNRELATED}`);
+      expect(headers.get('x-routed-via')).toBe(`siliconflowcn/${UNRELATED}`);
       expect(body.model).toBe(UNRELATED);
     });
 
@@ -755,7 +690,7 @@ describe('Anthropic-compatible /v1/messages', () => {
       const orig = global.fetch;
       vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
         const host = new URL(String(url)).hostname;
-        const platform = host === 'api.groq.com' ? 'groq' : host === 'api.cerebras.ai' ? 'cerebras' : null;
+        const platform = host === 'api.qnaigc.com' ? 'qiniu' : host === 'api.siliconflow.cn' ? 'siliconflowcn' : null;
         if (!platform) return orig(url, init);
         const sent = JSON.parse(String(init?.body));
         seen.push(`${platform}/${sent.model}`);
@@ -799,7 +734,7 @@ describe('Anthropic-compatible /v1/messages', () => {
       it('answers 404 not_found_error for a catalog id that is disabled', async () => {
         const seen: string[] = [];
         mockTwoPlatforms(seen);
-        const disabledId = addModel('cerebras', 'disabled-test-model', 'Disabled Test Model', 5);
+        const disabledId = addModel('siliconflowcn', 'disabled-test-model', 'Disabled Test Model', 5);
         addedIds.push(disabledId);
         getDb().prepare('UPDATE models SET enabled = 0 WHERE id = ?').run(disabledId);
 
@@ -817,7 +752,7 @@ describe('Anthropic-compatible /v1/messages', () => {
         const seen: string[] = [];
         mockTwoPlatforms(seen);
         // mistral has no key in this suite.
-        addedIds.push(addModel('mistral', 'keyless-test-model', 'Keyless Test Model', 5));
+        addedIds.push(addModel('volcengine', 'keyless-test-model', 'Keyless Test Model', 5));
 
         const { status, body, headers } = await request(app, '/v1/messages', {
           model: 'keyless-test-model', max_tokens: 64, messages: [{ role: 'user', content: 'hi' }],
@@ -834,12 +769,12 @@ describe('Anthropic-compatible /v1/messages', () => {
         mockTwoPlatforms(seen);
 
         const { status, headers } = await request(app, '/v1/messages', {
-          model: `cerebras:${SHARED}`, max_tokens: 64, messages: [{ role: 'user', content: 'hi' }],
+          model: `siliconflowcn:${SHARED}`, max_tokens: 64, messages: [{ role: 'user', content: 'hi' }],
         }, anthropicHeaders());
 
         expect(status).toBe(200);
-        expect(headers.get('x-routed-via')).toBe(`cerebras/${SHARED}`);
-        expect(seen).toEqual([`cerebras/${SHARED}`]);
+        expect(headers.get('x-routed-via')).toBe(`siliconflowcn/${SHARED}`);
+        expect(seen).toEqual([`siliconflowcn/${SHARED}`]);
       });
 
       it('behaves the same when the request is streamed', async () => {

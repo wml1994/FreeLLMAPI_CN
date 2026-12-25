@@ -1,5 +1,4 @@
 import type { ApiKey } from '../../../shared/types'
-import { isSearchPlatform } from './search'
 
 export interface CatalogProviderEntry {
   platform: string
@@ -56,7 +55,7 @@ export function summarizePausedKeys(keys: readonly ApiKey[] | unknown, now = Dat
   }
 
   for (const key of keys as readonly ApiKey[]) {
-    if (!key.enabled || isSearchPlatform(key.platform)) continue
+    if (!key.enabled) continue
     const providerKey = key.platform === 'custom'
       ? `custom:${key.baseUrl || key.id}`
       : key.platform

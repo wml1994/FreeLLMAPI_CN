@@ -62,13 +62,13 @@ const emptyWithFinish = (finish: string) => ({
 
 function firstCalledModelDbId(): number {
   const modelId = chatCompletion.mock.calls[0][2] as string;
-  const row = getDb().prepare("SELECT id FROM models WHERE platform = 'groq' AND model_id = ?").get(modelId) as { id: number };
+  const row = getDb().prepare("SELECT id FROM models WHERE platform = 'qiniu' AND model_id = ?").get(modelId) as { id: number };
   return row.id;
 }
 
 function cooldownRowFor(modelId: string) {
   return getDb().prepare(
-    "SELECT expires_at_ms FROM rate_limit_cooldowns WHERE platform = 'groq' AND model_id = ?",
+    "SELECT expires_at_ms FROM rate_limit_cooldowns WHERE platform = 'qiniu' AND model_id = ?",
   ).get(modelId) as { expires_at_ms: number } | undefined;
 }
 
@@ -87,7 +87,7 @@ describe('fallback hardening (items 3, 4, 5, 6)', () => {
     const { encrypted, iv, authTag } = encrypt('hardening-test-key');
     db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'hardening', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'hardening', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
   });
 

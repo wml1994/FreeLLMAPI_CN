@@ -46,19 +46,19 @@ describe('syncOpencodeCredential', () => {
 
   it('replaces a stale stored key and leaves other providers alone', () => {
     seed([
-      ['c1', 'freellmapi', JSON.stringify({ type: 'key', key: 'fla_stale' })],
+      ['c1', 'myfreeapi', JSON.stringify({ type: 'key', key: 'fla_stale' })],
       ['c2', 'anthropic', JSON.stringify({ type: 'oauth', refresh: 'r' })],
     ]);
-    const result = syncOpencodeCredential(dbPath, 'freellmapi-new', open);
+    const result = syncOpencodeCredential(dbPath, 'myfreeapi-new', open);
     expect(result).toMatchObject({ status: 'updated', rows: 1 });
     const after = values();
-    expect(JSON.parse(after.c1)).toEqual({ type: 'key', key: 'freellmapi-new' });
+    expect(JSON.parse(after.c1)).toEqual({ type: 'key', key: 'myfreeapi-new' });
     expect(JSON.parse(after.c2)).toEqual({ type: 'oauth', refresh: 'r' });
-    expect(credentialSyncNote(result)).toContain('Updated the FreeLLMAPI key');
+    expect(credentialSyncNote(result)).toContain('Updated the MyFreeAPI key');
   });
 
   it('keeps extra fields OpenCode stored and reports unchanged on a re-run', () => {
-    seed([['c1', 'freellmapi', JSON.stringify({ type: 'key', key: 'old', extra: 1 })]]);
+    seed([['c1', 'myfreeapi', JSON.stringify({ type: 'key', key: 'old', extra: 1 })]]);
     syncOpencodeCredential(dbPath, 'k', open);
     expect(JSON.parse(values().c1)).toEqual({ type: 'key', key: 'k', extra: 1 });
     expect(syncOpencodeCredential(dbPath, 'k', open).status).toBe('unchanged');
@@ -78,7 +78,7 @@ describe('syncOpencodeCredential', () => {
   });
 
   it('reports a missing SQLite driver with a hint instead of throwing', () => {
-    seed([['c1', 'freellmapi', '{"type":"key","key":"old"}']]);
+    seed([['c1', 'myfreeapi', '{"type":"key","key":"old"}']]);
     const result = syncOpencodeCredential(dbPath, 'k', null);
     expect(result.status).toBe('unavailable');
     expect(credentialSyncNote(result)).toContain('Node.js 22.13');

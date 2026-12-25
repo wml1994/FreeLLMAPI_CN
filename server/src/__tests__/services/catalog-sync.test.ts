@@ -18,7 +18,7 @@ type AnyCatalog = Parameters<typeof applyCatalog>[1];
 
 function baseModel(over: Partial<AnyCatalog['models'][number]> = {}): AnyCatalog['models'][number] {
   return {
-    platform: 'groq',
+    platform: 'qiniu',
     modelId: 'test-model',
     displayName: 'Test Model',
     intelligenceRank: 10,
@@ -113,7 +113,7 @@ describe('applyCatalog', () => {
     expect(counts.inserted).toBe(1);
 
     const row = getDb()
-      .prepare("SELECT id, enabled FROM models WHERE platform = 'groq' AND model_id = 'brand-new-model'")
+      .prepare("SELECT id, enabled FROM models WHERE platform = 'qiniu' AND model_id = 'brand-new-model'")
       .get() as { id: number; enabled: number };
     expect(row.enabled).toBe(1);
     const fb = getDb().prepare('SELECT id FROM fallback_config WHERE model_db_id = ?').get(row.id);
@@ -126,14 +126,14 @@ describe('applyCatalog', () => {
 
     // User disables the model locally; catalog still says enabled -> stays off.
     getDb()
-      .prepare("UPDATE models SET enabled = 0 WHERE platform = 'groq' AND model_id = 'brand-new-model'")
+      .prepare("UPDATE models SET enabled = 0 WHERE platform = 'qiniu' AND model_id = 'brand-new-model'")
       .run();
     target.displayName = 'Brand New v2';
     target.limits = { rpm: 99, rpd: null, tpm: null, tpd: null };
     applyCatalog(getDb(), catalogOf(models));
 
     let row = getDb()
-      .prepare("SELECT display_name, rpm_limit, enabled FROM models WHERE platform = 'groq' AND model_id = 'brand-new-model'")
+      .prepare("SELECT display_name, rpm_limit, enabled FROM models WHERE platform = 'qiniu' AND model_id = 'brand-new-model'")
       .get() as { display_name: string; rpm_limit: number; enabled: number };
     expect(row.display_name).toBe('Brand New v2');
     expect(row.rpm_limit).toBe(99);
@@ -141,12 +141,12 @@ describe('applyCatalog', () => {
 
     // Catalog disables (dead upstream) -> force off even if user re-enabled.
     getDb()
-      .prepare("UPDATE models SET enabled = 1 WHERE platform = 'groq' AND model_id = 'brand-new-model'")
+      .prepare("UPDATE models SET enabled = 1 WHERE platform = 'qiniu' AND model_id = 'brand-new-model'")
       .run();
     target.enabled = false;
     applyCatalog(getDb(), catalogOf(models));
     row = getDb()
-      .prepare("SELECT display_name, rpm_limit, enabled FROM models WHERE platform = 'groq' AND model_id = 'brand-new-model'")
+      .prepare("SELECT display_name, rpm_limit, enabled FROM models WHERE platform = 'qiniu' AND model_id = 'brand-new-model'")
       .get() as typeof row;
     expect(row.enabled).toBe(0);
   });
@@ -169,12 +169,12 @@ describe('applyCatalog', () => {
     // used to leave behind on standard platforms.
     const chat = db.prepare(`
       INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, key_id, enabled, source)
-      VALUES ('groq', 'orphan-sync-chat-1516', 'Orphan Chat', 50, 50, 'Large', 999999, 1, 'user')
+      VALUES ('qiniu', 'orphan-sync-chat-1516', 'Orphan Chat', 50, 50, 'Large', 999999, 1, 'user')
     `).run();
     db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, 9999, 1)').run(chat.lastInsertRowid);
     db.prepare(`
       INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label, key_id)
-      VALUES ('fam-sync-1516', 'groq', 'orphan-sync-embed-1516', 'Orphan Embed', 768, 1, 1, 'test', 999999)
+      VALUES ('fam-sync-1516', 'qiniu', 'orphan-sync-embed-1516', 'Orphan Embed', 768, 1, 1, 'test', 999999)
     `).run();
 
     const counts = applyCatalog(db, catalogOf(existingAsCatalogModels()));
@@ -208,7 +208,7 @@ describe('applyCatalog', () => {
     }));
     applyCatalog(getDb(), catalogOf(models));
 
-    upsertModelOverrides(getDb(), 'groq', 'override-model', {
+    upsertModelOverrides(getDb(), 'qiniu', 'override-model', {
       displayName: 'Local Name',
       contextWindow: 12345,
       supportsTools: true,
@@ -226,7 +226,7 @@ describe('applyCatalog', () => {
     const row = getDb().prepare(`
       SELECT display_name, context_window, supports_tools
         FROM models
-       WHERE platform = 'groq' AND model_id = 'override-model'
+       WHERE platform = 'qiniu' AND model_id = 'override-model'
     `).get() as { display_name: string; context_window: number; supports_tools: number };
     expect(row).toEqual({ display_name: 'Local Name', context_window: 12345, supports_tools: 1 });
   });
@@ -235,14 +235,14 @@ describe('applyCatalog', () => {
     const models = existingAsCatalogModels().filter((m) => m.modelId !== 'tombstone-model');
     models.push(baseModel({ modelId: 'tombstone-model', displayName: 'Tombstone Me' }));
     applyCatalog(getDb(), catalogOf(models));
-    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'groq' AND model_id = 'tombstone-model'").get()).toBeDefined();
+    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'qiniu' AND model_id = 'tombstone-model'").get()).toBeDefined();
 
-    recordCatalogModelTombstone(getDb(), 'chat', 'groq', 'tombstone-model');
+    recordCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'tombstone-model');
     applyCatalog(getDb(), catalogOf(models));
-    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'groq' AND model_id = 'tombstone-model'").get()).toBeUndefined();
+    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'qiniu' AND model_id = 'tombstone-model'").get()).toBeUndefined();
 
     applyCatalog(getDb(), catalogOf(models));
-    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'groq' AND model_id = 'tombstone-model'").get()).toBeUndefined();
+    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'qiniu' AND model_id = 'tombstone-model'").get()).toBeUndefined();
   });
 
   it('skips models for platforms this binary has no provider for', () => {
@@ -261,61 +261,54 @@ describe('applyCatalog', () => {
     expect(getDb().prepare("SELECT id FROM models WHERE platform = 'auray'").get()).toBeUndefined();
   });
 
-  it('imports the new chat providers and keeps Speechify exclusively in audio', () => {
+  it('skips chat and audio rows for platforms this binary no longer ships', () => {
     const models = existingAsCatalogModels();
     models.push(baseModel({ platform: 'clod', modelId: 'test-clod' }));
     models.push(baseModel({ platform: 'blaze', modelId: 'test-blaze' }));
     models.push(baseModel({ platform: 'speechify', modelId: 'test-simba', modality: 'audio' }));
-    applyCatalog(getDb(), catalogOf(models));
-    for (const platform of ['clod', 'blaze']) {
-      expect(getDb().prepare('SELECT enabled FROM models WHERE platform = ?').get(platform)).toEqual({ enabled: 1 });
+    const counts = applyCatalog(getDb(), catalogOf(models));
+    expect(counts.skippedUnknownPlatform).toBeGreaterThanOrEqual(3);
+    for (const platform of ['clod', 'blaze', 'speechify']) {
+      expect(getDb().prepare('SELECT id FROM models WHERE platform = ?').get(platform)).toBeUndefined();
+      expect(getDb().prepare('SELECT id FROM media_models WHERE platform = ?').get(platform)).toBeUndefined();
     }
-    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'speechify'").get()).toBeUndefined();
-    expect(getDb().prepare("SELECT model_id, modality, enabled FROM media_models WHERE platform = 'speechify'").get()).toEqual({ model_id: 'test-simba', modality: 'audio', enabled: 1 });
   });
 
-  it('imports Free.ai speech only from the catalog, never as a chat model or bundled seed', () => {
-    expect(getDb().prepare("SELECT id FROM media_models WHERE platform='freeai'").get()).toBeUndefined();
-    const catalog = catalogOf([...existingAsCatalogModels(), baseModel({ platform: 'freeai', modelId: 'kokoro', modality: 'audio' })]);
+  it('lands generative audio rows only for media-managed platforms', () => {
+    const models = existingAsCatalogModels().filter((m) => m.modelId !== 'kokoro');
+    models.push(baseModel({ platform: 'siliconflow', modelId: 'kokoro', displayName: 'Kokoro TTS', modality: 'audio' }));
+    const catalog = catalogOf(models);
     applyCatalog(getDb(), catalog);
-    applyCatalog(getDb(), catalog);
-    expect(getDb().prepare("SELECT id FROM models WHERE platform='freeai'").get()).toBeUndefined();
-    expect(getDb().prepare("SELECT model_id, modality, enabled FROM media_models WHERE platform='freeai'").all()).toEqual([{ model_id: 'kokoro', modality: 'audio', enabled: 1 }]);
+    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'siliconflow' AND model_id = 'kokoro'").get()).toBeUndefined();
+    expect(getDb().prepare("SELECT modality, enabled FROM media_models WHERE platform = 'siliconflow' AND model_id = 'kokoro'").get())
+      .toEqual({ modality: 'audio', enabled: 1 });
+    // Idempotent: a second apply must not duplicate the media row.
+    const second = applyCatalog(getDb(), catalog);
+    expect(second.inserted).toBe(0);
   });
 
-  it('adds Speka chat and embedding rows only when the signed catalog supplies them', () => {
-    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'speka'").get()).toBeUndefined();
-    expect(getDb().prepare("SELECT id FROM embedding_models WHERE platform = 'speka'").get()).toBeUndefined();
-    const catalog = catalogOf([...existingAsCatalogModels(), baseModel({ platform: 'speka', modelId: 'z-ai/glm-5.3' })]);
+  it('adds chat and embedding rows only when the catalog supplies them', () => {
+    expect(getDb().prepare("SELECT id FROM models WHERE platform = 'siliconflow' AND model_id = 'sf-catalog-chat'").get()).toBeUndefined();
+    expect(getDb().prepare("SELECT id FROM embedding_models WHERE platform = 'siliconflow' AND model_id = 'sf-catalog-embed'").get()).toBeUndefined();
+    const catalog = catalogOf([...existingAsCatalogModels(), baseModel({ platform: 'siliconflow', modelId: 'sf-catalog-chat' })]);
     catalog.embeddings = [...existingAsCatalogEmbeddings(), {
-      family: 'nemotron-3-embed-1b-speka', platform: 'speka', modelId: 'nvidia/nemotron-3-embed-1b',
-      displayName: 'Nemotron 3 Embed 1B (Speka)', dimensions: 2048, maxInputTokens: 8192,
-      priority: 1, enabled: true, quotaLabel: '$1/month shared',
+      family: 'sf-catalog-embed', platform: 'siliconflow', modelId: 'sf-catalog-embed',
+      displayName: 'Catalog Embed', dimensions: 2048, maxInputTokens: 8192,
+      priority: 1, enabled: true, quotaLabel: 'free',
     }];
     applyCatalog(getDb(), catalog);
-    expect(getDb().prepare("SELECT enabled FROM models WHERE platform = 'speka'").get()).toEqual({ enabled: 1 });
-    expect(getDb().prepare("SELECT dimensions, enabled FROM embedding_models WHERE platform = 'speka'").get()).toEqual({ dimensions: 2048, enabled: 1 });
+    expect(getDb().prepare("SELECT enabled FROM models WHERE platform = 'siliconflow' AND model_id = 'sf-catalog-chat'").get()).toEqual({ enabled: 1 });
+    expect(getDb().prepare("SELECT dimensions, enabled FROM embedding_models WHERE platform = 'siliconflow' AND model_id = 'sf-catalog-embed'").get()).toEqual({ dimensions: 2048, enabled: 1 });
   });
 
   it('applies the full embedding snapshot and retires a replaced provider id', () => {
     const embeddings = existingAsCatalogEmbeddings();
-    const openRouter = embeddings.find(
-      (m) => m.platform === 'openrouter' && m.modelId === 'nvidia/llama-nemotron-embed-vl-1b-v2',
+    const replaced = embeddings.find(
+      (m) => m.platform === 'siliconflow' && m.modelId === 'Qwen/Qwen3-Embedding-0.6B',
     );
-    expect(openRouter).toBeDefined();
-    openRouter!.modelId = 'nvidia/llama-nemotron-embed-vl-1b-v2:free';
-    openRouter!.displayName = 'Nemotron Embed VL 1B (OR free)';
-    embeddings.push({
-      family: 'sea-lion-e5-embedding-600m',
-      platform: 'sealion',
-      modelId: 'aisingapore/SEA-LION-E5-Embedding-600M',
-      displayName: 'SEA-LION E5 Embedding 600M',
-      dimensions: 1024,
-      maxInputTokens: 8192,
-      priority: 1,
-      enabled: true,
-      quotaLabel: 'free · 10 rpm',
-    });
+    expect(replaced).toBeDefined();
+    replaced!.modelId = 'Qwen/Qwen3-Embedding-0.6B:free';
+    replaced!.displayName = 'Qwen3 Embedding 0.6B (free)';
     const catalog = catalogOf(existingAsCatalogModels());
     catalog.embeddings = embeddings;
 
@@ -323,16 +316,16 @@ describe('applyCatalog', () => {
 
     expect(getDb().prepare(`
       SELECT id FROM embedding_models
-       WHERE platform = 'openrouter' AND model_id = 'nvidia/llama-nemotron-embed-vl-1b-v2'
+       WHERE platform = 'siliconflow' AND model_id = 'Qwen/Qwen3-Embedding-0.6B'
     `).get()).toBeUndefined();
     expect(getDb().prepare(`
-      SELECT id FROM embedding_models
-       WHERE platform = 'openrouter' AND model_id = 'nvidia/llama-nemotron-embed-vl-1b-v2:free'
-    `).get()).toBeDefined();
+      SELECT id, dimensions FROM embedding_models
+       WHERE platform = 'siliconflow' AND model_id = 'Qwen/Qwen3-Embedding-0.6B:free'
+    `).get()).toEqual({ id: expect.any(Number), dimensions: 1024 });
+    // Unlisted platforms are skipped, not imported.
     expect(getDb().prepare(`
-      SELECT dimensions FROM embedding_models
-       WHERE platform = 'sealion' AND model_id = 'aisingapore/SEA-LION-E5-Embedding-600M'
-    `).get()).toEqual({ dimensions: 1024 });
+      SELECT id FROM embedding_models WHERE platform = 'sealion'
+    `).get()).toBeUndefined();
   });
 
   it('replaces quirks wholesale', () => {
@@ -342,7 +335,7 @@ describe('applyCatalog', () => {
         title: 'Fresh quirk',
         body: 'New knowledge from the catalog.',
         severity: 'warning',
-        targets: [{ platform: 'groq', modelGlob: null }],
+        targets: [{ platform: 'qiniu', modelGlob: null }],
       },
     ];
     const counts = applyCatalog(getDb(), catalogOf(existingAsCatalogModels(), quirks));
@@ -351,7 +344,7 @@ describe('applyCatalog', () => {
     const all = getDb().prepare('SELECT slug FROM quirks').all() as { slug: string }[];
     expect(all.map((q) => q.slug)).toEqual(['fresh-quirk']);
     const targets = getDb().prepare('SELECT platform, model_glob FROM quirk_targets').all();
-    expect(targets).toEqual([{ platform: 'groq', model_glob: null }]);
+    expect(targets).toEqual([{ platform: 'qiniu', model_glob: null }]);
   });
 });
 
@@ -377,7 +370,7 @@ describe('reapplyCachedCatalog', () => {
     // not a first-init-only seed row — that re-insertion is the exact drift
     // this function exists to undo.
     const models = existingAsCatalogModels();
-    const victim = models.find((m) => m.platform === 'openrouter' && m.modelId === 'moonshotai/kimi-k2.6:free')!;
+    const victim = models.find((m) => m.platform === 'siliconflow' && m.modelId === 'moonshotai/kimi-k2.6:free')!;
     expect(victim).toBeDefined();
     const remaining = models.filter((m) => m.modelId !== victim.modelId);
     const catalog = catalogOf(remaining);
@@ -421,15 +414,15 @@ describe('reapplyCachedCatalog', () => {
     cacheCatalog(catalog);
 
     const row = getDb()
-      .prepare("SELECT id FROM models WHERE platform = 'groq' AND model_id = 'replay-retired'")
+      .prepare("SELECT id FROM models WHERE platform = 'qiniu' AND model_id = 'replay-retired'")
       .get() as { id: number };
-    expect(retireCatalogModelUpstream(getDb(), row.id, 'groq', 'replay-retired', 'HTTP 410 gone')).toBe(true);
+    expect(retireCatalogModelUpstream(getDb(), row.id, 'qiniu', 'replay-retired', 'HTTP 410 gone')).toBe(true);
     const chainOff = () =>
       (getDb().prepare('SELECT enabled FROM fallback_config WHERE model_db_id = ?').get(row.id) as { enabled: number }).enabled;
     expect(chainOff()).toBe(0);
 
     expect(reapplyCachedCatalog().reapplied).toBe(true);
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'replay-retired')?.source).toBe('upstream_eol');
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'replay-retired')?.source).toBe('upstream_eol');
     expect(chainOff()).toBe(0);
     // Retirement disables the chain entries, never the row: the dashboard keeps
     // showing it as retired upstream rather than losing it.
@@ -442,22 +435,22 @@ describe('reapplyCachedCatalog', () => {
     const newer = catalogOf(existingAsCatalogModels());
     newer.version = '2099.02.02';
     applyCatalog(getDb(), newer);
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'replay-retired')?.source).toBe('upstream_eol');
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'replay-retired')?.source).toBe('upstream_eol');
     expect(chainOff()).toBe(0);
 
     // The catalog lists it disabled (agrees it is gone), then enabled again
     // (the provider brought it back): only that lifts the retirement.
     const disabled = catalogOf(existingAsCatalogModels().map((m) =>
-      m.platform === 'groq' && m.modelId === 'replay-retired' ? { ...m, enabled: false } : m));
+      m.platform === 'qiniu' && m.modelId === 'replay-retired' ? { ...m, enabled: false } : m));
     disabled.version = '2099.02.03';
     applyCatalog(getDb(), disabled);
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'replay-retired')?.source).toBe('upstream_eol');
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'replay-retired')?.source).toBe('upstream_eol');
 
     const relisted = catalogOf(existingAsCatalogModels().map((m) =>
-      m.platform === 'groq' && m.modelId === 'replay-retired' ? { ...m, enabled: true } : m));
+      m.platform === 'qiniu' && m.modelId === 'replay-retired' ? { ...m, enabled: true } : m));
     relisted.version = '2099.02.04';
     applyCatalog(getDb(), relisted);
-    expect(getCatalogModelTombstone(getDb(), 'chat', 'groq', 'replay-retired')).toBeUndefined();
+    expect(getCatalogModelTombstone(getDb(), 'chat', 'qiniu', 'replay-retired')).toBeUndefined();
     expect(chainOff()).toBe(1);
   });
 
@@ -498,10 +491,10 @@ describe('applyCatalog: transcriptionModels', () => {
 
   function sttRoster(): CatalogTranscription[] {
     return [
-      { platform: 'groq', modelId: 'whisper-large-v3-turbo', displayName: 'Whisper Large v3 Turbo (Groq)', priority: 0, enabled: true, maxBytes: 26214400 },
-      { platform: 'groq', modelId: 'whisper-large-v3', displayName: 'Whisper Large v3 (Groq)', priority: 1, enabled: true, maxBytes: 26214400 },
-      { platform: 'cloudflare', modelId: '@cf/openai/whisper-large-v3-turbo', displayName: 'Whisper Large v3 Turbo (Cloudflare Workers AI)', priority: 2, enabled: true, subtitleFormats: ['vtt'], requestStyle: 'json' },
-      { platform: 'cloudflare', modelId: '@cf/openai/whisper', displayName: 'Whisper (Cloudflare Workers AI)', priority: 3, enabled: true, subtitleFormats: ['vtt'], requestStyle: 'binary' },
+      { platform: 'custom', modelId: 'whisper-large-v3-turbo', displayName: 'Whisper Large v3 Turbo', priority: 0, enabled: true, maxBytes: 26214400 },
+      { platform: 'custom', modelId: 'whisper-large-v3', displayName: 'Whisper Large v3', priority: 1, enabled: true },
+      { platform: 'custom', modelId: 'parakeet-stt', displayName: 'Parakeet', priority: 2, enabled: true, subtitleFormats: ['vtt'], requestStyle: 'json' },
+      { platform: 'custom', modelId: 'whisper', displayName: 'Whisper', priority: 3, enabled: true, subtitleFormats: ['vtt'], requestStyle: 'binary' },
     ];
   }
 
@@ -509,8 +502,8 @@ describe('applyCatalog: transcriptionModels', () => {
   function sttCatalog(entries?: CatalogTranscription[]): AnyCatalog {
     const models = existingAsCatalogModels();
     models.push(baseModel({
-      platform: 'cloudflare',
-      modelId: '@cf/test/image-model',
+      platform: 'siliconflow',
+      modelId: 'siliconflow/test-image-model',
       displayName: 'Test Image Model',
       modality: 'image',
     }));
@@ -534,10 +527,10 @@ describe('applyCatalog: transcriptionModels', () => {
 
     const rows = sttRows();
     expect(rows.map(r => `${r.platform}:${r.model_id}`)).toEqual([
-      'groq:whisper-large-v3-turbo',
-      'groq:whisper-large-v3',
-      'cloudflare:@cf/openai/whisper-large-v3-turbo',
-      'cloudflare:@cf/openai/whisper',
+      'custom:whisper-large-v3-turbo',
+      'custom:whisper-large-v3',
+      'custom:parakeet-stt',
+      'custom:whisper',
     ]);
     expect(JSON.parse(rows[0].meta_json!)).toEqual({ maxBytes: 26214400 });
     expect(JSON.parse(rows[2].meta_json!)).toEqual({ subtitleFormats: ['vtt'], requestStyle: 'json' });
@@ -545,7 +538,7 @@ describe('applyCatalog: transcriptionModels', () => {
 
     // The image row landed alongside, in its own modality.
     const image = getDb().prepare(
-      "SELECT modality FROM media_models WHERE platform = 'cloudflare' AND model_id = '@cf/test/image-model'",
+      "SELECT modality FROM media_models WHERE platform = 'siliconflow' AND model_id = 'siliconflow/test-image-model'",
     ).get() as { modality: string };
     expect(image.modality).toBe('image');
   });
@@ -578,33 +571,33 @@ describe('applyCatalog: transcriptionModels', () => {
   });
 
   it('prunes dropped transcription rows, scoped to the modality', () => {
-    const roster = sttRoster().filter(m => m.modelId !== '@cf/openai/whisper');
+    const roster = sttRoster().filter(m => m.modelId !== 'whisper');
     const counts = applyCatalog(getDb(), sttCatalog(roster));
     expect(counts.removed).toBe(1);
-    expect(sttRows().map(r => r.model_id)).not.toContain('@cf/openai/whisper');
+    expect(sttRows().map(r => r.model_id)).not.toContain('whisper');
     // Image row untouched by the transcription prune.
     expect(getDb().prepare(
-      "SELECT id FROM media_models WHERE model_id = '@cf/test/image-model'",
+      "SELECT id FROM media_models WHERE model_id = 'siliconflow/test-image-model'",
     ).get()).toBeDefined();
   });
 
   it('skips entries for platforms without a transcription adapter', () => {
     const roster = sttRoster();
-    roster.push({ platform: 'nvidia', modelId: 'parakeet-stt', displayName: 'Parakeet', priority: 9, enabled: true });
+    roster.push({ platform: 'modelscope', modelId: 'modelscope-parakeet-stt', displayName: 'Parakeet', priority: 9, enabled: true });
     const counts = applyCatalog(getDb(), sttCatalog(roster));
     expect(counts.skippedUnknownPlatform).toBeGreaterThanOrEqual(1);
-    expect(sttRows().map(r => r.model_id)).not.toContain('parakeet-stt');
+    expect(sttRows().map(r => r.model_id)).not.toContain('modelscope-parakeet-stt');
   });
 
   it('tombstoned (user-deleted) transcription models stay deleted', () => {
-    recordCatalogModelTombstone(getDb(), 'media', 'groq', 'whisper-large-v3');
+    recordCatalogModelTombstone(getDb(), 'media', 'custom', 'whisper-large-v3');
     applyCatalog(getDb(), sttCatalog(sttRoster()));
     expect(sttRows().map(r => r.model_id)).not.toContain('whisper-large-v3');
   });
 
   it('a malformed transcriptionModels key rejects the whole payload', () => {
     const catalog = sttCatalog(sttRoster());
-    (catalog as any).transcriptionModels = [{ platform: 'groq' }]; // missing required fields
+    (catalog as any).transcriptionModels = [{ platform: 'qiniu' }]; // missing required fields
     setSetting('catalog_applied_json', JSON.stringify(catalog));
     // isCatalog gates both the network and the cached re-apply paths.
     expect(reapplyCachedCatalog().reapplied).toBe(false);
@@ -613,7 +606,8 @@ describe('applyCatalog: transcriptionModels', () => {
 
 // Video models use a dedicated optional top-level registry. That shape is the
 // backward-compatibility boundary: clients released before video support ignore
-// it, instead of misclassifying an unknown models[].modality as chat.
+// it, instead of misclassifying an unknown models[].modality as chat. No
+// retained platform ships a video adapter, so every entry is withdrawn.
 describe('applyCatalog: videoModels', () => {
   type CatalogVideo = NonNullable<AnyCatalog['videoModels']>[number];
 
@@ -625,7 +619,7 @@ describe('applyCatalog: videoModels', () => {
   function videoRoster(): CatalogVideo[] {
     return [
       {
-        platform: 'pollinations',
+        platform: 'teleai',
         modelId: 'nova-reel',
         displayName: 'Nova Reel',
         priority: 0,
@@ -633,7 +627,7 @@ describe('applyCatalog: videoModels', () => {
         quotaLabel: 'Recurring daily Pollen refill',
       },
       {
-        platform: 'huggingface',
+        platform: 'xfmaas',
         modelId: 'Lightricks/LTX-Video-0.9.5',
         displayName: 'LTX-Video 0.9.5',
         priority: 1,
@@ -659,35 +653,17 @@ describe('applyCatalog: videoModels', () => {
     `).all() as any;
   }
 
-  it('lands the video roster and provider-native metadata in media_models', () => {
+  it('withdraws every video entry: no retained platform ships a video adapter', () => {
     const counts = applyCatalog(getDb(), videoCatalog(videoRoster()));
-    expect(counts.inserted).toBeGreaterThanOrEqual(2);
-    expect(videoRows().map(r => `${r.platform}:${r.model_id}`)).toEqual([
-      'pollinations:nova-reel',
-      'huggingface:Lightricks/LTX-Video-0.9.5',
-    ]);
-    expect(videoRows()[0].meta_json).toBeNull();
-    expect(JSON.parse(videoRows()[1].meta_json!)).toEqual({ providerModelId: 'fal-ai/ltx-video-v095' });
+    expect(counts.skippedUnknownPlatform).toBeGreaterThanOrEqual(2);
+    expect(counts.inserted).toBe(0);
+    expect(videoRows()).toEqual([]);
   });
 
-  it('retains video rows when an older catalog omits the optional registry', () => {
-    applyCatalog(getDb(), videoCatalog(undefined));
-    expect(videoRows()).toHaveLength(2);
-  });
-
-  it('prunes only video rows when the registry drops a model', () => {
-    const counts = applyCatalog(
-      getDb(),
-      videoCatalog(videoRoster().filter(m => m.platform !== 'pollinations')),
-    );
-    expect(counts.removed).toBe(1);
-    expect(videoRows().map(r => r.model_id)).toEqual(['Lightricks/LTX-Video-0.9.5']);
-  });
-
-  it('skips a video entry without a runtime adapter', () => {
+  it('skips a video entry for a platform without a runtime adapter', () => {
     const roster = videoRoster();
     roster.push({
-      platform: 'cloudflare',
+      platform: 'scnet',
       modelId: 'future-video',
       displayName: 'Future Video',
       priority: 9,
@@ -699,7 +675,7 @@ describe('applyCatalog: videoModels', () => {
   });
 
   it('keeps a user-deleted video model tombstoned', () => {
-    recordCatalogModelTombstone(getDb(), 'media', 'pollinations', 'nova-reel');
+    recordCatalogModelTombstone(getDb(), 'media', 'teleai', 'nova-reel');
     applyCatalog(getDb(), videoCatalog(videoRoster()));
     expect(videoRows().map(r => r.model_id)).not.toContain('nova-reel');
   });
@@ -714,7 +690,7 @@ describe('applyCatalog: videoModels', () => {
 
 // Generative media rows (image/audio) carry adapter metadata in meta_json the
 // same way transcription rows do — the flavour a platform's endpoint expects.
-// Cloudflare hosts both JSON-body image models and the FLUX.2 family, whose
+// siliconflow hosts JSON-body image models and FLUX-family variants whose
 // schema takes multipart only, so the flag has to survive the sync.
 describe('applyCatalog: generative media meta', () => {
   beforeAll(() => {
@@ -725,15 +701,15 @@ describe('applyCatalog: generative media meta', () => {
   function imageCatalog(requestStyle?: string): AnyCatalog {
     const models = existingAsCatalogModels();
     models.push(baseModel({
-      platform: 'cloudflare',
-      modelId: '@cf/black-forest-labs/flux-2-klein-4b',
+      platform: 'siliconflow',
+      modelId: 'black-forest-labs/flux-2-klein-4b',
       displayName: 'FLUX.2 [klein] 4B',
       modality: 'image',
       ...(requestStyle ? { requestStyle } : {}),
     }));
     models.push(baseModel({
-      platform: 'cloudflare',
-      modelId: '@cf/black-forest-labs/flux-1-schnell',
+      platform: 'siliconflow',
+      modelId: 'black-forest-labs/flux-1-schnell',
       displayName: 'FLUX.1 [schnell]',
       modality: 'image',
     }));
@@ -747,14 +723,14 @@ describe('applyCatalog: generative media meta', () => {
 
   it('carries requestStyle onto an image row, and leaves rows without one NULL', () => {
     applyCatalog(getDb(), imageCatalog('multipart'));
-    expect(JSON.parse(metaOf('@cf/black-forest-labs/flux-2-klein-4b')!)).toEqual({ requestStyle: 'multipart' });
-    expect(metaOf('@cf/black-forest-labs/flux-1-schnell')).toBeNull();
+    expect(JSON.parse(metaOf('black-forest-labs/flux-2-klein-4b')!)).toEqual({ requestStyle: 'multipart' });
+    expect(metaOf('black-forest-labs/flux-1-schnell')).toBeNull();
   });
 
   it('clears meta when the catalog drops requestStyle (full-snapshot semantics)', () => {
     applyCatalog(getDb(), imageCatalog('multipart'));
     applyCatalog(getDb(), imageCatalog());
-    expect(metaOf('@cf/black-forest-labs/flux-2-klein-4b')).toBeNull();
+    expect(metaOf('black-forest-labs/flux-2-klein-4b')).toBeNull();
   });
 
   it('a non-string requestStyle rejects the whole payload', () => {
@@ -765,9 +741,10 @@ describe('applyCatalog: generative media meta', () => {
   });
 });
 
-// Web search engines (#1174) ride their own optional registry into
-// media_models with modality 'search', on the same rules as video: a catalog
-// without the key keeps the bundled baseline, one with it is a full snapshot.
+// Web search engines (#1174) rode their own optional registry into
+// media_models with modality 'search'. Every search platform was foreign and
+// is removed: the registry allowlist is empty, so catalog entries are
+// withdrawn and only the user's own custom relays survive.
 describe('applyCatalog: searchEngines', () => {
   type CatalogSearch = NonNullable<AnyCatalog['searchEngines']>[number];
 
@@ -808,34 +785,11 @@ describe('applyCatalog: searchEngines', () => {
     expect(searchRows()).toEqual([]);
   });
 
-  it('applies the registry as a full snapshot with metadata in meta_json', () => {
-    applyCatalog(getDb(), searchCatalog(searchRoster()));
-    expect(searchRows().map(r => `${r.platform}:${r.model_id}`)).toEqual(['exa:exa-search', 'tavily:tavily-search']);
-    expect(searchRows()[0].quota_label).toBe('$10/month in credits');
-    expect(JSON.parse(searchRows()[1].meta_json!)).toEqual({
-      creditsPerQuery: 1,
-      features: { news: true, answer: true },
-      premiumSince: '2026-10-13T00:00:00.000Z',
-    });
-  });
-
-  it('keeps existing engines when a catalog omits the optional registry', () => {
-    applyCatalog(getDb(), searchCatalog(undefined));
-    expect(searchRows()).toHaveLength(2);
-  });
-
-  it('removes every engine when the registry is empty (a free catalog before an engine ages in)', () => {
-    const counts = applyCatalog(getDb(), searchCatalog([]));
-    expect(counts.removed).toBeGreaterThanOrEqual(2);
+  it('withdraws every engine entry: no retained platform ships a search adapter', () => {
+    const counts = applyCatalog(getDb(), searchCatalog(searchRoster()));
+    expect(counts.skippedUnknownPlatform).toBeGreaterThanOrEqual(2);
+    expect(counts.inserted).toBe(0);
     expect(searchRows()).toEqual([]);
-    applyCatalog(getDb(), searchCatalog(searchRoster()));
-    expect(searchRows()).toHaveLength(2);
-  });
-
-  it('keeps a local disable across catalog applies', () => {
-    getDb().prepare("UPDATE media_models SET enabled = 0 WHERE model_id = 'exa-search'").run();
-    applyCatalog(getDb(), searchCatalog(searchRoster()));
-    expect(searchRows().find(r => r.model_id === 'exa-search')!.enabled).toBe(0);
   });
 
   it('never prunes a custom search relay', () => {
@@ -863,8 +817,10 @@ describe('applyCatalog: searchEngines', () => {
   });
 });
 
-// Decision models ride their own optional registry into media_models with
-// modality 'decision', on the same rules as search engines.
+// Decision models rode their own optional registry into media_models with
+// modality 'decision'. Every decision platform was foreign and is removed:
+// the registry allowlist is empty, so catalog entries are withdrawn and only
+// the user's own custom rows survive.
 describe('applyCatalog: decisionModels', () => {
   type CatalogDecision = NonNullable<AnyCatalog['decisionModels']>[number];
 
@@ -876,11 +832,11 @@ describe('applyCatalog: decisionModels', () => {
   function decisionRoster(): CatalogDecision[] {
     return [
       {
-        platform: 'cloudflare', modelId: '@cf/cloudflare/clef-flash', displayName: 'Clef Flash', priority: 0, enabled: true,
+        platform: 'scnet', modelId: '@cf/cloudflare/clef-flash', displayName: 'Clef Flash', priority: 0, enabled: true,
         quotaLabel: 'Workers AI free daily neurons', contextWindow: 24576, premiumSince: '2026-09-15T00:00:00.000Z',
       },
       {
-        platform: 'openrouter', modelId: 'inception/mercury-decide:free', displayName: 'Mercury Decide (free)', priority: 1, enabled: true,
+        platform: 'siliconflow', modelId: 'inception/mercury-decide:free', displayName: 'Mercury Decide (free)', priority: 1, enabled: true,
       },
     ];
   }
@@ -902,11 +858,11 @@ describe('applyCatalog: decisionModels', () => {
     expect(decisionRows()).toEqual([]);
   });
 
-  it('applies the registry as a full snapshot with metadata in meta_json', () => {
-    applyCatalog(getDb(), decisionCatalog(decisionRoster()));
-    expect(decisionRows().map(r => `${r.platform}:${r.model_id}`))
-      .toEqual(['cloudflare:@cf/cloudflare/clef-flash', 'openrouter:inception/mercury-decide:free']);
-    expect(JSON.parse(decisionRows()[0].meta_json!)).toEqual({ contextWindow: 24576, premiumSince: '2026-09-15T00:00:00.000Z' });
+  it('withdraws every decision entry: no retained platform ships a decision adapter', () => {
+    const counts = applyCatalog(getDb(), decisionCatalog(decisionRoster()));
+    expect(counts.skippedUnknownPlatform).toBeGreaterThanOrEqual(2);
+    expect(counts.inserted).toBe(0);
+    expect(decisionRows()).toEqual([]);
   });
 
   it('never adds decision models to the chat models table', () => {
@@ -914,24 +870,9 @@ describe('applyCatalog: decisionModels', () => {
     expect(chat.n).toBe(0);
   });
 
-  it('keeps existing rows when a catalog omits the registry, prunes on an empty one', () => {
-    applyCatalog(getDb(), decisionCatalog(undefined));
-    expect(decisionRows()).toHaveLength(2);
-    applyCatalog(getDb(), decisionCatalog([]));
-    expect(decisionRows()).toEqual([]);
-    applyCatalog(getDb(), decisionCatalog(decisionRoster()));
-    expect(decisionRows()).toHaveLength(2);
-  });
-
-  it('keeps a local disable across catalog applies', () => {
-    getDb().prepare("UPDATE media_models SET enabled = 0 WHERE model_id = 'inception/mercury-decide:free'").run();
-    applyCatalog(getDb(), decisionCatalog(decisionRoster()));
-    expect(decisionRows().find(r => r.platform === 'openrouter')!.enabled).toBe(0);
-  });
-
   it('skips a model whose platform has no decision adapter in this binary', () => {
     const roster = decisionRoster();
-    roster.push({ platform: 'groq', modelId: 'some-decider', displayName: 'Nope', priority: 5, enabled: true });
+    roster.push({ platform: 'qiniu', modelId: 'some-decider', displayName: 'Nope', priority: 5, enabled: true });
     const counts = applyCatalog(getDb(), decisionCatalog(roster));
     expect(counts.skippedUnknownPlatform).toBeGreaterThanOrEqual(1);
     expect(decisionRows().map(r => r.model_id)).not.toContain('some-decider');

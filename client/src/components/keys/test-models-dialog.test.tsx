@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
-import type { Model } from '@freellmapi/shared/types'
+import type { Model } from '@myfreeapi/shared/types'
 import { TestModelsDialog } from './test-models-dialog'
 import { selectTestableModels } from '@/lib/test-models'
 
@@ -29,16 +29,16 @@ function model(over: Partial<Model> & Pick<Model, 'id' | 'platform' | 'modelId'>
 }
 
 const MODELS: Model[] = [
-  model({ id: 1, platform: 'groq', modelId: 'llama-8b', displayName: 'Llama 8B', intelligenceRank: 40 }),
-  model({ id: 2, platform: 'groq', modelId: 'llama-70b', displayName: 'Llama 70B', intelligenceRank: 12 }),
-  model({ id: 3, platform: 'google', modelId: 'gemini-flash', displayName: 'Gemini Flash', intelligenceRank: 8 }),
+  model({ id: 1, platform: 'zhipu', modelId: 'llama-8b', displayName: 'Llama 8B', intelligenceRank: 40 }),
+  model({ id: 2, platform: 'zhipu', modelId: 'llama-70b', displayName: 'Llama 70B', intelligenceRank: 12 }),
+  model({ id: 3, platform: 'siliconflow', modelId: 'gemini-flash', displayName: 'Gemini Flash', intelligenceRank: 8 }),
   model({ id: 4, platform: 'custom', modelId: 'relay-a-model', displayName: 'Relay A model', keyId: 7 }),
   model({ id: 5, platform: 'custom', modelId: 'relay-b-model', displayName: 'Relay B model', keyId: 8 }),
 ]
 
 describe('selectTestableModels', () => {
   it('keeps one provider, smartest first', () => {
-    expect(selectTestableModels(MODELS, 'groq').map(m => m.modelId)).toEqual(['llama-70b', 'llama-8b'])
+    expect(selectTestableModels(MODELS, 'zhipu').map(m => m.modelId)).toEqual(['llama-70b', 'llama-8b'])
   })
   it('narrows a custom endpoint to the models bound to that key', () => {
     expect(selectTestableModels(MODELS, 'custom', 7).map(m => m.modelId)).toEqual(['relay-a-model'])
@@ -81,7 +81,7 @@ describe('TestModelsDialog', () => {
       if (path === '/api/models/2/test') return { success: true, modelId: 'llama-70b', latencyMs: 321 }
       throw new Error(`unexpected ${path}`)
     })
-    await mount('groq')
+    await mount('zhipu')
     const list = container.querySelector('[data-testid="test-models-list"]')!
     expect(list.textContent).toContain('Llama 70B')
     expect(list.textContent).toContain('Llama 8B')
@@ -105,7 +105,7 @@ describe('TestModelsDialog', () => {
       if (path === '/api/models/3/test') return { success: false, modelId: 'gemini-flash', latencyMs: 40, error: 'Google API error 429: quota' }
       throw new Error(`unexpected ${path}`)
     })
-    await mount('google')
+    await mount('siliconflow')
     act(() => { testButtons()[0].click() })
     await flush()
     expect(container.textContent).toContain('Failed')
@@ -127,8 +127,8 @@ describe('TestModelsDialog', () => {
       if (path === '/api/models') return MODELS
       if (path === '/api/search/engines') return []
       if (path === '/api/decisions/models') return []
-      if (path === '/api/keys') return [{ id: 1, platform: 'groq', enabled: true, status: 'healthy', cooldowns: [{ modelId: 'llama-70b', source: 'heuristic', expiresAtMs: resumeAt, remainingMs: 6 * 60_000 }] }]
-      if (path === '/api/keys/providers') return { providers: [{ platform: 'openrouter', name: 'OpenRouter', kind: 'chat', supportsChat: true, configured: false, modelCount: 20, bestRank: 5 }] }
+      if (path === '/api/keys') return [{ id: 1, platform: 'zhipu', enabled: true, status: 'healthy', cooldowns: [{ modelId: 'llama-70b', source: 'heuristic', expiresAtMs: resumeAt, remainingMs: 6 * 60_000 }] }]
+      if (path === '/api/keys/providers') return { providers: [{ platform: 'siliconflow', name: 'OpenRouter', kind: 'chat', supportsChat: true, configured: false, modelCount: 20, bestRank: 5 }] }
       if (path === '/api/models/2/test') return {
         success: false,
         modelId: 'llama-70b',
@@ -140,7 +140,7 @@ describe('TestModelsDialog', () => {
       }
       throw new Error(`unexpected ${path}`)
     })
-    await mount('groq')
+    await mount('zhipu')
     act(() => { testButtons()[0].click() })
     await flush()
     expect(container.textContent).toContain('Paused until')

@@ -36,7 +36,7 @@ async function request(method: string, path: string, body?: unknown) {
  * A healthy provider key. routeRequest drops any model whose platform has no
  * routable key, so the ranking test needs one before it can score anything.
  */
-function addKey(platform = 'groq'): number {
+function addKey(platform = 'qiniu'): number {
   const db = getDb();
   const enc = encrypt('test-key-for-routing');
   const inserted = db.prepare(`
@@ -55,7 +55,7 @@ function addModel(modelId: string, intelligenceRank: number, sizeLabel = 'Large'
       rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget,
       context_window, enabled, supports_vision, supports_tools
     )
-    VALUES ('groq', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, '~1M', 128000, 1, 0, 1)
+    VALUES ('qiniu', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, '~1M', 128000, 1, 0, 1)
   `).run(modelId, modelId, intelligenceRank, intelligenceRank, sizeLabel);
   return Number(inserted.lastInsertRowid);
 }

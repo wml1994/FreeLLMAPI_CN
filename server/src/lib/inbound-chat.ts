@@ -4,7 +4,7 @@ import type {
   ChatToolCall,
   ChatToolChoice,
   ChatToolDefinition,
-} from '@freellmapi/shared/types.js';
+} from '@myfreeapi/shared/types.js';
 import { getDb } from '../db/index.js';
 import {
   routeRequest,
@@ -51,7 +51,7 @@ import { sanitizeProviderErrorMessage } from './error-redaction.js';
 import { newClientAbortError, isUpstreamClassificationOutput } from './error-classify.js';
 import { logRequest } from './request-log.js';
 import { startStreamKeepalive, streamKeepaliveMs } from './stream-keepalive.js';
-import { getStickyModel, setStickyModel } from '../routes/proxy.js';
+import { getStickyModel, setStickyModel } from './sticky-model.js';
 import type { CompletionOptions } from '../providers/base.js';
 import { ToolCallAccumulator, type ToolCallAcc } from './tool-call-accumulator.js';
 

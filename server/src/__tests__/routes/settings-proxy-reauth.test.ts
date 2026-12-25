@@ -117,7 +117,7 @@ describe('Proxy changes need the password again', () => {
     expect((await request(app, 'PUT', '/api/settings/proxy', { proxyUrl: 'socks5://127.0.0.1:1080', proxyMode: 'forward' }, token)).status).toBe(200);
     expect((await request(app, 'PUT', '/api/settings/proxy', { enabled: false }, token)).status).toBe(200);
     expect((await request(app, 'PUT', '/api/settings/proxy', { enabled: true }, token)).status).toBe(200);
-    expect((await request(app, 'PUT', '/api/settings/proxy', { bypassPlatforms: ['groq'] }, token)).status).toBe(200);
+    expect((await request(app, 'PUT', '/api/settings/proxy', { bypassPlatforms: ['qiniu'] }, token)).status).toBe(200);
     expect((await request(app, 'PUT', '/api/settings/proxy', { proxyUrl: '' }, token)).status).toBe(200);
     expect(getProxyUrl()).toBe('');
   });
@@ -148,7 +148,7 @@ describe('Proxy changes need the password again', () => {
     getDb().prepare('DELETE FROM api_keys').run();
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'victim', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'victim', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
 
     try {
@@ -191,7 +191,7 @@ describe('Per-key proxy changes need the password again', () => {
     const { encrypted, iv, authTag } = encrypt('sk-test');
     return Number(getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag).lastInsertRowid);
   }
   const storedProxy = (id: number) => decryptProxyUrl(getDb().prepare(
@@ -218,7 +218,7 @@ describe('Per-key proxy changes need the password again', () => {
   });
 
   it('a new key with its own proxy needs no password: the caller supplies the key', async () => {
-    const res = await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'sk-new', proxyUrl: 'socks5://127.0.0.1:1080' }, token);
+    const res = await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'sk-new', proxyUrl: 'socks5://127.0.0.1:1080' }, token);
     expect(res.status).toBe(201);
   });
 });
@@ -263,12 +263,12 @@ describe('Proxy URL address policy', () => {
   });
 
   it('refuses a metadata address as a per-key proxy, new or changed', async () => {
-    const post = await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'sk-a', proxyUrl: 'socks5://169.254.169.254:1080' }, token);
+    const post = await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'sk-a', proxyUrl: 'socks5://169.254.169.254:1080' }, token);
     expect(post.status).toBe(400);
     const { encrypted, iv, authTag } = encrypt('sk-b');
     const id = Number(getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 't', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 't', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag).lastInsertRowid);
     const patch = await request(app, 'PATCH', `/api/keys/${id}`, { proxyUrl: 'http://169.254.169.254:80' }, token, PASSWORD);
     expect(patch.status).toBe(400);
@@ -285,7 +285,7 @@ describe('Proxy URL address policy', () => {
     expect((await request(app, 'PUT', '/api/settings/proxy', { proxyUrl: 'http://10.0.0.5:3128' }, token, PASSWORD)).status).toBe(400);
     expect((await request(app, 'PUT', '/api/settings/proxy', { proxyMode: 'fetch-relay', proxyUrl: 'http://127.0.0.1:8787' }, token, PASSWORD)).status).toBe(400);
     expect((await request(app, 'POST', '/api/settings/proxy/test', { proxyUrl: 'http://192.168.1.1:22' }, token)).status).toBe(400);
-    expect((await request(app, 'POST', '/api/keys', { platform: 'groq', key: 'sk-c', proxyUrl: 'socks5://10.1.2.3:1080' }, token)).status).toBe(400);
+    expect((await request(app, 'POST', '/api/keys', { platform: 'qiniu', key: 'sk-c', proxyUrl: 'socks5://10.1.2.3:1080' }, token)).status).toBe(400);
     expect(getProxyUrl()).toBe('');
   });
 });

@@ -128,7 +128,7 @@ Content-Type: application/json
 # 1. First attempt — times out on the client side, but the gateway
 #    finishes and stores the response under the key hash.
 curl -X POST http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: 7f3a-2026-09-02-retry-1" \
   -d '{
@@ -138,7 +138,7 @@ curl -X POST http://localhost:3001/v1/chat/completions \
 
 # 2. Retry with the SAME key + SAME body → replay, zero provider cost
 curl -i http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: 7f3a-2026-09-02-retry-1" \
   -d '{
@@ -151,7 +151,7 @@ curl -i http://localhost:3001/v1/chat/completions \
 
 # 3. Same key with DIFFERENT content → 409
 curl -i http://localhost:3001/v1/chat/completions \
-  -H "Authorization: Bearer freellmapi-your-unified-key" \
+  -H "Authorization: Bearer myfreeapi-your-unified-key" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: 7f3a-2026-09-02-retry-1" \
   -d '{
@@ -165,7 +165,7 @@ curl -i http://localhost:3001/v1/chat/completions \
 
 - 每个逻辑操作使用一个 **UUID v4** 或 KSUID；不要在不相关的调用之间复用键。
 - 超时正是预期的使用场景 —— 把客户端超时设得比网关的提供方预算短，重试才真的会触发。
-- 重放可通过 `X-Routed-Via: idempotency` 识别（正常命中是 `X-Routed-Via: <platform>/<model>`）；缓存命中则是 `X-FreeLLM-Cache: HIT`。
+- 重放可通过 `X-Routed-Via: idempotency` 识别（正常命中是 `X-Routed-Via: <platform>/<model>`）；缓存命中则是 `X-MyFree-Cache: HIT`。
 
 ---
 
@@ -183,7 +183,7 @@ curl -i http://localhost:3001/v1/chat/completions \
 
 ## 10. 与响应缓存及降级模式的关系
 
-- **响应缓存**（`services/cache.ts`，`X-FreeLLM-Cache`）是正交的：全局、受温度门控、内存 LRU，流式与非流式一并覆盖；幂等则是持久化的（SQLite）、按调用方、与指纹绑定，且仅限非流式。两者都会绕过提供方调用。
+- **响应缓存**（`services/cache.ts`，`X-MyFree-Cache`）是正交的：全局、受温度门控、内存 LRU，流式与非流式一并覆盖；幂等则是持久化的（SQLite）、按调用方、与指纹绑定，且仅限非流式。两者都会绕过提供方调用。
 - **降级模式**（`../architecture/04-degraded-mode-and-failover.md`）会关闭老虎机探索，但不影响幂等 —— 重放仍然完全绕过路由。
 - **故障转移**：只存储最终成功的正文。若一个请求耗尽了回退循环，该键不会存储任何内容。
 

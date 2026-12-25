@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isRetryableError, isPaymentRequiredError, isModelNotFoundError, isModelAccessForbiddenError } from '../../routes/proxy.js';
-import { isProviderBadRequestError } from '../../lib/error-classify.js';
+import { isRetryableError, isPaymentRequiredError, isModelNotFoundError, isModelAccessForbiddenError, isProviderBadRequestError } from '../../lib/error-classify.js';
 import { classifyAttemptError, cooldownDecisionForError } from '../../lib/fallback-loop.js';
 import { MODEL_FORBIDDEN_COOLDOWN_MS } from '../../services/ratelimit.js';
 

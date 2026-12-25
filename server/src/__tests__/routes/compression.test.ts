@@ -93,7 +93,7 @@ describe('compression routes and chat integration', () => {
 
   it('compresses all three chat surfaces before provider dispatch and reports the response header', async () => {
     const added = await request('POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_compression_test',
       label: 'compression',
     });
@@ -101,7 +101,7 @@ describe('compression routes and chat integration', () => {
     const originalFetch = global.fetch;
     const forwarded: any[] = [];
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         forwarded.push(JSON.parse(String((init as RequestInit).body)));
         return {
           ok: true,
@@ -123,7 +123,7 @@ describe('compression routes and chat integration', () => {
     }, { Authorization: `Bearer ${getUnifiedApiKey()}` });
     expect(response.status).toBe(200);
     expect(forwarded[0].messages[0].content).toBe('hello\n\nworld');
-    expect(response.headers.get('x-freellm-compress')).toMatch(/^lossless; saved~=\d+$/);
+    expect(response.headers.get('x-myfree-compress')).toMatch(/^lossless; saved~=\d+$/);
 
     const anthropic = await request('POST', '/v1/messages', {
       model: 'auto',
@@ -135,7 +135,7 @@ describe('compression routes and chat integration', () => {
     });
     expect(anthropic.status).toBe(200);
     expect(forwarded[1].messages[0].content).toBe('anthropic\n\nmessage');
-    expect(anthropic.headers.get('x-freellm-compress')).toMatch(/^lossless; saved~=\d+$/);
+    expect(anthropic.headers.get('x-myfree-compress')).toMatch(/^lossless; saved~=\d+$/);
 
     const responses = await request('POST', '/v1/responses', {
       model: 'auto',
@@ -144,7 +144,7 @@ describe('compression routes and chat integration', () => {
     }, { Authorization: `Bearer ${getUnifiedApiKey()}` });
     expect(responses.status).toBe(200);
     expect(forwarded[2].messages[0].content).toBe('responses\n\nmessage');
-    expect(responses.headers.get('x-freellm-compress')).toMatch(/^lossless; saved~=\d+$/);
+    expect(responses.headers.get('x-myfree-compress')).toMatch(/^lossless; saved~=\d+$/);
 
     const stats = await request('GET', '/api/compression/stats');
     expect(stats.body.requests).toBe(3);
@@ -168,7 +168,7 @@ describe('compression routes and chat integration', () => {
     // The operator allows aggressive; each request asks for its own mode.
     setSetting('compression', JSON.stringify({ mode: 'aggressive', engines: {}, trustProjectFilters: false, prefixFreeze: false }));
     const added = await request('POST', '/api/keys', {
-      platform: 'groq',
+      platform: 'qiniu',
       key: 'gsk_compression_reread',
       label: 'compression',
     });
@@ -176,7 +176,7 @@ describe('compression routes and chat integration', () => {
     const originalFetch = global.fetch;
     const forwarded: any[] = [];
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
-      if (String(url).includes('api.groq.com/openai/v1/chat/completions')) {
+      if (String(url).includes('api.qnaigc.com/v1/chat/completions')) {
         forwarded.push(JSON.parse(String((init as RequestInit).body)));
         return {
           ok: true,
@@ -218,10 +218,10 @@ describe('compression routes and chat integration', () => {
       }, {
         'x-api-key': getUnifiedApiKey(),
         'anthropic-version': '2023-06-01',
-        'x-freellm-compress': mode,
+        'x-myfree-compress': mode,
       });
       expect(anthropic.status).toBe(200);
-      expect(anthropic.headers.get('x-freellm-compress')).toMatch(new RegExp(`^${mode}; `));
+      expect(anthropic.headers.get('x-myfree-compress')).toMatch(new RegExp(`^${mode}; `));
       expect(holdsFile(forwarded.at(-1).messages)).toBe(true);
 
       const responses = await request('POST', '/v1/responses', {
@@ -236,9 +236,9 @@ describe('compression routes and chat integration', () => {
           { type: 'function_call_output', call_id: 'fc_2', output: file },
           { role: 'user', content: 'Summarise it.' },
         ],
-      }, { Authorization: `Bearer ${getUnifiedApiKey()}`, 'x-freellm-compress': mode });
+      }, { Authorization: `Bearer ${getUnifiedApiKey()}`, 'x-myfree-compress': mode });
       expect(responses.status).toBe(200);
-      expect(responses.headers.get('x-freellm-compress')).toMatch(new RegExp(`^${mode}; `));
+      expect(responses.headers.get('x-myfree-compress')).toMatch(new RegExp(`^${mode}; `));
       expect(holdsFile(forwarded.at(-1).messages)).toBe(true);
     }
   });

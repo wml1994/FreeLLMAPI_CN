@@ -100,11 +100,11 @@ describe('per-key bandit selection', () => {
   });
 
   it('prefers the key with the better recorded success rate', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const good = addKey('groq', 'good');
-    const bad = addKey('groq', 'bad');
-    addKeyHistory('groq', 'm', good, { successes: 50, failures: 1 });
-    addKeyHistory('groq', 'm', bad, { successes: 4, failures: 40 });
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const good = addKey('qiniu', 'good');
+    const bad = addKey('qiniu', 'bad');
+    addKeyHistory('qiniu', 'm', good, { successes: 50, failures: 1 });
+    addKeyHistory('qiniu', 'm', bad, { successes: 4, failures: 40 });
     refreshStatsCache(getDb(), true);
 
     const counts = pickKeyCounts(300);
@@ -112,10 +112,10 @@ describe('per-key bandit selection', () => {
   });
 
   it('still explores a key with no recorded data', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const seasoned = addKey('groq', 'seasoned');
-    const fresh = addKey('groq', 'fresh');
-    addKeyHistory('groq', 'm', seasoned, { successes: 40, failures: 2 });
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const seasoned = addKey('qiniu', 'seasoned');
+    const fresh = addKey('qiniu', 'fresh');
+    addKeyHistory('qiniu', 'm', seasoned, { successes: 40, failures: 2 });
     refreshStatsCache(getDb(), true);
 
     // Thompson sampling gives an unmeasured key a small but non-zero chance of
@@ -127,11 +127,11 @@ describe('per-key bandit selection', () => {
   });
 
   it('cooldown still excludes a key regardless of its score', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const good = addKey('groq', 'good');
-    const other = addKey('groq', 'other');
-    addKeyHistory('groq', 'm', good, { successes: 50, failures: 0 });
-    addKeyHistory('groq', 'm', other, { successes: 5, failures: 20 });
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const good = addKey('qiniu', 'good');
+    const other = addKey('qiniu', 'other');
+    addKeyHistory('qiniu', 'm', good, { successes: 50, failures: 0 });
+    addKeyHistory('qiniu', 'm', other, { successes: 5, failures: 20 });
     refreshStatsCache(getDb(), true);
 
     (ratelimit.isOnCooldown as any).mockImplementation(
@@ -143,9 +143,9 @@ describe('per-key bandit selection', () => {
   });
 
   it('a single-key model always routes to that key', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const only = addKey('groq', 'only');
-    addKeyHistory('groq', 'm', only, { successes: 3, failures: 30 });
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const only = addKey('qiniu', 'only');
+    addKeyHistory('qiniu', 'm', only, { successes: 3, failures: 30 });
     refreshStatsCache(getDb(), true);
 
     const counts = pickKeyCounts(30);
@@ -153,9 +153,9 @@ describe('per-key bandit selection', () => {
   });
 
   it('with no data on any key, falls back to round-robin rotation', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const a = addKey('groq', 'a');
-    const b = addKey('groq', 'b');
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const a = addKey('qiniu', 'a');
+    const b = addKey('qiniu', 'b');
     refreshStatsCache(getDb(), true);
 
     const counts = pickKeyCounts(40);
@@ -190,12 +190,12 @@ describe('round-robin key selection (#2022)', () => {
   });
 
   it('splits traffic evenly even when the bandit would favour one key', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const good = addKey('groq', 'good');
-    const bad = addKey('groq', 'bad');
-    const fresh = addKey('groq', 'fresh');
-    addKeyHistory('groq', 'm', good, { successes: 50, failures: 1 });
-    addKeyHistory('groq', 'm', bad, { successes: 4, failures: 40 });
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const good = addKey('qiniu', 'good');
+    const bad = addKey('qiniu', 'bad');
+    const fresh = addKey('qiniu', 'fresh');
+    addKeyHistory('qiniu', 'm', good, { successes: 50, failures: 1 });
+    addKeyHistory('qiniu', 'm', bad, { successes: 4, failures: 40 });
     refreshStatsCache(getDb(), true);
 
     // Control: the bandit (auto) skews traffic towards the good key.
@@ -208,10 +208,10 @@ describe('round-robin key selection (#2022)', () => {
   });
 
   it('skips a key on cooldown and keeps rotating over the rest', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const a = addKey('groq', 'a');
-    const benched = addKey('groq', 'benched');
-    const c = addKey('groq', 'c');
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const a = addKey('qiniu', 'a');
+    const benched = addKey('qiniu', 'benched');
+    const c = addKey('qiniu', 'c');
     setKeySelectionStrategy('round-robin');
     (ratelimit.isOnCooldown as any).mockImplementation(
       (_p: string, _m: string, keyId: number) => keyId === benched,
@@ -224,11 +224,11 @@ describe('round-robin key selection (#2022)', () => {
   });
 
   it('skips a key over its rate limit and never routes a disabled key', () => {
-    addModel({ platform: 'groq', modelId: 'm', name: 'M' });
-    const a = addKey('groq', 'a');
-    const limited = addKey('groq', 'limited');
-    const off = addKey('groq', 'off');
-    const d = addKey('groq', 'd');
+    addModel({ platform: 'qiniu', modelId: 'm', name: 'M' });
+    const a = addKey('qiniu', 'a');
+    const limited = addKey('qiniu', 'limited');
+    const off = addKey('qiniu', 'off');
+    const d = addKey('qiniu', 'd');
     getDb().prepare('UPDATE api_keys SET enabled = 0 WHERE id = ?').run(off);
     setKeySelectionStrategy('round-robin');
     (ratelimit.canMakeRequest as any).mockImplementation(

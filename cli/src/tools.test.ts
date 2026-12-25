@@ -49,7 +49,7 @@ afterEach(() => {
 // or ChatGPT.app installed would otherwise produce different notes than CI).
 const context: GenerateContext = {
   url: 'http://localhost:3000',
-  apiKey: 'freellmapi-test-key',
+  apiKey: 'myfreeapi-test-key',
   profile: 'default',
   homeDir: '/home/tester',
   detectedClient: undefined,
@@ -170,8 +170,8 @@ describe('tool generators', () => {
     expect(asPosix(file.path)).toBe('/home/tester/.codex/config.toml');
     expect(file.content).toContain('[profiles.work]');
     expect(file.content).toContain('model = "fast-coder"');
-    expect(file.content).toContain('model_provider = "freellmapi"');
-    expect(file.content).toContain('[model_providers.freellmapi]');
+    expect(file.content).toContain('model_provider = "myfreeapi"');
+    expect(file.content).toContain('[model_providers.myfreeapi]');
     // A named profile must not hijack the root/default model selection.
     expect(file.content!.split('\n').findIndex(line => line.startsWith('model =')))
       .toBeGreaterThan(file.content!.split('\n').indexOf('[profiles.work]'));
@@ -180,15 +180,15 @@ describe('tool generators', () => {
 
   it('stores the Codex key in ~/.codex/.env so env_key resolves without an export', () => {
     // Without this file Codex (CLI, IDE and the ChatGPT desktop app) fails with
-    // "Missing environment variable: `FREELLMAPI_API_KEY`".
+    // "Missing environment variable: `MYFREEAPI_API_KEY`".
     const [config, env] = tools.find(tool => tool.id === 'codex')!.generate(context).files;
-    expect(config.content).toContain('env_key = "FREELLMAPI_API_KEY"');
-    expect(config.content).not.toContain('freellmapi-test-key');
+    expect(config.content).toContain('env_key = "MYFREEAPI_API_KEY"');
+    expect(config.content).not.toContain('myfreeapi-test-key');
     expect({ ...env, path: asPosix(env.path) }).toEqual({
       path: '/home/tester/.codex/.env',
       format: 'env',
       sensitive: true,
-      content: 'FREELLMAPI_API_KEY=freellmapi-test-key\n',
+      content: 'MYFREEAPI_API_KEY=myfreeapi-test-key\n',
     });
   });
 
@@ -203,14 +203,14 @@ describe('tool generators', () => {
   });
 
   it('keeps other .env lines, writes 0600 and replaces the Codex key on re-run', () => {
-    const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'freellmapi-codex-'));
+    const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'myfreeapi-codex-'));
     try {
       const envPath = path.join(codexHome, '.env');
-      fs.writeFileSync(envPath, '# mine\nOTHER=keep\nFREELLMAPI_API_KEY=old\n', { mode: 0o644 });
+      fs.writeFileSync(envPath, '# mine\nOTHER=keep\nMYFREEAPI_API_KEY=old\n', { mode: 0o644 });
       const codex = tools.find(tool => tool.id === 'codex')!;
       applyGeneratedFiles(codex.generate({ ...context, codexHome }).files, false);
       applyGeneratedFiles(codex.generate({ ...context, codexHome, apiKey: 'new-key' }).files, false);
-      expect(fs.readFileSync(envPath, 'utf8')).toBe('# mine\nOTHER=keep\nFREELLMAPI_API_KEY=new-key\n');
+      expect(fs.readFileSync(envPath, 'utf8')).toBe('# mine\nOTHER=keep\nMYFREEAPI_API_KEY=new-key\n');
       if (process.platform !== 'win32') expect(fs.statSync(envPath).mode & 0o777).toBe(0o600);
     } finally {
       fs.rmSync(codexHome, { recursive: true, force: true });
@@ -232,7 +232,7 @@ describe('tool generators', () => {
         client: 'openai-compatible',
         model: 'fast-coder',
         baseUrl: 'http://localhost:3000/v1',
-        apiKey: 'freellmapi-test-key',
+        apiKey: 'myfreeapi-test-key',
         contextWindow: 131072,
         capabilities: ['streaming', 'tools'],
       },
@@ -243,21 +243,21 @@ describe('tool generators', () => {
   it('generates a complete Continue v1 config with Agent tool support', () => {
     const config = tools.find(tool => tool.id === 'continue')!
       .generate(context).files[0].content!;
-    expect(config).toContain('name: FreeLLMAPI');
+    expect(config).toContain('name: MyFreeAPI');
     expect(config).toContain('version: 1.0.0');
     expect(config).toContain('schema: v1');
     expect(config).toContain('      - tool_use');
-    expect(config).toContain('    apiKey: ${{ secrets.FREELLMAPI_API_KEY }}');
+    expect(config).toContain('    apiKey: ${{ secrets.MYFREEAPI_API_KEY }}');
   });
 
   it('generates Goose custom-provider registration without persisting the key', () => {
     const generation = tools.find(tool => tool.id === 'goose')!.generate(context);
-    const provider = generation.files.find(file => file.path.endsWith('freellmapi.json'))!.value as any;
+    const provider = generation.files.find(file => file.path.endsWith('myfreeapi.json'))!.value as any;
     const selection = generation.files.find(file => file.path.endsWith('config.yaml'))!.content!;
     expect(provider).toMatchObject({
-      name: 'freellmapi',
+      name: 'myfreeapi',
       engine: 'openai',
-      api_key_env: 'FREELLMAPI_API_KEY',
+      api_key_env: 'MYFREEAPI_API_KEY',
       base_url: 'http://localhost:3000/v1',
       requires_auth: true,
       dynamic_models: false,
@@ -266,8 +266,8 @@ describe('tool generators', () => {
       'fast-coder',
       'reasoning-model',
     ]);
-    expect(selection).toContain('GOOSE_PROVIDER: freellmapi');
-    expect(JSON.stringify(generation)).not.toContain('freellmapi-test-key');
+    expect(selection).toContain('GOOSE_PROVIDER: myfreeapi');
+    expect(JSON.stringify(generation)).not.toContain('myfreeapi-test-key');
   });
 
   it('generates Qwen Code provider catalogs using a supported auth type', () => {
@@ -279,18 +279,18 @@ describe('tool generators', () => {
     expect(settings.modelProviders.openai.models).toHaveLength(2);
     expect(settings.modelProviders.openai.models[0]).toMatchObject({
       id: 'fast-coder',
-      envKey: 'FREELLMAPI_API_KEY',
+      envKey: 'MYFREEAPI_API_KEY',
       baseUrl: 'http://localhost:3000/v1',
       generationConfig: { contextWindowSize: 131072 },
     });
-    expect(settings.modelProviders).not.toHaveProperty('freellmapi');
+    expect(settings.modelProviders).not.toHaveProperty('myfreeapi');
   });
 
   it('wraps Roo Code imports in the documented provider profile envelope', () => {
     const config = tools.find(tool => tool.id === 'roo')!
       .generate(context).files[0].value as any;
-    expect(config.providerProfiles.currentApiConfigName).toBe('freellmapi');
-    expect(config.providerProfiles.apiConfigs.freellmapi).toMatchObject({
+    expect(config.providerProfiles.currentApiConfigName).toBe('myfreeapi');
+    expect(config.providerProfiles.apiConfigs.myfreeapi).toMatchObject({
       apiProvider: 'openai',
       openAiBaseUrl: 'http://localhost:3000/v1',
       openAiModelId: 'fast-coder',
@@ -305,7 +305,7 @@ describe('tool generators', () => {
     expect(config.$schema).toBe('https://app.kilo.ai/config.json');
     expect(config.model).toBe('openai-compatible/fast-coder');
     expect(config.provider['openai-compatible'].options).toEqual({
-      apiKey: '{env:FREELLMAPI_API_KEY}',
+      apiKey: '{env:MYFREEAPI_API_KEY}',
       baseURL: 'http://localhost:3000/v1',
     });
     expect(Object.keys(config.provider['openai-compatible'].models)).toEqual([
@@ -316,25 +316,25 @@ describe('tool generators', () => {
       tool_call: true,
       limit: { context: 131072, output: 8192 },
     });
-    expect(JSON.stringify(config)).not.toContain('freellmapi-test-key');
+    expect(JSON.stringify(config)).not.toContain('myfreeapi-test-key');
   });
 
   it('uses Crush openai-compat schema, lists every catalog model, and selects the default', () => {
     const config = tools.find(tool => tool.id === 'crush')!
       .generate(context).files[0].value as any;
     expect(config.$schema).toBe('https://charm.land/crush.json');
-    expect(config.providers.freellmapi.type).toBe('openai-compat');
-    expect(config.providers.freellmapi.models.map((model: any) => model.id)).toEqual([
+    expect(config.providers.myfreeapi.type).toBe('openai-compat');
+    expect(config.providers.myfreeapi.models.map((model: any) => model.id)).toEqual([
       'fast-coder',
       'reasoning-model',
     ]);
     // A provider entry alone is never used: Crush auto-detects from whatever
     // credentials it finds on the machine unless `models.large`/`small` name it.
     expect(config.models).toEqual({
-      large: { provider: 'freellmapi', model: 'fast-coder' },
-      small: { provider: 'freellmapi', model: 'fast-coder' },
+      large: { provider: 'myfreeapi', model: 'fast-coder' },
+      small: { provider: 'myfreeapi', model: 'fast-coder' },
     });
-    for (const model of config.providers.freellmapi.models) {
+    for (const model of config.providers.myfreeapi.models) {
       expect(model).toMatchObject({
         cost_per_1m_in: 0,
         cost_per_1m_out: 0,
@@ -347,7 +347,7 @@ describe('tool generators', () => {
   });
 
   it('stores the OpenCode key as a literal in the config and in auth.json, never as an env placeholder', () => {
-    // An `{env:FREELLMAPI_API_KEY}` placeholder only works when the process
+    // An `{env:MYFREEAPI_API_KEY}` placeholder only works when the process
     // making the request inherits the variable; unset, it resolves to an empty
     // key that also overrides a key stored with `/connect`. OpenCode 2.4+ no
     // longer reads auth.json for a custom provider, so the key must also be a
@@ -358,9 +358,9 @@ describe('tool generators', () => {
     expect(asPosix(config.path)).toBe('/home/tester/.config/opencode/opencode.json');
     expect(asPosix(auth.path)).toBe('/home/tester/.local/share/opencode/auth.json');
     expect(auth.sensitive).toBe(true);
-    expect(auth.value).toEqual({ freellmapi: { type: 'api', key: 'freellmapi-test-key' } });
+    expect(auth.value).toEqual({ myfreeapi: { type: 'api', key: 'myfreeapi-test-key' } });
     expect(config.sensitive).toBe(true);
-    expect((config.value as any).provider.freellmapi.options.apiKey).toBe('freellmapi-test-key');
+    expect((config.value as any).provider.myfreeapi.options.apiKey).toBe('myfreeapi-test-key');
     expect(JSON.stringify(config.value)).not.toContain('{env:');
 
     // Re-running over a config an older CLI wrote retires the placeholder and
@@ -369,23 +369,23 @@ describe('tool generators', () => {
       theme: 'dark',
       provider: {
         other: { options: { apiKey: 'keep-me' } },
-        freellmapi: { options: { baseURL: 'http://old/v1', apiKey: '{env:FREELLMAPI_API_KEY}' } },
+        myfreeapi: { options: { baseURL: 'http://old/v1', apiKey: '{env:MYFREEAPI_API_KEY}' } },
       },
     });
     const merged = JSON.parse(renderFile(config, previous));
     expect(merged.theme).toBe('dark');
     expect(merged.provider.other.options.apiKey).toBe('keep-me');
-    expect(merged.provider.freellmapi.options).toEqual({ baseURL: 'http://localhost:3000/v1', apiKey: 'freellmapi-test-key' });
+    expect(merged.provider.myfreeapi.options).toEqual({ baseURL: 'http://localhost:3000/v1', apiKey: 'myfreeapi-test-key' });
 
     // auth.json is shared with every provider OpenCode has credentials for.
     const existingAuth = JSON.stringify({ anthropic: { type: 'oauth', refresh: 'r' } });
     expect(JSON.parse(renderFile(auth, existingAuth))).toEqual({
       anthropic: { type: 'oauth', refresh: 'r' },
-      freellmapi: { type: 'api', key: 'freellmapi-test-key' },
+      myfreeapi: { type: 'api', key: 'myfreeapi-test-key' },
     });
   });
 
-  it('clears a stale FreeLLMAPI key from the other OpenCode config files', () => {
+  it('clears a stale MyFreeAPI key from the other OpenCode config files', () => {
     // A key in opencode.jsonc, config.json or a home-folder project config
     // beats auth.json, so Connect reported success while every request got
     // "Invalid API key". Those files lose our provider's apiKey/baseURL only;
@@ -397,10 +397,10 @@ describe('tool generators', () => {
       const dir = path.join(home, '.config', 'opencode');
       fs.mkdirSync(dir, { recursive: true });
       const jsonc = path.join(dir, 'opencode.jsonc');
-      fs.writeFileSync(jsonc, '{\n  // mine\n  "theme": "dark",\n  "provider": { "freellmapi": { "options": { "apiKey": "fla_old", "timeout": 5 } } }\n}\n');
+      fs.writeFileSync(jsonc, '{\n  // mine\n  "theme": "dark",\n  "provider": { "myfreeapi": { "options": { "apiKey": "fla_old", "timeout": 5 } } }\n}\n');
       fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ theme: 'light' }));
       const project = path.join(home, 'opencode.json');
-      fs.writeFileSync(project, JSON.stringify({ provider: { freellmapi: { options: { apiKey: '{env:FREELLMAPI_API_KEY}', baseURL: 'http://127.0.0.1:3001/v1' } } } }));
+      fs.writeFileSync(project, JSON.stringify({ provider: { myfreeapi: { options: { apiKey: '{env:MYFREEAPI_API_KEY}', baseURL: 'http://127.0.0.1:3001/v1' } } } }));
 
       const { files } = tools.find(tool => tool.id === 'opencode')!.generate({ ...context, homeDir: home });
       expect(files.map(file => file.path).slice(2).sort()).toEqual([project, jsonc].sort());
@@ -410,7 +410,7 @@ describe('tool generators', () => {
       expect(cleanedJsonc).not.toContain('fla_old');
       expect(cleanedJsonc).toContain('"timeout": 5');
       const cleanedProject = JSON.parse(renderFile(files.find(file => file.path === project)!, fs.readFileSync(project, 'utf8')));
-      expect(cleanedProject.provider.freellmapi.options).toEqual({});
+      expect(cleanedProject.provider.myfreeapi.options).toEqual({});
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
@@ -427,7 +427,7 @@ describe('tool generators', () => {
   });
 
   it('keeps `auto` in the OpenCode, Crush and Goose rosters when it is the default', () => {
-    // OpenCode resolves `freellmapi/auto` only if `auto` is a declared model,
+    // OpenCode resolves `myfreeapi/auto` only if `auto` is a declared model,
     // and Crush's `models.large` must name a listed model; with `auto` in the
     // live catalog all three generators put it first rather than filter it out.
     const liveContext: GenerateContext = {
@@ -435,13 +435,13 @@ describe('tool generators', () => {
       models: [{ id: 'auto', name: 'Auto', available: true, context_window: 200_000 }, ...context.models],
     };
     const opencode = tools.find(tool => tool.id === 'opencode')!.generate(liveContext).files[0].value as any;
-    expect(opencode.model).toBe('freellmapi/auto');
-    expect(Object.keys(opencode.provider.freellmapi.models)).toEqual(['auto', 'fast-coder', 'reasoning-model']);
+    expect(opencode.model).toBe('myfreeapi/auto');
+    expect(Object.keys(opencode.provider.myfreeapi.models)).toEqual(['auto', 'fast-coder', 'reasoning-model']);
     const crush = tools.find(tool => tool.id === 'crush')!.generate(liveContext).files[0].value as any;
     expect(crush.models.large.model).toBe('auto');
-    expect(crush.providers.freellmapi.models[0].id).toBe('auto');
+    expect(crush.providers.myfreeapi.models[0].id).toBe('auto');
     const goose = tools.find(tool => tool.id === 'goose')!.generate(liveContext);
-    const provider = goose.files.find(file => file.path.endsWith('freellmapi.json'))!.value as any;
+    const provider = goose.files.find(file => file.path.endsWith('myfreeapi.json'))!.value as any;
     expect(provider.models[0].name).toBe('auto');
     // Qwen Code silently falls back to the first listed model when the selected
     // one is missing (it picked `fusion`); Kilo refuses to start outright.
@@ -457,34 +457,34 @@ describe('tool generators', () => {
     const env = generation.files.find(file => file.path.endsWith('.env'))!;
     expect(asPosix(env.path)).toBe('/home/tester/.continue/.env');
     expect(env.sensitive).toBe(true);
-    expect(env.content).toBe('FREELLMAPI_API_KEY=freellmapi-test-key\n');
+    expect(env.content).toBe('MYFREEAPI_API_KEY=myfreeapi-test-key\n');
     const config = generation.files.find(file => file.path.endsWith('config.yaml'))!.content!;
-    expect(config).not.toContain('freellmapi-test-key');
+    expect(config).not.toContain('myfreeapi-test-key');
   });
 
   it('gives Roo an openai profile for the extension and a separate CLI import with an openrouter one', () => {
     const files = tools.find(tool => tool.id === 'roo')!.generate(context).files;
     const value = files[0].value as any;
     const configs = value.providerProfiles.apiConfigs;
-    expect(value.providerProfiles.currentApiConfigName).toBe('freellmapi');
+    expect(value.providerProfiles.currentApiConfigName).toBe('myfreeapi');
     // The CLI forces its provider onto the CURRENT profile of the file it
     // imports, so its file must make the openrouter-type profile current.
     const cli = files[1].value as any;
-    expect(asPosix(files[1].path)).toBe('/home/tester/.roo/freellmapi-cli.json');
-    expect(cli.providerProfiles.currentApiConfigName).toBe('freellmapi-cli');
-    expect(cli.providerProfiles.apiConfigs['freellmapi-cli']).toEqual(configs['freellmapi-cli']);
+    expect(asPosix(files[1].path)).toBe('/home/tester/.roo/myfreeapi-cli.json');
+    expect(cli.providerProfiles.currentApiConfigName).toBe('myfreeapi-cli');
+    expect(cli.providerProfiles.apiConfigs['myfreeapi-cli']).toEqual(configs['myfreeapi-cli']);
     expect(asPosix(files[2].path)).toBe('/home/tester/.roo/cli-settings.json');
     expect(files[2].value).toEqual({ provider: 'openrouter', model: 'fast-coder' });
-    expect(configs.freellmapi).toMatchObject({
+    expect(configs.myfreeapi).toMatchObject({
       apiProvider: 'openai',
       openAiBaseUrl: 'http://localhost:3000/v1',
       openAiModelId: 'fast-coder',
       openAiCustomModelInfo: { contextWindow: 131072, maxTokens: 8192 },
     });
-    expect(configs['freellmapi-cli']).toEqual({
+    expect(configs['myfreeapi-cli']).toEqual({
       apiProvider: 'openrouter',
       openRouterBaseUrl: 'http://localhost:3000/v1',
-      openRouterApiKey: 'freellmapi-test-key',
+      openRouterApiKey: 'myfreeapi-test-key',
       openRouterModelId: 'fast-coder',
     });
   });
@@ -502,15 +502,15 @@ describe('tool generators', () => {
       'llm-pi-ai': { providers: Record<string, { api: string; baseURL: string; apiKeyEnv: string; models: { id: string }[] }> };
       'agent-default-model': { provider: string; model: string; reasoningEffort?: string };
     };
-    const route = value['llm-pi-ai'].providers.freellmapi;
+    const route = value['llm-pi-ai'].providers.myfreeapi;
     // A hand-declared route must carry api, baseURL, and a non-empty models
     // list, or DSH refuses the whole section where it is written.
     expect(route.api).toBe('openai-completions');
     expect(route.baseURL).toBe('http://localhost:3000/v1');
-    expect(route.apiKeyEnv).toBe('FREELLMAPI_API_KEY');
+    expect(route.apiKeyEnv).toBe('MYFREEAPI_API_KEY');
     expect(route.models.map(model => model.id)).toEqual(['fast-coder', 'reasoning-model']);
     expect(value['agent-default-model']).toEqual({
-      provider: 'freellmapi',
+      provider: 'myfreeapi',
       model: 'fast-coder',
       reasoningEffort: undefined,
     });
@@ -521,7 +521,7 @@ describe('tool generators', () => {
       path: '/home/tester/.dsh/.env',
       format: 'env',
       sensitive: true,
-      content: 'FREELLMAPI_API_KEY=freellmapi-test-key\n',
+      content: 'MYFREEAPI_API_KEY=myfreeapi-test-key\n',
     });
   });
 
@@ -529,7 +529,7 @@ describe('tool generators', () => {
     const dsh = tools.find(tool => tool.id === 'dsh')!;
     const value = dsh.generate({ ...context, profile: 'Work Laptop' }).files[0].value as Record<string, unknown>;
     const providers = (value['llm-pi-ai'] as { providers: Record<string, unknown> }).providers;
-    expect(Object.keys(providers)).toEqual(['freellmapi-work-laptop']);
+    expect(Object.keys(providers)).toEqual(['myfreeapi-work-laptop']);
     expect(value['agent-default-model']).toBeUndefined();
   });
 
@@ -543,23 +543,23 @@ describe('tool generators', () => {
     const value = config.value as {
       model: string;
       provider: {
-        freellmapi: {
+        myfreeapi: {
           npm: string;
           options: Record<string, string>;
           models: Record<string, { limit: Record<string, number> }>;
         };
       };
     };
-    const provider = value.provider.freellmapi;
+    const provider = value.provider.myfreeapi;
     expect(provider.npm).toBe('@ai-sdk/openai-compatible');
     expect(provider.options).toEqual({
       baseURL: 'http://localhost:3000/v1',
-      apiKey: '{env:FREELLMAPI_API_KEY}',
+      apiKey: '{env:MYFREEAPI_API_KEY}',
     });
     // `provider.<id>.models.<id>.limit` requires context AND output.
     expect(provider.models['fast-coder'].limit).toEqual({ context: 131072, output: 8192 });
     // The default model has to name an entry that exists in that map.
-    expect(value.model).toBe('freellmapi/fast-coder');
+    expect(value.model).toBe('myfreeapi/fast-coder');
     expect(Object.keys(provider.models)).toContain(value.model.split('/')[1]);
     // MIMOCODE_API_KEY and MIMOCODE_BASE_URL do not exist.
     expect(JSON.stringify(mimo.generate(context))).not.toContain('MIMOCODE_');
@@ -576,10 +576,10 @@ describe('tool generators', () => {
     const value = tools.find(tool => tool.id === 'mimo')!
       .generate(liveContext).files[0].value as {
         model: string;
-        provider: { freellmapi: { models: Record<string, unknown> } };
+        provider: { myfreeapi: { models: Record<string, unknown> } };
       };
-    expect(value.model).toBe('freellmapi/auto');
-    expect(Object.keys(value.provider.freellmapi.models)).toContain('auto');
+    expect(value.model).toBe('myfreeapi/auto');
+    expect(Object.keys(value.provider.myfreeapi.models)).toContain('auto');
   });
 
   it('writes OpenClaw as a custom provider plus the default model ref, key via its own .env', () => {
@@ -594,23 +594,23 @@ describe('tool generators', () => {
       agents: { defaults: { model: { primary: string } } }
       models: { providers: Record<string, { baseUrl: string; apiKey: string; api: string; headers: Record<string, string>; models: { id: string }[] }> }
     };
-    expect(value.agents.defaults.model.primary).toBe('freellmapi/fast-coder');
-    const provider = value.models.providers.freellmapi;
+    expect(value.agents.defaults.model.primary).toBe('myfreeapi/fast-coder');
+    const provider = value.models.providers.myfreeapi;
     expect(provider.baseUrl).toBe('http://localhost:3000/v1');
-    expect(provider.apiKey).toBe('${FREELLMAPI_API_KEY}');
+    expect(provider.apiKey).toBe('${MYFREEAPI_API_KEY}');
     expect(provider.api).toBe('openai-completions');
     expect(provider.headers).toEqual({ 'User-Agent': 'openclaw' });
     expect(provider.models.map(model => model.id)).toEqual(['fast-coder', 'reasoning-model']);
     expect(asPosix(env.path)).toBe('/home/tester/.openclaw/.env');
     expect(env.sensitive).toBe(true);
-    expect(env.content).toBe('FREELLMAPI_API_KEY=freellmapi-test-key\n');
+    expect(env.content).toBe('MYFREEAPI_API_KEY=myfreeapi-test-key\n');
   });
 
   it('gives a named OpenClaw profile its own provider without touching the default model', () => {
     const generation = tools.find(tool => tool.id === 'openclaw')!.generate({ ...context, profile: 'Work Box' });
     const value = generation.files[0].value as { agents?: unknown; models: { providers: Record<string, unknown> } };
     expect(value.agents).toBeUndefined();
-    expect(Object.keys(value.models.providers)).toEqual(['freellmapi-work-box']);
+    expect(Object.keys(value.models.providers)).toEqual(['myfreeapi-work-box']);
   });
 
   it('honours OPENCLAW_CONFIG_PATH and OPENCLAW_STATE_DIR the way OpenClaw does', () => {
@@ -636,7 +636,7 @@ describe('tool generators', () => {
         provider: 'custom',
         default: 'fast-coder',
         base_url: 'http://localhost:3000/v1',
-        api_key: '${FREELLMAPI_API_KEY}',
+        api_key: '${MYFREEAPI_API_KEY}',
         api_mode: 'chat_completions',
         context_length: 131072,
         default_headers: { 'User-Agent': 'hermes-agent' },
@@ -646,7 +646,7 @@ describe('tool generators', () => {
     });
     expect(asPosix(env.path)).toBe('/home/tester/.hermes/.env');
     expect(env.sensitive).toBe(true);
-    expect(env.content).toBe('FREELLMAPI_API_KEY=freellmapi-test-key\n');
+    expect(env.content).toBe('MYFREEAPI_API_KEY=myfreeapi-test-key\n');
   });
 
   it('gives a named Hermes profile a providers entry instead of the default model', () => {
@@ -655,8 +655,8 @@ describe('tool generators', () => {
     expect(asPosix(config.path)).toBe('/srv/hermes/config.yaml');
     const value = config.value as { model?: unknown; providers: Record<string, { api: string; default_model: string }> };
     expect(value.model).toBeUndefined();
-    expect(value.providers['freellmapi-lab'].api).toBe('http://localhost:3000/v1');
-    expect(value.providers['freellmapi-lab'].default_model).toBe('fast-coder');
+    expect(value.providers['myfreeapi-lab'].api).toBe('http://localhost:3000/v1');
+    expect(value.providers['myfreeapi-lab'].default_model).toBe('fast-coder');
   });
 
   it('writes Pi as a models.json provider plus the startup default in settings.json', () => {
@@ -668,12 +668,12 @@ describe('tool generators', () => {
     expect(asPosix(models.path)).toBe('/home/tester/.pi/agent/models.json');
     expect(models.format).toBe('json');
     expect(models.sensitive).toBe(true);
-    const provider = (models.value as { providers: Record<string, any> }).providers.freellmapi;
+    const provider = (models.value as { providers: Record<string, any> }).providers.myfreeapi;
     expect(provider).toMatchObject({
-      name: 'FreeLLMAPI',
+      name: 'MyFreeAPI',
       baseUrl: 'http://localhost:3000/v1',
       api: 'openai-completions',
-      apiKey: 'freellmapi-test-key',
+      apiKey: 'myfreeapi-test-key',
       headers: { 'User-Agent': 'pi-coding-agent' },
     });
     expect(provider.models.map((model: { id: string }) => model.id)).toEqual(['fast-coder', 'reasoning-model']);
@@ -688,7 +688,7 @@ describe('tool generators', () => {
     });
     expect(asPosix(settings.path)).toBe('/home/tester/.pi/agent/settings.json');
     expect(settings.sensitive).toBeUndefined();
-    expect(settings.value).toEqual({ defaultProvider: 'freellmapi', defaultModel: 'fast-coder' });
+    expect(settings.value).toEqual({ defaultProvider: 'myfreeapi', defaultModel: 'fast-coder' });
   });
 
   it('keeps `auto` first in the Pi roster when it is the default', () => {
@@ -697,9 +697,9 @@ describe('tool generators', () => {
       models: [{ id: 'auto', name: 'Auto', available: true, context_window: 200_000 }, ...context.models],
     };
     const [models, settings] = tools.find(tool => tool.id === 'pi')!.generate(liveContext).files;
-    const provider = (models.value as { providers: Record<string, { models: { id: string }[] }> }).providers.freellmapi;
+    const provider = (models.value as { providers: Record<string, { models: { id: string }[] }> }).providers.myfreeapi;
     expect(provider.models.map(model => model.id)).toEqual(['auto', 'fast-coder', 'reasoning-model']);
-    expect(settings.value).toEqual({ defaultProvider: 'freellmapi', defaultModel: 'auto' });
+    expect(settings.value).toEqual({ defaultProvider: 'myfreeapi', defaultModel: 'auto' });
   });
 
   it('gives a named Pi profile its own provider and leaves the default model alone', () => {
@@ -708,8 +708,8 @@ describe('tool generators', () => {
     expect(files).toHaveLength(1);
     expect(asPosix(files[0].path)).toBe('/srv/pi/models.json');
     const providers = (files[0].value as { providers: Record<string, { name: string }> }).providers;
-    expect(Object.keys(providers)).toEqual(['freellmapi-work-box']);
-    expect(providers['freellmapi-work-box'].name).toBe('FreeLLMAPI (Work Box)');
+    expect(Object.keys(providers)).toEqual(['myfreeapi-work-box']);
+    expect(providers['myfreeapi-work-box'].name).toBe('MyFreeAPI (Work Box)');
   });
 
   it('writes Reasonix as a [[providers]] entry plus its key in the Reasonix .env', () => {
@@ -721,21 +721,21 @@ describe('tool generators', () => {
     expect(config.format).toBe('toml');
     expect(config.sensitive).toBeUndefined();
     const lines = (config.content ?? '').split('\n');
-    expect(lines[0]).toBe('default_model = "freellmapi/fast-coder"');
+    expect(lines[0]).toBe('default_model = "myfreeapi/fast-coder"');
     expect(lines.indexOf('[[providers]]')).toBeGreaterThan(0);
-    expect(lines).toContain('name = "freellmapi"');
+    expect(lines).toContain('name = "myfreeapi"');
     expect(lines).toContain('kind = "openai"');
     expect(lines).toContain('base_url = "http://localhost:3000/v1"');
     expect(lines).toContain('models = ["fast-coder", "reasoning-model"]');
     expect(lines).toContain('default = "fast-coder"');
-    expect(lines).toContain('api_key_env = "FREELLMAPI_API_KEY"');
+    expect(lines).toContain('api_key_env = "MYFREEAPI_API_KEY"');
     expect(lines).toContain('context_window = 131072');
-    expect(config.content).not.toContain('freellmapi-test-key');
+    expect(config.content).not.toContain('myfreeapi-test-key');
     expect({ ...env, path: asPosix(env.path) }).toEqual({
       path: '/home/tester/.reasonix/.env',
       format: 'env',
       sensitive: true,
-      content: 'FREELLMAPI_API_KEY=freellmapi-test-key\n',
+      content: 'MYFREEAPI_API_KEY=myfreeapi-test-key\n',
     });
   });
 
@@ -745,7 +745,7 @@ describe('tool generators', () => {
       models: [{ id: 'auto', name: 'Auto', available: true, context_window: 200_000 }, ...context.models],
     };
     const [config] = tools.find(tool => tool.id === 'reasonix')!.generate(liveContext).files;
-    expect(config.content).toContain('default_model = "freellmapi/auto"');
+    expect(config.content).toContain('default_model = "myfreeapi/auto"');
     expect(config.content).toContain('models = ["auto", "fast-coder", "reasoning-model"]');
   });
 
@@ -756,8 +756,8 @@ describe('tool generators', () => {
     expect(asPosix(env.path)).toBe('/srv/reasonix/.env');
     expect(config.content).not.toContain('default_model');
     expect(config.content!.split('\n')[0]).toBe('[[providers]]');
-    expect(config.content).toContain('name = "freellmapi-work-box"');
-    expect(config.content).toContain('display_name = "FreeLLMAPI (Work Box)"');
+    expect(config.content).toContain('name = "myfreeapi-work-box"');
+    expect(config.content).toContain('display_name = "MyFreeAPI (Work Box)"');
   });
 
   it('writes ZCode as a custom provider in ~/.zcode/v2/provider_config.json', () => {
@@ -784,9 +784,9 @@ describe('tool generators', () => {
     };
     expect(value.schemaVersion).toBe(1);
     const [provider] = value.config.providerConfigRules.providerRules;
-    expect(provider.providerId).toBe('freellmapi');
-    expect(provider.providerName).toBe('FreeLLMAPI');
-    expect(provider.config.access).toEqual({ type: 'api-key', apiKey: 'freellmapi-test-key' });
+    expect(provider.providerId).toBe('myfreeapi');
+    expect(provider.providerName).toBe('MyFreeAPI');
+    expect(provider.config.access).toEqual({ type: 'api-key', apiKey: 'myfreeapi-test-key' });
     expect(provider.config.api).toEqual({ type: 'openai-chat-completions', baseUrl: 'http://localhost:3000/v1' });
     expect(provider.config.personalModelIds).toEqual(['fast-coder', 'reasoning-model']);
     const rules = value.config.modelConfigRules.providerModelRules;
@@ -794,9 +794,9 @@ describe('tool generators', () => {
     expect(rules[0].config.properties.contextWindow).toBe(131072);
     expect(rules[0].config.optionSpecs.maxOutputTokens.map).toBe('{"max_tokens": maxOutputTokens}');
     expect(value.config.modelConfigRules.manualProviderModelRules).toEqual([]);
-    expect(value.config.defaultModelSelection).toEqual({ providerId: 'freellmapi', modelId: 'fast-coder' });
+    expect(value.config.defaultModelSelection).toEqual({ providerId: 'myfreeapi', modelId: 'fast-coder' });
     // The rule arrays are merged per provider, never replaced whole.
-    expect(config.arrays?.['config.providerConfigRules.providerRules']).toEqual({ ownedBy: { providerId: 'freellmapi' } });
+    expect(config.arrays?.['config.providerConfigRules.providerRules']).toEqual({ ownedBy: { providerId: 'myfreeapi' } });
   });
 
   it('follows ZCODE_PERSONAL_PROVIDER_CONFIG_FILE for ZCode', () => {
@@ -809,8 +809,8 @@ describe('tool generators', () => {
     const [config] = tools.find(tool => tool.id === 'zcode')!.generate({ ...context, profile: 'Work Box' }).files;
     const value = config.value as { config: { providerConfigRules: { providerRules: { providerId: string; providerName: string }[] } } };
     const [provider] = value.config.providerConfigRules.providerRules;
-    expect(provider.providerId).toBe('freellmapi-work-box');
-    expect(provider.providerName).toBe('FreeLLMAPI (Work Box)');
+    expect(provider.providerId).toBe('myfreeapi-work-box');
+    expect(provider.providerName).toBe('MyFreeAPI (Work Box)');
   });
 
   it('writes Zero as an openai-compatible provider in ~/.config/zero/config.json', () => {
@@ -822,26 +822,26 @@ describe('tool generators', () => {
       activeProvider?: string;
       providers: { name: string; provider: string; baseURL: string; apiKey: string; model: string; description: string }[];
     };
-    expect(value.activeProvider).toBe('freellmapi');
+    expect(value.activeProvider).toBe('myfreeapi');
     expect(value.providers).toEqual([{
-      name: 'freellmapi',
+      name: 'myfreeapi',
       provider: 'openai-compatible',
       baseURL: 'http://localhost:3000/v1',
-      apiKey: 'freellmapi-test-key',
+      apiKey: 'myfreeapi-test-key',
       model: 'fast-coder',
-      description: 'FreeLLMAPI',
+      description: 'MyFreeAPI',
     }]);
-    expect(config.arrays?.providers).toEqual({ ownedBy: { name: 'freellmapi' } });
+    expect(config.arrays?.providers).toEqual({ ownedBy: { name: 'myfreeapi' } });
 
     const existing = JSON.stringify({
       activeProvider: 'personal',
       providers: [
         { name: 'personal', provider: 'openai', model: 'gpt-4o' },
-        { name: 'freellmapi', provider: 'openai-compatible', baseURL: 'http://old/v1', apiKey: 'old', model: 'old' },
+        { name: 'myfreeapi', provider: 'openai-compatible', baseURL: 'http://old/v1', apiKey: 'old', model: 'old' },
       ],
     }, null, 2);
     const merged = JSON.parse(renderFile(config, existing));
-    expect(merged.activeProvider).toBe('freellmapi');
+    expect(merged.activeProvider).toBe('myfreeapi');
     expect(merged.providers).toHaveLength(2);
     expect(merged.providers[0]).toEqual({ name: 'personal', provider: 'openai', model: 'gpt-4o' });
     expect(merged.providers[1].baseURL).toBe('http://localhost:3000/v1');
@@ -856,8 +856,8 @@ describe('tool generators', () => {
     }
     const value = config.value as { activeProvider?: string; providers: { name: string; description: string }[] };
     expect(value.activeProvider).toBeUndefined();
-    expect(value.providers[0].name).toBe('freellmapi-work-box');
-    expect(value.providers[0].description).toBe('FreeLLMAPI (Work Box)');
+    expect(value.providers[0].name).toBe('myfreeapi-work-box');
+    expect(value.providers[0].description).toBe('MyFreeAPI (Work Box)');
   });
 
   it('prints Dyad custom provider values without touching its database (#1913)', () => {
@@ -868,7 +868,7 @@ describe('tool generators', () => {
     expect(generation.files).toEqual([]);
     // Dyad appends /models and /chat/completions to the base URL as typed.
     expect(generation.notes).toContain('API Base URL: http://localhost:3000/v1');
-    expect(generation.notes.join('\n')).toContain('freellmapi-test-key');
+    expect(generation.notes.join('\n')).toContain('myfreeapi-test-key');
     expect(generation.notes.join('\n')).toContain('Model ID fast-coder');
   });
 
@@ -878,13 +878,13 @@ describe('tool generators', () => {
     expect(config.format).toBe('toml');
     expect(config.sensitive).toBe(true);
     const lines = (config.content ?? '').split('\n');
-    expect(lines[0]).toBe('default_model = "freellmapi"');
-    expect(lines).toContain('[provider_accounts.freellmapi]');
+    expect(lines[0]).toBe('default_model = "myfreeapi"');
+    expect(lines).toContain('[provider_accounts.myfreeapi]');
     expect(lines).toContain('provider = "openai"');
     expect(lines).toContain('base_url = "http://localhost:3000/v1"');
-    expect(lines).toContain('api_key = "freellmapi-test-key"');
-    expect(lines).toContain('[models.freellmapi]');
-    expect(lines).toContain('account = "freellmapi"');
+    expect(lines).toContain('api_key = "myfreeapi-test-key"');
+    expect(lines).toContain('[models.myfreeapi]');
+    expect(lines).toContain('account = "myfreeapi"');
     expect(lines).toContain('model = "fast-coder"');
     expect(lines).toContain('context_window = 131072');
     expect(config.content).not.toContain('default_provider');
@@ -903,15 +903,15 @@ describe('tool generators', () => {
       '[provider_accounts.personal]',
       'provider = "openai"',
       'api_key = "keep-key"',
-      '[models.freellmapi]',
+      '[models.myfreeapi]',
       'model = "stale-model"',
-      '[provider_accounts.freellmapi]',
+      '[provider_accounts.myfreeapi]',
       'api_key = "stale-key"',
     ].join('\n');
     const merged = renderFile(config, existing);
     const lines = merged.split('\n');
     const firstTable = lines.findIndex(line => line.startsWith('['));
-    expect(lines.slice(0, firstTable)).toContain('default_model = "freellmapi"');
+    expect(lines.slice(0, firstTable)).toContain('default_model = "myfreeapi"');
     expect(merged.match(/^default_model =/gm)).toHaveLength(1);
     expect(merged).toContain('default_provider = "legacy"');
     expect(merged).toContain('[models.personal]\naccount = "personal"\nmodel = "keep-model"');

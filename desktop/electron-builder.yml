@@ -1,5 +1,5 @@
-appId: com.freellmapi.desktop
-productName: FreeLLMAPI
+appId: com.myfreeapi.desktop
+productName: MyFreeAPI
 copyright: Copyright © 2026 Tash Ahmed
 directories:
   output: dist-electron
@@ -18,7 +18,7 @@ files:
 publish:
   provider: github
   owner: tashfeenahmed
-  repo: freellmapi
+  repo: myfreeapi
 asar: true
 # Linux chrome-sandbox must be mode 4755 (setuid) in the .deb; otherwise
 # Electron aborts at launch (#1229). Path is relative to desktop/.
@@ -93,11 +93,11 @@ win:
 # upload. Tile images live in store-assets/appx (the store build points
 # buildResources there, because build/ here is compiled app code).
 appx:
-  identityName: TashAhmed.FreeLLMAPI
+  identityName: TashAhmed.MyFreeAPI
   publisher: CN=157744EA-1B8F-40BE-9B6E-1FE92036B40F
   publisherDisplayName: Tash Ahmed
-  applicationId: FreeLLMAPI
-  displayName: FreeLLMAPI
+  applicationId: MyFreeAPI
+  displayName: MyFreeAPI
   backgroundColor: transparent
   languages:
     - en-US
@@ -126,7 +126,7 @@ linux:
       arch:
         - x64
 nsis:
-  # electron-builder's default NSIS name has spaces ("FreeLLMAPI Setup x.y.z.exe")
+  # electron-builder's default NSIS name has spaces ("MyFreeAPI Setup x.y.z.exe")
   # and latest.yml records it with dashes, while GitHub stores the upload with
   # dots — so the updater asked for a file the release did not have. A name with
   # no spaces is the same string in all three places.

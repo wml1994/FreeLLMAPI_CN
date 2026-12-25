@@ -3,7 +3,7 @@ import type { MockedFunction } from 'vitest';
 import { initDb, getDb } from '../../db/index.js';
 import { encrypt } from '../../lib/crypto.js';
 import { resolveFamily, getDefaultFamily, runEmbeddings } from '../../services/embeddings.js';
-import { clearCooldownsForKey, setCooldown } from '../../services/ratelimit.js';
+import { clearCooldownsForKey, clearAllCooldowns, invalidateWindowUsage, resetLeases, setCooldown } from '../../services/ratelimit.js';
 import { stubPublicDns } from '../helpers/dns.js';
 
 // Fake relay hosts must resolve for the URL guard (#1875).
@@ -45,6 +45,22 @@ function mockFetch(impl: typeof fetch): MockedFunction<typeof fetch> {
   return m;
 }
 
+/** Seed a two-provider family: SiliconFlow first, a custom endpoint second —
+ *  the domestic-only replacement for the retired nvidia/openrouter pairs.
+ *  Each call gets its OWN family/model ids: the ratelimit module keeps
+ *  cooldowns in module memory keyed by platform+model+key, and key ids repeat
+ *  across tests (fresh DB), so shared ids would leak 429 benches into the
+ *  next test's chain. */
+let familySeq = 0;
+function addFamilyPair(_family: string, customKeyId: number, dims = 8) {
+  const family = `pair-${++familySeq}`;
+  getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
+    VALUES (?, 'siliconflow', 'BAAI/bge-large-zh-v1.5', 'BGE-large-zh', ?, 1, 1, '')`).run(family, dims);
+  getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label, key_id)
+    VALUES (?, 'custom', ?, 'Local', ?, 2, 1, '', ?)`).run(family, `${family}-local`, dims, customKeyId);
+  return family;
+}
+
 describe('embeddings service', () => {
   beforeEach(() => {
     process.env.ENCRYPTION_KEY = '0'.repeat(64);
@@ -54,6 +70,9 @@ describe('embeddings service', () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
     vi.restoreAllMocks();
+    clearAllCooldowns();
+    resetLeases();
+    invalidateWindowUsage();
   });
 
   it('returns the remaining cooldown when every custom embedding key is cooling down', async () => {
@@ -73,31 +92,27 @@ describe('embeddings service', () => {
     }
   });
 
-  it('routes JamAI embeddings with project-scoped auth, native payload and fixed vectors', async () => {
-    addKey('jamai', 'proj_example:jamai_pat_testsecret');
+  it('routes catalog-managed siliconflow embeddings with bearer auth, sorted vectors and usage', async () => {
+    addKey('siliconflow');
     getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
-      VALUES ('jamai-test', 'jamai', 'ellm/BAAI/bge-m3', 'BGE M3', 1024, 1, 1, '')`).run();
-    const fetch = mockFetch(async () => new Response(JSON.stringify({ model: 'ellm/BAAI/bge-m3',
-      data: [{ index: 0, embedding: Array(1024).fill(0.1) }], usage: { prompt_tokens: 3 } })));
-    const result = await runEmbeddings('jamai-test', ['hello']);
-    expect(result.dimensions).toBe(1024);
-    expect(fetch.mock.calls[0][0]).toBe('https://api.jamaibase.com/api/v1/embeddings');
-    expect(fetch.mock.calls[0][1]).toMatchObject({ redirect: 'error', headers: {
-      Authorization: 'Bearer jamai_pat_testsecret', 'X-PROJECT-ID': 'proj_example',
-    } });
-    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ model: 'ellm/BAAI/bge-m3', input: ['hello'], type: 'document', encoding_format: 'float' });
+      VALUES ('sf-test-embed', 'siliconflow', 'BAAI/bge-large-zh-v1.5', 'BGE-large-zh', 2, 1, 1, '免费档')`).run();
+    const fetch = mockFetch(async () => new Response(JSON.stringify({
+      data: [{ index: 1, embedding: [0.3, 0.4] }, { index: 0, embedding: [0.1, 0.2] }], usage: { prompt_tokens: 7 },
+    })));
+    const result = await runEmbeddings('sf-test-embed', ['first', 'second']);
+    expect(fetch.mock.calls[0][0]).toBe('https://api.siliconflow.com/v1/embeddings');
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get('authorization')).toBe('Bearer siliconflow-test-key');
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ model: 'BAAI/bge-large-zh-v1.5', input: ['first', 'second'] });
+    expect(result).toMatchObject({ platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dimensions: 2,
+      inputTokens: 7, vectors: [[0.1, 0.2], [0.3, 0.4]] });
   });
 
-  it('rejects substituted JamAI embeddings and never logs credential-bearing error bodies', async () => {
-    addKey('jamai', 'proj_example:jamai_pat_testsecret');
+  it('retains siliconflow embedding rate-limit backoff', async () => {
+    addKey('siliconflow');
     getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
-      VALUES ('jamai-test', 'jamai', 'ellm/BAAI/bge-m3', 'BGE M3', 1024, 1, 1, '')`).run();
-    const fetch = mockFetch(async () => new Response(JSON.stringify({ model: 'wrong', data: [{ index: 0, embedding: [0.1] }] })));
-    await expect(runEmbeddings('jamai-test', ['hello'])).rejects.toThrow('malformed embeddings');
-    fetch.mockResolvedValue(new Response(JSON.stringify({ request_headers: { authorization: 'jamai_pat_testsecret' } }), { status: 403 }));
-    const error = await runEmbeddings('jamai-test', ['hello']).catch(e => e);
-    expect(String(error)).not.toContain('testsecret');
-    expect(String(error)).toContain('403');
+      VALUES ('sf-test-embed', 'siliconflow', 'BAAI/bge-large-zh-v1.5', 'BGE-large-zh', 2, 1, 1, '免费档')`).run();
+    mockFetch(async () => new Response('rate limited', { status: 429, headers: { 'Retry-After': '20' } }));
+    await expect(runEmbeddings('sf-test-embed', ['hello'])).rejects.toMatchObject({ status: 429, retryAfterMs: 20_000 });
   });
 
   it('reserves the shared monthly budget across concurrent embeddings and releases failures', async () => {
@@ -144,22 +159,14 @@ describe('embeddings service', () => {
     it('seeds the embedding catalog with families and a default', () => {
       const rows = getDb().prepare('SELECT DISTINCT family FROM embedding_models').all() as { family: string }[];
       const families = rows.map(r => r.family);
-      expect(families).toContain('gemini-embedding-001');
-      expect(families).toContain('llama-nemotron-embed-vl-1b-v2');
-      expect(families).toContain('bge-m3');
-      expect(getDefaultFamily()).toBe('gemini-embedding-001');
+      expect(families).toContain('BAAI/bge-m3');
+      expect(families).toContain('Qwen/Qwen3-Embedding-0.6B');
+      expect(getDefaultFamily()).toBe('BAAI/bge-m3');
     });
 
-    it('cohere is seeded disabled (its quota is shared with chat)', () => {
-      const row = getDb().prepare("SELECT enabled FROM embedding_models WHERE platform = 'cohere'").get() as { enabled: number };
-      expect(row.enabled).toBe(0);
-    });
-
-    it('multi-provider families share one dimension', () => {
-      const dims = getDb().prepare(
-        "SELECT DISTINCT dimensions FROM embedding_models WHERE family = 'llama-nemotron-embed-vl-1b-v2'",
-      ).all();
-      expect(dims).toHaveLength(1);
+    it('siliconflow is the only seeded provider and is enabled', () => {
+      const platforms = getDb().prepare('SELECT DISTINCT platform, enabled FROM embedding_models').all() as { platform: string; enabled: number }[];
+      expect(platforms).toEqual([{ platform: 'siliconflow', enabled: 1 }]);
     });
 
     it('adds key_id for custom embedding endpoint binding', () => {
@@ -170,18 +177,17 @@ describe('embeddings service', () => {
 
   describe('resolveFamily', () => {
     it("maps 'auto', empty and undefined to the default family", () => {
-      expect(resolveFamily('auto')).toBe('gemini-embedding-001');
-      expect(resolveFamily('')).toBe('gemini-embedding-001');
-      expect(resolveFamily(undefined)).toBe('gemini-embedding-001');
+      expect(resolveFamily('auto')).toBe('BAAI/bge-m3');
+      expect(resolveFamily('')).toBe('BAAI/bge-m3');
+      expect(resolveFamily(undefined)).toBe('BAAI/bge-m3');
     });
 
     it('accepts a family name directly', () => {
-      expect(resolveFamily('bge-m3')).toBe('bge-m3');
+      expect(resolveFamily('BAAI/bge-m3')).toBe('BAAI/bge-m3');
     });
 
     it('maps a provider-specific model id to its family', () => {
-      expect(resolveFamily('@cf/baai/bge-m3')).toBe('bge-m3');
-      expect(resolveFamily('nvidia/llama-nemotron-embed-vl-1b-v2')).toBe('llama-nemotron-embed-vl-1b-v2');
+      expect(resolveFamily('Qwen/Qwen3-Embedding-0.6B')).toBe('Qwen/Qwen3-Embedding-0.6B');
     });
 
     it('returns null for unknown models', () => {
@@ -190,229 +196,176 @@ describe('embeddings service', () => {
   });
 
   describe('runEmbeddings', () => {
-    it('routes catalog-managed Speka embeddings with bearer auth, sorted vectors and usage', async () => {
-      addKey('speka');
-      getDb().prepare(`INSERT INTO embedding_models
-        (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
-        VALUES ('speka-test-embed', 'speka', 'nvidia/nemotron-3-embed-1b', 'Speka embedding', 2, 1, 1, '$1/month shared')`).run();
-      const fetchMock = mockFetch(async () => new Response(JSON.stringify({
-        data: [{ index: 1, embedding: [0.3, 0.4] }, { index: 0, embedding: [0.1, 0.2] }], usage: { prompt_tokens: 7 },
-      })));
-      const result = await runEmbeddings('speka-test-embed', ['first', 'second']);
-      expect(fetchMock.mock.calls[0][0]).toBe('https://speka.me/v1/embeddings');
-      expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('authorization')).toBe('Bearer speka-test-key');
-      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
-        model: 'nvidia/nemotron-3-embed-1b', input: ['first', 'second'], encoding_format: 'float',
-      });
-      expect(result).toMatchObject({ platform: 'speka', modelId: 'nvidia/nemotron-3-embed-1b', dimensions: 2,
-        inputTokens: 7, vectors: [[0.1, 0.2], [0.3, 0.4]] });
-    });
-
-    it('retains Speka embedding rate-limit backoff', async () => {
-      addKey('speka');
-      getDb().prepare(`INSERT INTO embedding_models
-        (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
-        VALUES ('speka-test-embed', 'speka', 'nvidia/nemotron-3-embed-1b', 'Speka embedding', 2, 1, 1, '$1/month shared')`).run();
-      mockFetch(async () => new Response('rate limited', { status: 429, headers: { 'Retry-After': '20' } }));
-      await expect(runEmbeddings('speka-test-embed', ['hello'])).rejects.toMatchObject({ status: 429, retryAfterMs: 20_000 });
-    });
-
     it('rejects unknown models with a 400', async () => {
       await expect(runEmbeddings('no-such-model', ['hi'])).rejects.toMatchObject({ status: 400 });
     });
 
     it('embeds via the first provider in the family chain', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
-      const fetchMock = mockFetch(async () => okEmbeddingResponse(2048));
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
+      const fetchMock = mockFetch(async () => okEmbeddingResponse(8));
 
-      const result = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
-      expect(result.platform).toBe('nvidia');
-      expect(result.dimensions).toBe(2048);
+      const result = await runEmbeddings(family, ['hello']);
+      expect(result.platform).toBe('siliconflow');
+      expect(result.dimensions).toBe(8);
       expect(result.vectors).toHaveLength(1);
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(String(fetchMock.mock.calls[0][0])).toContain('integrate.api.nvidia.com');
+      expect(String(fetchMock.mock.calls[0][0])).toContain('api.siliconflow.com');
     });
 
     it('fails over WITHIN the family when the first provider errors', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       const fetchMock = mockFetch(async () => new Response('rate limited', { status: 429 }));
       fetchMock.mockResolvedValueOnce(new Response('rate limited', { status: 429 }));
-      fetchMock.mockResolvedValueOnce(okEmbeddingResponse(2048));
+      fetchMock.mockResolvedValueOnce(okEmbeddingResponse(8));
 
-      const result = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
-      expect(result.platform).toBe('openrouter');
+      const result = await runEmbeddings(family, ['hello']);
+      expect(result.platform).toBe('custom');
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(String(fetchMock.mock.calls[1][0])).toContain('openrouter.ai');
+      expect(String(fetchMock.mock.calls[1][0])).toContain('embeddings.example');
     });
 
     it('skips providers without a usable key instead of failing', async () => {
-      addKey('openrouter'); // no nvidia key
-      const fetchMock = mockFetch(async () => okEmbeddingResponse(2048));
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId); // no siliconflow key
+      const fetchMock = mockFetch(async () => okEmbeddingResponse(8));
 
-      const result = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
-      expect(result.platform).toBe('openrouter');
+      const result = await runEmbeddings(family, ['hello']);
+      expect(result.platform).toBe('custom');
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('throws 429 when every provider is rate-limited', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       mockFetch(async () => new Response('slow down', { status: 429 }));
 
-      await expect(runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello'])).rejects.toMatchObject({ status: 429 });
+      await expect(runEmbeddings(family, ['hello'])).rejects.toMatchObject({ status: 429 });
     });
 
     it('surfaces the upstream Retry-After on a fully-exhausted chain', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       mockFetch(async () => new Response('slow down', {
         status: 429, headers: { 'Retry-After': '17' },
       }));
 
-      await expect(runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']))
+      await expect(runEmbeddings(family, ['hello']))
         .rejects.toMatchObject({ status: 429, retryAfterMs: 17_000 });
     });
 
     it('surfaces the SOONEST back-off, not the last one, when every provider rate-limits', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       const fetchMock = mockFetch(async () => new Response('slow down', {
         status: 429, headers: { 'Retry-After': '60' },
       }));
       fetchMock.mockResolvedValueOnce(new Response('slow down', {
         status: 429, headers: { 'Retry-After': '5' },
       }));
-      // nvidia comes back in 5s, openrouter in 60s: the client may retry in 5s.
-      await expect(runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']))
+      // siliconflow comes back in 5s, custom in 60s: the client may retry in 5s.
+      await expect(runEmbeddings(family, ['hello']))
         .rejects.toMatchObject({ status: 429, retryAfterMs: 5_000 });
     });
 
     it('parses an HTTP-date Retry-After', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       const when = new Date(Date.now() + 42_000).toUTCString();
       mockFetch(async () => new Response('slow down', { status: 429, headers: { 'Retry-After': when } }));
-      const err = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']).catch(e => e);
+      const err = await runEmbeddings(family, ['hello']).catch(e => e);
       expect(err.status).toBe(429);
       expect(err.retryAfterMs).toBeGreaterThan(35_000);
       expect(err.retryAfterMs).toBeLessThanOrEqual(42_000);
     });
 
     it('clamps an absurd Retry-After to a day', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       mockFetch(async () => new Response('slow down', { status: 429, headers: { 'Retry-After': '99999999999' } }));
-      await expect(runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']))
+      await expect(runEmbeddings(family, ['hello']))
         .rejects.toMatchObject({ status: 429, retryAfterMs: 24 * 60 * 60 * 1000 });
     });
 
     it('drops the hint when a sibling failed for a non-rate-limit reason', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       const fetchMock = mockFetch(async () => new Response('boom', { status: 500 }));
       fetchMock.mockResolvedValueOnce(new Response('slow down', {
         status: 429, headers: { 'Retry-After': '30' },
       }));
-      // nvidia 429s with a hint, openrouter 500s: waiting 30s is no promise.
-      const err = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']).catch(e => e);
+      // siliconflow 429s with a hint, custom 500s: waiting 30s is no promise.
+      const err = await runEmbeddings(family, ['hello']).catch(e => e);
       expect(err.status).toBe(502);
       expect(err.retryAfterMs).toBeUndefined();
     });
 
     it('drops the hint when another rate-limited provider stated no delay', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       const fetchMock = mockFetch(async () => new Response('slow down', { status: 429 }));
       fetchMock.mockResolvedValueOnce(new Response('slow down', {
         status: 429, headers: { 'Retry-After': '30' },
       }));
-      const err = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']).catch(e => e);
+      const err = await runEmbeddings(family, ['hello']).catch(e => e);
       expect(err.status).toBe(429);
       expect(err.retryAfterMs).toBeUndefined();
     });
 
     it('does not surface a 429 hint when a later provider succeeds', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
-      const fetchMock = mockFetch(async () => okEmbeddingResponse(2048));
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
+      const fetchMock = mockFetch(async () => okEmbeddingResponse(8));
       fetchMock.mockResolvedValueOnce(new Response('slow down', {
         status: 429, headers: { 'Retry-After': '30' },
       }));
-      const out = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
-      expect(out.platform).toBe('openrouter');
-    });
-
-    it('throws 503 when the family has no enabled providers', async () => {
-      getDb().prepare("UPDATE embedding_models SET enabled = 0 WHERE family = 'bge-m3'").run();
-      await expect(runEmbeddings('bge-m3', ['hello'])).rejects.toMatchObject({ status: 503 });
-    });
-
-    it('splits cloudflare account_id:token keys', async () => {
-      addKey('cloudflare', 'acct-123:cf-token-xyz');
-      const fetchMock = mockFetch(async () => okEmbeddingResponse(1024));
-
-      const result = await runEmbeddings('embeddinggemma-300m', ['hello']);
-      expect(result.platform).toBe('cloudflare');
-      expect(String(fetchMock.mock.calls[0][0])).toContain('/accounts/acct-123/ai/v1/embeddings');
-      const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
-      expect(headers.Authorization).toBe('Bearer cf-token-xyz');
-    });
-
-    it('normalizes hugging face feature-extraction output', async () => {
-      // bge-m3: cloudflare first (no key) → falls through to huggingface
-      addKey('huggingface');
-      const fetchMock = mockFetch(async () => new Response(JSON.stringify([[0.1, 0.2, 0.3]]), { status: 200 }));
-
-      const result = await runEmbeddings('bge-m3', ['hello']);
-      expect(result.platform).toBe('huggingface');
-      expect(result.dimensions).toBe(3);
-      expect(String(fetchMock.mock.calls[0][0])).toContain('feature-extraction');
-    });
-
-    it('routes SEA-LION catalog embeddings through its OpenAI-compatible endpoint', async () => {
-      getDb().prepare(`
-        INSERT INTO embedding_models
-          (family, platform, model_id, display_name, dimensions, max_input_tokens, priority, enabled, quota_label)
-        VALUES
-          ('sea-lion-e5-embedding-600m', 'sealion', 'aisingapore/SEA-LION-E5-Embedding-600M',
-           'SEA-LION E5 Embedding 600M', 1024, 8192, 1, 1, 'free · 10 rpm')
-      `).run();
-      addKey('sealion');
-      const fetchMock = mockFetch(async () => okEmbeddingResponse(1024));
-
-      const result = await runEmbeddings('sea-lion-e5-embedding-600m', ['hello']);
-
-      expect(result.platform).toBe('sealion');
-      expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.sea-lion.ai/v1/embeddings');
+      const out = await runEmbeddings(family, ['hello']);
+      expect(out.platform).toBe('custom');
     });
 
     it('rejects malformed upstream payloads and fails over', async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       const fetchMock = mockFetch(async () => new Response(JSON.stringify({ data: [] }), { status: 200 }));
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 })); // wrong count
-      fetchMock.mockResolvedValueOnce(okEmbeddingResponse(2048));
+      fetchMock.mockResolvedValueOnce(okEmbeddingResponse(8));
 
-      const result = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
-      expect(result.platform).toBe('openrouter');
+      const result = await runEmbeddings(family, ['hello']);
+      expect(result.platform).toBe('custom');
+    });
+
+    it('throws 503 when the family has no enabled providers', async () => {
+      getDb().prepare("UPDATE embedding_models SET enabled = 0 WHERE family = 'BAAI/bge-m3'").run();
+      await expect(runEmbeddings('BAAI/bge-m3', ['hello'])).rejects.toMatchObject({ status: 503 });
     });
 
     it("logs requests tagged request_type='embedding' so chat budgets ignore them", async () => {
-      addKey('nvidia');
-      addKey('openrouter');
+      addKey('siliconflow');
+      const customKeyId = addCustomKey('https://embeddings.example/v1');
+      const family = addFamilyPair('chain-embed', customKeyId);
       const fetchMock = mockFetch(async () => new Response('boom', { status: 500 }));
       fetchMock.mockResolvedValueOnce(new Response('boom', { status: 500 }));
-      fetchMock.mockResolvedValueOnce(okEmbeddingResponse(2048));
+      fetchMock.mockResolvedValueOnce(okEmbeddingResponse(8));
 
-      await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
+      await runEmbeddings(family, ['hello']);
       const rows = getDb().prepare(
         "SELECT platform, status, request_type FROM requests ORDER BY id",
       ).all() as { platform: string; status: string; request_type: string }[];
       expect(rows).toEqual([
-        { platform: 'nvidia', status: 'error', request_type: 'embedding' },
-        { platform: 'openrouter', status: 'success', request_type: 'embedding' },
+        { platform: 'siliconflow', status: 'error', request_type: 'embedding' },
+        { platform: 'custom', status: 'success', request_type: 'embedding' },
       ]);
 
       // and the chat-scoped monthly usage query sees none of it
@@ -463,92 +416,74 @@ describe('embeddings service', () => {
     });
 
     describe('dimensions parameter (MRL truncation)', () => {
-      it('forwards dimensions to NVIDIA NeMo NIM in the request body', async () => {
-        addKey('nvidia');
-        const fetchMock = mockFetch(async () => okEmbeddingResponse(1536));
+      it('forwards dimensions to the upstream body when requested', async () => {
+        addKey('siliconflow');
+        getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
+          VALUES ('mrl-embed', 'siliconflow', 'BAAI/bge-large-zh-v1.5', 'BGE-large-zh', 1024, 1, 1, '')`).run();
+        const fetchMock = mockFetch(async () => okEmbeddingResponse(512));
 
-        await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello'], 1536);
+        await runEmbeddings('mrl-embed', ['hello'], 512);
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
-        expect(body.dimensions).toBe(1536);
-        // The provider-prefixed model id (nvidia/<id>) is what reaches the upstream;
-        // the bare id is used internally for family resolution only.
-        expect(body.model).toBe('nvidia/llama-nemotron-embed-vl-1b-v2');
-        // input_type is still set on nvidia (existing behavior preserved)
-        expect(body.input_type).toBe('query');
+        expect(body.dimensions).toBe(512);
+        expect(body.model).toBe('BAAI/bge-large-zh-v1.5');
+        expect(body).not.toHaveProperty('input_type');
       });
 
       it('omits dimensions from the upstream body when not requested', async () => {
-        addKey('nvidia');
-        const fetchMock = mockFetch(async () => okEmbeddingResponse(2048));
+        addKey('siliconflow');
+        getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
+          VALUES ('mrl-embed', 'siliconflow', 'BAAI/bge-large-zh-v1.5', 'BGE-large-zh', 1024, 1, 1, '')`).run();
+        const fetchMock = mockFetch(async () => okEmbeddingResponse(1024));
 
-        await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
+        await runEmbeddings('mrl-embed', ['hello']);
 
         const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
         expect(body).not.toHaveProperty('dimensions');
       });
 
       it('returns the truncated dimension reported by the upstream response', async () => {
-        addKey('nvidia');
-        // Mock responds with 1536-dim vector even though model is native 2048.
-        mockFetch(async () => okEmbeddingResponse(1536));
+        addKey('siliconflow');
+        getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
+          VALUES ('mrl-embed', 'siliconflow', 'BAAI/bge-large-zh-v1.5', 'BGE-large-zh', 1024, 1, 1, '')`).run();
+        // Mock responds with 512-dim vector even though the model is native 1024.
+        mockFetch(async () => okEmbeddingResponse(512));
 
-        const result = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello'], 1536);
-        expect(result.dimensions).toBe(1536);
-        expect(result.vectors[0]).toHaveLength(1536);
-      });
-
-      it('forwards dimensions to the google provider', async () => {
-        // Use a family served by google. gemini-embedding-001 has google in its chain.
-        addKey('google');
-        const fetchMock = mockFetch(async () => okEmbeddingResponse(768));
-
-        await runEmbeddings('gemini-embedding-001', ['hello'], 768);
-
-        const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
-        expect(body.dimensions).toBe(768);
-        expect(String(fetchMock.mock.calls[0][0])).toContain('generativelanguage.googleapis.com');
-      });
-
-      it('forwards dimensions to the openrouter provider', async () => {
-        addKey('openrouter');
-        const fetchMock = mockFetch(async () => okEmbeddingResponse(1024));
-
-        await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello'], 1024);
-
-        const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
-        expect(body.dimensions).toBe(1024);
-        expect(String(fetchMock.mock.calls[0][0])).toContain('openrouter.ai');
+        const result = await runEmbeddings('mrl-embed', ['hello'], 512);
+        expect(result.dimensions).toBe(512);
+        expect(result.vectors[0]).toHaveLength(512);
       });
 
       it('preserves byte-identical upstream bodies when dimensions is undefined', async () => {
         // Snapshot the request body that runEmbeddings sends today, then verify
         // that adding the dimensions parameter does not change ANY other field.
-        addKey('nvidia');
-        const beforeMock = mockFetch(async () => okEmbeddingResponse(2048));
-        await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello']);
+        addKey('siliconflow');
+        getDb().prepare(`INSERT INTO embedding_models (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label)
+          VALUES ('mrl-embed', 'siliconflow', 'BAAI/bge-large-zh-v1.5', 'BGE-large-zh', 1024, 1, 1, '')`).run();
+        const beforeMock = mockFetch(async () => okEmbeddingResponse(1024));
+        await runEmbeddings('mrl-embed', ['hello']);
         const beforeBody = JSON.parse(String((beforeMock.mock.calls[0][1] as RequestInit).body));
 
-        addKey('nvidia'); // re-seed; previous run consumed nothing
-        const afterMock = mockFetch(async () => okEmbeddingResponse(2048));
-        await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello'], undefined);
+        const afterMock = mockFetch(async () => okEmbeddingResponse(1024));
+        await runEmbeddings('mrl-embed', ['hello'], undefined);
         const afterBody = JSON.parse(String((afterMock.mock.calls[0][1] as RequestInit).body));
 
         expect(afterBody).toEqual(beforeBody);
       });
 
       it('passes dimensions through the family failover chain', async () => {
-        // nvidia is the primary for llama-nemotron-embed-vl-1b-v2; if it 429s,
-        // openrouter takes over. Both should see the dimensions parameter.
-        addKey('nvidia');
-        addKey('openrouter');
+        // siliconflow is the primary; if it 429s, the custom endpoint takes
+        // over. Both should see the dimensions parameter.
+        addKey('siliconflow');
+        const customKeyId = addCustomKey('https://embeddings.example/v1');
+        const family = addFamilyPair('mrl-embed', customKeyId, 1024);
         const fetchMock = mockFetch(async () => new Response('rate limited', { status: 429 }));
         fetchMock.mockResolvedValueOnce(new Response('rate limited', { status: 429 }));
         fetchMock.mockResolvedValueOnce(okEmbeddingResponse(1024));
 
-        const result = await runEmbeddings('llama-nemotron-embed-vl-1b-v2', ['hello'], 1024);
-        expect(result.platform).toBe('openrouter');
+        const result = await runEmbeddings(family, ['hello'], 1024);
+        expect(result.platform).toBe('custom');
         expect(result.dimensions).toBe(1024);
         expect(fetchMock).toHaveBeenCalledTimes(2);
 

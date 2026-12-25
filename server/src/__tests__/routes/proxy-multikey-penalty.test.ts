@@ -56,7 +56,7 @@ function setup(rank: number, onlyModel = false): Setup {
   db.prepare('DELETE FROM rate_limit_cooldowns').run();
   db.prepare('DELETE FROM rate_limit_usage').run();
 
-  const models = db.prepare("SELECT id, model_id FROM models WHERE platform = 'groq' ORDER BY id").all() as { id: number; model_id: string }[];
+  const models = db.prepare("SELECT id, model_id FROM models WHERE platform = 'qiniu' ORDER BY id").all() as { id: number; model_id: string }[];
   const model = models[rank];
   if (onlyModel) db.prepare('UPDATE models SET enabled = 0').run();
   db.prepare('UPDATE models SET enabled = 1, rpm_limit = NULL, rpd_limit = NULL, tpm_limit = NULL, tpd_limit = NULL WHERE id = ?').run(model.id);
@@ -66,7 +66,7 @@ function setup(rank: number, onlyModel = false): Setup {
     const { encrypted, iv, authTag } = encrypt(`groq-${rank}-${label}`);
     const info = db.prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', ?, ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', ?, ?, ?, ?, 'healthy', 1)
     `).run(`${rank}-${label}`, encrypted, iv, authTag);
     ids.push(Number(info.lastInsertRowid));
   }
@@ -86,7 +86,7 @@ describe('hasOtherUsableKey (#454)', () => {
 
   it('returns false when the only sibling is on cooldown', () => {
     const s = setup(1);
-    setCooldown('groq', s.modelId, s.keyB, 5 * 60 * 1000);
+    setCooldown('qiniu', s.modelId, s.keyB, 5 * 60 * 1000);
     expect(hasOtherUsableKey(s.modelDbId, s.keyA)).toBe(false);
   });
 
@@ -99,7 +99,7 @@ describe('hasOtherUsableKey (#454)', () => {
   it('is symmetric: excluding one key finds the other when it is free, none when it is benched', () => {
     const s = setup(3);
     expect(hasOtherUsableKey(s.modelDbId, s.keyB)).toBe(true); // keyA free
-    setCooldown('groq', s.modelId, s.keyA, 5 * 60 * 1000);
+    setCooldown('qiniu', s.modelId, s.keyA, 5 * 60 * 1000);
     expect(hasOtherUsableKey(s.modelDbId, s.keyB)).toBe(false); // keyA benched, keyB excluded
   });
 });

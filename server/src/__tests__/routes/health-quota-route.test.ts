@@ -54,16 +54,16 @@ describe('POST /api/health/quota/:keyId (#1403)', () => {
   });
 
   it('records and returns a fresh quota_api reading for a probed platform', async () => {
-    const keyId = addKey('openrouter');
+    const keyId = addKey('siliconflow');
     // Drive the real fetchQuota → recordQuotaObservation path: mock only the
     // upstream HTTP call the provider instance makes, via its fetch override.
-    const provider = resolveProvider('openrouter')!;
+    const provider = resolveProvider('siliconflow')!;
     const probe = vi.spyOn(provider, 'fetchQuota').mockImplementation(async (_key, ctx) => {
       // Record through the same service the real probe uses, so the route's
       // state read-back and the recorded flag reflect a genuine observation.
       const { recordQuotaObservation } = await import('../../services/provider-quota.js');
       recordQuotaObservation({
-        platform: 'openrouter', keyId: ctx?.keyId, quotaPoolKey: ctx?.quotaPoolKey,
+        platform: 'siliconflow', keyId: ctx?.keyId, quotaPoolKey: ctx?.quotaPoolKey,
         endpoint: 'quota_api', metric: 'credits', limit: 20, remaining: 12.5,
         resetStrategy: 'provider_reported', source: 'quota_api', statusCode: 200, notes: null,
       } as any);
@@ -80,7 +80,7 @@ describe('POST /api/health/quota/:keyId (#1403)', () => {
   });
 
   it('a platform without a quota endpoint answers 400', async () => {
-    const keyId = addKey('mistral');
+    const keyId = addKey('volcengine');
     const res = await post(`/quota/${keyId}`);
     expect(res.status).toBe(400);
     const body = await res.json() as any;
@@ -93,8 +93,8 @@ describe('POST /api/health/quota/:keyId (#1403)', () => {
   });
 
   it('a probe failure answers recorded:false, never a 500', async () => {
-    const keyId = addKey('openrouter');
-    vi.spyOn(resolveProvider('openrouter')!, 'fetchQuota').mockRejectedValue(new Error('socket hang up'));
+    const keyId = addKey('siliconflow');
+    vi.spyOn(resolveProvider('siliconflow')!, 'fetchQuota').mockRejectedValue(new Error('socket hang up'));
     const res = await post(`/quota/${keyId}`);
     // pollKeyQuota is failure-silent by construction: the route still answers.
     expect(res.status).toBe(200);

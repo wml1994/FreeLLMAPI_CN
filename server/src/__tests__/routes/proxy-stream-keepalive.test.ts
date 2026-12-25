@@ -194,8 +194,8 @@ describe('streaming keep-alive across routes (#1642, #2217)', () => {
     setSetting('ollama_emulation', 'open-loopback');
     // Seed two distinct platforms so a platform-level 503 skip on provider 1
     // fails over cleanly to provider 2.
-    seedKey('groq', 'gsk_keepalive_1', 'k1');
-    seedKey('cerebras', 'csk_keepalive_2', 'k2');
+    seedKey('qiniu', 'gsk_keepalive_1', 'k1');
+    seedKey('siliconflowcn', 'csk_keepalive_2', 'k2');
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
     });
@@ -238,7 +238,7 @@ describe('streaming keep-alive across routes (#1642, #2217)', () => {
       expect(process.env.STREAM_KEEPALIVE_MS).toBeUndefined();
       getDb().prepare("DELETE FROM api_keys WHERE label = 'k2'").run();
       // Keep one groq model enabled so 429 exhausts cleanly on attempt 0.
-      getDb().prepare("UPDATE models SET enabled = CASE WHEN platform = 'groq' AND model_id = 'llama-3.3-70b-versatile' THEN 1 ELSE 0 END").run();
+      getDb().prepare("UPDATE models SET enabled = CASE WHEN platform = 'qiniu' AND model_id = 'llama-3.3-70b-versatile' THEN 1 ELSE 0 END").run();
       try {
         const up = mockSilentThenFail(15_000, 'http429');
         const r = await postWithClock(app, '/v1/chat/completions', {
@@ -771,7 +771,7 @@ describe('streaming keep-alive across routes (#1642, #2217)', () => {
       process.env.STREAM_KEEPALIVE_MS = '10000';
       getDb().prepare("DELETE FROM api_keys WHERE label = 'k2'").run();
       const enabled = getDb().prepare('SELECT id FROM models WHERE enabled = 1').all() as { id: number }[];
-      getDb().prepare("UPDATE models SET enabled = CASE WHEN platform = 'groq' AND model_id = 'llama-3.3-70b-versatile' THEN 1 ELSE 0 END").run();
+      getDb().prepare("UPDATE models SET enabled = CASE WHEN platform = 'qiniu' AND model_id = 'llama-3.3-70b-versatile' THEN 1 ELSE 0 END").run();
       try {
         const up429 = mockSilentThenFail(13_000, 'http429');
         const err429 = await postWithClock(app, '/v1beta/models/auto:streamGenerateContent?alt=sse', {

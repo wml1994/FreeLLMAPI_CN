@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-// #1174: the composer's + menu carries "Attach files" and the web search
-// switch; while web search is on the + turns blue with a dot rather than
-// putting a chip in the input.
+// The composer's + menu carries "Attach files" among its tools.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -43,32 +41,11 @@ async function openMenu() {
   await act(async () => { await new Promise(r => setTimeout(r, 0)) })
 }
 
-it('opens a + menu with Attach files and the web search switch', async () => {
+it('opens a + menu with Attach files and calls onAttach', async () => {
   const onAttach = vi.fn()
-  const onToggle = vi.fn()
-  render({ onAttach, webSearch: { enabled: false, available: true, label: 'Search the web', unavailableHint: 'Add a key', onToggle } })
-  expect(document.querySelector('[data-testid="web-search-indicator"]')).toBeNull()
+  render({ onAttach })
   await openMenu()
-  const search = document.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!
-  expect(search.textContent).toContain('Search the web')
-  await act(async () => { search.click() })
-  expect(onToggle).toHaveBeenCalledWith(true)
   const attach = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(el => el.textContent?.includes('Attach files'))!
   await act(async () => { attach.click() })
   expect(onAttach).toHaveBeenCalled()
-})
-
-it('marks the + instead of showing a chip while web search is on', () => {
-  render({ webSearch: { enabled: true, available: true, label: 'Search the web', unavailableHint: 'Add a key', onToggle: () => {} } })
-  expect(document.querySelector('[data-testid="web-search-indicator"]')).not.toBeNull()
-  expect(plus().getAttribute('aria-label')).toBe('Add files and tools · Search the web')
-  expect(container.textContent).not.toContain('Web search on')
-})
-
-it('disables the switch and explains why when there is no search key', async () => {
-  render({ webSearch: { enabled: false, available: false, label: 'Search the web', unavailableHint: 'Add a search key on the Keys page', onToggle: () => {} } })
-  await openMenu()
-  const search = document.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!
-  expect(search.getAttribute('aria-disabled') ?? search.getAttribute('data-disabled')).not.toBeNull()
-  expect(document.body.textContent).toContain('Add a search key on the Keys page')
 })

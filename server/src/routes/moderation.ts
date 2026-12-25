@@ -1,21 +1,10 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { extractApiToken } from './proxy.js';
-import { resolveAuth } from '../lib/system-prompt.js';
+import { requireInferenceAuth } from '../lib/system-prompt.js';
 import { runModerations, ModerationError } from '../services/moderation.js';
 
 export const moderationRouter = Router();
-
-function requireInferenceAuth(req: Request, res: Response): boolean {
-  const token = extractApiToken(req);
-  const auth = resolveAuth(token);
-  if (!auth) {
-    res.status(401).json({ error: { message: 'Invalid API key', type: 'authentication_error' } });
-    return false;
-  }
-  return true;
-}
 
 const moderationBody = z.object({
   model: z.string().optional(),

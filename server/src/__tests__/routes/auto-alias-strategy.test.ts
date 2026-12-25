@@ -33,7 +33,7 @@ function addModel(modelId: string, intelligenceRank: number): void {
       rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget,
       context_window, enabled, supports_vision, supports_tools
     )
-    VALUES ('groq', ?, ?, ?, 1, 'Small', NULL, NULL, NULL, NULL, '~1M', 128000, 1, 0, 1)
+    VALUES ('qiniu', ?, ?, ?, 1, 'Small', NULL, NULL, NULL, NULL, '~1M', 128000, 1, 0, 1)
   `).run(modelId, `Alias Strategy ${modelId}`, intelligenceRank);
   const id = Number(inserted.lastInsertRowid);
   db.prepare('INSERT INTO fallback_config (model_db_id, priority, enabled) VALUES (?, ?, 1)').run(id, intelligenceRank);
@@ -49,7 +49,7 @@ function addModel(modelId: string, intelligenceRank: number): void {
 function addHistory(modelId: string, successes: number, outTokens: number, latencyMs: number): void {
   const ins = getDb().prepare(`
     INSERT INTO requests (platform, model_id, key_id, status, input_tokens, output_tokens, latency_ms, error, ttfb_ms)
-    VALUES ('groq', ?, 1, 'success', 0, ?, ?, NULL, 100)
+    VALUES ('qiniu', ?, 1, 'success', 0, ?, ?, NULL, 100)
   `);
   for (let i = 0; i < successes; i++) ins.run(modelId, outTokens, latencyMs);
 }
@@ -58,7 +58,7 @@ function mockUpstream() {
   const origFetch = global.fetch;
   vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
     const u = typeof url === 'string' ? url : url.toString();
-    if (u.includes('api.groq.com')) {
+    if (u.includes('api.qnaigc.com')) {
       return {
         ok: true,
         status: 200,
@@ -99,7 +99,7 @@ describe('auto:<axis> steers the request (#1628)', () => {
     initDb(':memory:');
     app = createApp();
     getDb().exec('DELETE FROM api_keys; DELETE FROM profile_models; DELETE FROM fallback_config; DELETE FROM models; DELETE FROM requests;');
-    addKey('groq');
+    addKey('qiniu');
     addModel('smart-model', 1);
     addModel('fast-model', 90);
     // Measured speed: fast-model produces ~13 tok/ms, smart-model 0.01 tok/ms.

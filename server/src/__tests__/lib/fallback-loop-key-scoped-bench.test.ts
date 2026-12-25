@@ -31,7 +31,7 @@ import {
 } from '../../services/ratelimit.js';
 import { getAllPenalties, routeRequest, clearAllPenalties, type RouteResult } from '../../services/router.js';
 
-const PLATFORM = 'groq';
+const PLATFORM = 'qiniu';
 let keys: number[] = [];
 let models: { id: number; model_id: string }[] = [];
 let healthyKey = 0;
@@ -249,10 +249,10 @@ describe('APINex daily check-in is unchanged', () => {
     // A fake APINex model id: the bench path only needs the route.
     const model = { id: 880001, model_id: 'free/check-in-model' };
     for (const keyId of [880001, 880002, 880003]) {
-      recordRetryableFailure(routeFor(model, keyId, 'apinex'), CHECKIN(), newFallbackState());
-      expect(isOnCooldown('apinex', model.model_id, keyId)).toBe(true);
+      recordRetryableFailure(routeFor(model, keyId, 'zhipu'), CHECKIN(), newFallbackState());
+      expect(isOnCooldown('zhipu', model.model_id, keyId)).toBe(true);
     }
-    expect(isOnCooldown('apinex', model.model_id, 880004)).toBe(false);
+    expect(isOnCooldown('zhipu', model.model_id, 880004)).toBe(false);
     expect(penaltyFor(model.id)).toBeUndefined();
   });
 });

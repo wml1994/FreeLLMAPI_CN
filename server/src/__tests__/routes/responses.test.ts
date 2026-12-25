@@ -11,7 +11,7 @@ vi.mock('../../services/router.js', async (importOriginal) => {
 import type { Express } from 'express';
 import { createApp } from '../../app.js';
 import { initDb, getDb, getUnifiedApiKey } from '../../db/index.js';
-import { setStickyModel } from '../../routes/proxy.js';
+import { setStickyModel } from '../../lib/sticky-model.js';
 import { encrypt } from '../../lib/crypto.js';
 
 function fakeRoute(provider: any) {
@@ -114,7 +114,7 @@ describe('POST /v1/responses (#96)', () => {
     expect(mockRouteRequest.mock.calls.at(-1)?.[3]).toBe(true);
   });
 
-  it('forwards a declared x-freellm-task-type to the router as the task arg (#1127)', async () => {
+  it('forwards a declared x-myfree-task-type to the router as the task arg (#1127)', async () => {
     mockRouteRequest.mockClear();
     mockRouteRequest.mockReturnValue(fakeRoute({
       async chatCompletion() {
@@ -127,7 +127,7 @@ describe('POST /v1/responses (#96)', () => {
       async *streamChatCompletion() { /* unused */ },
     }));
 
-    const { status } = await post(app, '/v1/responses', { input: 'refactor this function' }, key, { 'x-freellm-task-type': 'code' });
+    const { status } = await post(app, '/v1/responses', { input: 'refactor this function' }, key, { 'x-myfree-task-type': 'code' });
     expect(status).toBe(200);
     // routeRequest arg [10] is the task type.
     expect(mockRouteRequest.mock.calls.at(-1)?.[10]).toBe('code');

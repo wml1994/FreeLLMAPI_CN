@@ -103,7 +103,7 @@ describe('streaming tool-call rescue respects whether the request wanted tools',
     const { encrypted, iv, authTag } = encrypt('test-key');
     getDb().prepare(`
       INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-      VALUES ('groq', 'test', ?, ?, ?, 'healthy', 1)
+      VALUES ('qiniu', 'test', ?, ?, ?, 'healthy', 1)
     `).run(encrypted, iv, authTag);
   });
 

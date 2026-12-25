@@ -1,38 +1,38 @@
 <div align="center">
 
-# FreeLLMAPI
+# MyFreeAPI
 
 **月間 101 億トークン。87 の無料 LLM プロバイダー。1,313 の無料モデルエンドポイント。OpenAI 互換のエンドポイントはたった 1 つ。**
 
 数十のプロバイダーの無料枠と、カスタムの OpenAI 互換チャット・埋め込み・画像・音声エンドポイントを、単一の `/v1` API の背後にまとめます。キーは暗号化して保存されます。ルーターがリクエストごとに利用可能な最適モデルを選び、レート制限にかかったプロバイダーがあれば次のプロバイダーへフェイルオーバーし、キーごとの使用量を追跡して、すべての無料枠の上限内に収まるようにします。
 
-[![CI](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml/badge.svg)](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml)
-[![GitHub stars](https://img.shields.io/github/stars/tashfeenahmed/freellmapi?style=flat&logo=github&color=yellow)](https://github.com/tashfeenahmed/freellmapi/stargazers)
+[![CI](https://github.com/tashfeenahmed/myfreeapi/actions/workflows/ci.yml/badge.svg)](https://github.com/tashfeenahmed/myfreeapi/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/tashfeenahmed/myfreeapi?style=flat&logo=github&color=yellow)](https://github.com/tashfeenahmed/myfreeapi/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#コントリビュート)
-[![Docker image](https://img.shields.io/badge/ghcr.io-freellmapi-2496ED?logo=docker&logoColor=white)](https://github.com/tashfeenahmed/freellmapi/pkgs/container/freellmapi)
-[![Ask DeepWiki](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/tashfeenahmed/freellmapi)
+[![Docker image](https://img.shields.io/badge/ghcr.io-myfreeapi-2496ED?logo=docker&logoColor=white)](https://github.com/tashfeenahmed/myfreeapi/pkgs/container/myfreeapi)
+[![Ask DeepWiki](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/tashfeenahmed/myfreeapi)
 
-**[freellmapi.co](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)** · 全カタログを閲覧: 736 のモデルファミリー、1,313 の無料エンドポイント
+**[myfreeapi.co](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)** · 全カタログを閲覧: 736 のモデルファミリー、1,313 の無料エンドポイント
 
 [English](README.md) · [简体中文](README.zh-cn.md) · [العربية](README.ar.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · **日本語** · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [廣東話](README.zh-HK.md) · [한국어](README.ko.md) · [O'zbekcha](README.uz.md) · [Беларуская](README.be.md)
 
 この翻訳は英語版より遅れることがあります。最新の内容は英語の README を参照してください。
 
 <p align="center">
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="macOS 版をダウンロード"></a>
+  <a href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="macOS 版をダウンロード"></a>
   <a href="https://apps.microsoft.com/detail/9PBN6G8K2B7F"><img src="repo-assets/badges/microsoft-store.svg" height="48" alt="Microsoft Store から入手"></a>
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Windows 版をダウンロード"></a>
+  <a href="https://github.com/tashfeenahmed/myfreeapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Windows 版をダウンロード"></a>
   <a href="docs/en/install/01-install.md#docker-compose"><img src="repo-assets/badges/docker.svg" height="48" alt="Docker でセルフホスト"></a>
-  <a href="https://play.google.com/store/apps/details?id=co.freellmapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Google Play で手に入れよう"></a>
+  <a href="https://play.google.com/store/apps/details?id=co.myfreeapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Google Play で手に入れよう"></a>
   <a href="https://apps.apple.com/app/id6804648934"><img src="repo-assets/badges/app-store.svg" height="48" alt="App Store でダウンロード"></a>
 </p>
 
-![FreeLLMAPI ダッシュボード — 月間トークン予算を表示するモデルページ](repo-assets/github-hero.png)
+![MyFreeAPI ダッシュボード — 月間トークン予算を表示するモデルページ](repo-assets/github-hero.png)
 
 
 ルーターは署名付きフィードから自身のモデルカタログを更新します。新しい無料モデル、クォータの変更、互換性の修正が `git pull` なしで反映されます。無料版には月次スナップショットが配信されるため、モデルはライブフィードに加わってから 30 日後に届きます。プレミアムのルーターには当日中に届きます。
-**[freellmapi.co でライブ版を始める](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_top#pricing)**(年額 $19、いつでも解約可能)。
+**[myfreeapi.co でライブ版を始める](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_top#pricing)**(年額 $19、いつでも解約可能)。
 
 </div>
 
@@ -64,9 +64,9 @@
 
 今や、真剣に取り組む AI ラボはどこも無料枠を提供しています。月に数百万トークン、1 日に数千リクエストです。単体ではどの無料枠もおもちゃのようなものですが、積み重ねれば、小型で高速なものから十分に高性能なものまで、**736 のモデルファミリー / 1,313 のプロバイダーエンドポイント**にわたり、月間およそ **101 億トークン**もの実用的な推論能力になります。
 
-問題は、これらを手作業で積み重ねるのが大変だということです。87 種類の SDK、87 種類のレート制限、87 か所もの失敗しうる箇所があります。FreeLLMAPI は、それを OpenAI 互換の 1 つのエンドポイントにまとめます。任意の OpenAI クライアントライブラリをローカルサーバーに向ければ、キーを追加したプロバイダーの間でリクエストを透過的にルーティングします。
+問題は、これらを手作業で積み重ねるのが大変だということです。87 種類の SDK、87 種類のレート制限、87 か所もの失敗しうる箇所があります。MyFreeAPI は、それを OpenAI 互換の 1 つのエンドポイントにまとめます。任意の OpenAI クライアントライブラリをローカルサーバーに向ければ、キーを追加したプロバイダーの間でリクエストを透過的にルーティングします。
 
-しかも無料枠の状況は毎週変わります。プロバイダーはモデルを公開し、廃止し、予告なくクォータを変更します。FreeLLMAPI はそのすべてを追跡します。ルーターは [freellmapi.co](https://freellmapi.co) から署名付きのモデルカタログを自動で取得するので、`git pull` をしなくてもインストール環境が最新に保たれます。更新の速さについては [プレミアム (ライブカタログ)](#プレミアム-ライブカタログ) をご覧ください。
+しかも無料枠の状況は毎週変わります。プロバイダーはモデルを公開し、廃止し、予告なくクォータを変更します。MyFreeAPI はそのすべてを追跡します。ルーターは [myfreeapi.co](https://myfreeapi.co) から署名付きのモデルカタログを自動で取得するので、`git pull` をしなくてもインストール環境が最新に保たれます。更新の速さについては [プレミアム (ライブカタログ)](#プレミアム-ライブカタログ) をご覧ください。
 
 ![積み重ねられた無料枠 — 87 プロバイダーにまたがる月間約 101 億トークンの無料推論](repo-assets/free-tier.png)
 
@@ -102,7 +102,7 @@
 
 さらに **custom** プロバイダーがあり、チャット、埋め込み、画像、音声のモデルを、任意の OpenAI 互換エンドポイント(llama.cpp、LM Studio、vLLM、ローカルの Ollama、リモートのゲートウェイ)に向けられます。設定は「キー」ページから行います。
 
-常に最新の全リストは **[freellmapi.co/models](https://freellmapi.co/models.html)** にあり、モデルごとのレート制限、コンテキストウィンドウ、無料トークン予算が載っています。
+常に最新の全リストは **[myfreeapi.co/models](https://myfreeapi.co/models.html)** にあり、モデルごとのレート制限、コンテキストウィンドウ、無料トークン予算が載っています。
 
 ## 互換性のある CLI とコーディングエージェント
 
@@ -129,7 +129,7 @@
 ほとんどのエージェントは、1 つのコマンドで自動設定できます。このコマンドは稼働中のカタログを読み取り、既存の設定をバックアップしてからマージします。
 
 ```bash
-npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
+npx myfreeapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 ```
 
 **[対応エージェントの一覧とセットアップコマンド →](docs/en/clients/02-supported-agents.md)** · [ツールごとのレシピ、MCP サーバー、URL トークン →](docs/en/clients/01-agent-clients.md)
@@ -153,12 +153,12 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 - **7 つの戦略によるスマートルーティング** — モデルごとの速度・能力・信頼性のライブスコアでチェーンを順位付けします。429/5xx ではクールダウンとキーのローテーションを伴い、次のモデルへ自動でフェイルオーバーします。[ルーティングの詳細 →](docs/en/architecture/00-high-level-index.md#how-it-works)
 - **統合モデルとプロファイル** — 複数のプロバイダーにある同じモデルは、グループ内で厳密にフェイルオーバーする 1 つのエントリにまとまります。名前付きのフォールバックチェーンのプロファイル(コーディング用チェーン、ビジョン用チェーンなど)は、ダッシュボードから、またはリクエストごとに `auto:<profile>` で切り替えられ、カスタムチェーンはチェーンマネージャーでその場で名前を変更できます。
 - **キーごとのレート追跡** — `(platform, model, key)` ごとに RPM/RPD/TPM/TPD のカウンターを持ち、プロバイダーが報告する上限値を学習するため、ルーティングは常にすべての上限の内側に収まります。
-- **自己更新するモデルカタログ** — ルーターは freellmapi.co から署名付きカタログを 1 日 2 回同期します。新しいモデル、クォータの変更、プロバイダー固有の挙動の修正が自動で反映されます。無料版は月次スナップショットを追従し、各モデルはライブフィードに入ってから 30 日後に加わります。プレミアムのルーターには当日中に届きます。[プレミアム →](#プレミアム-ライブカタログ)
+- **自己更新するモデルカタログ** — ルーターは myfreeapi.co から署名付きカタログを 1 日 2 回同期します。新しいモデル、クォータの変更、プロバイダー固有の挙動の修正が自動で反映されます。無料版は月次スナップショットを追従し、各モデルはライブフィードに入ってから 30 日後に加わります。プレミアムのルーターには当日中に届きます。[プレミアム →](#プレミアム-ライブカタログ)
 - **スティッキーセッションとコンテキストの引き継ぎ** — 会話は 30 分間、同じモデルにとどまります。会話の途中でモデルが切り替わる場合は、任意の簡潔な引き継ぎメモによってスレッドの一貫性が保たれます。[詳細 →](docs/en/clients/01-agent-clients.md#context-handoff)
 - **プロンプト圧縮(オプトイン)** — 共有のフェイルオープンなリクエストパイプラインが、キャッシュ検索とルーティングの前に、プロンプトの重複排除、ツール出力のフィルタリング、繰り返される JSON の圧縮、古いコンテキストの削減を行えます。[詳細 →](docs/en/compression/01-compression-pipeline.md)
-- **暗号化されたキーと、外に出すのは 1 つのトークンだけ** — プロバイダーのキーは SQLite 内で AES-256-GCM により暗号化され、リクエストごとにメモリ内でのみ復号されます。アプリから見えるのは、統合された 1 つの `freellmapi-…` Bearer トークンだけです。
+- **暗号化されたキーと、外に出すのは 1 つのトークンだけ** — プロバイダーのキーは SQLite 内で AES-256-GCM により暗号化され、リクエストごとにメモリ内でのみ復号されます。アプリから見えるのは、統合された 1 つの `myfreeapi-…` Bearer トークンだけです。
 - **管理ダッシュボードと分析** — キーの管理、チェーンの並べ替え、プレイグラウンドの実行、24 時間〜90 日の期間での p50/p95/TTFT 分析ができる React UI です。ログイン制で、ダークテーマとライトテーマがあり、[60 言語](#対応言語)に対応しています。
-- **ChatGPT 対応の MCP サーバーとインタラクティブなドキュメント** — ChatGPT などの MCP クライアントは、`/mcp` 経由で FreeLLMAPI の推論の呼び出し、利用可能なモデルの一覧、プロバイダーのヘルス・使用量・キャッシュ・ルーティングのメタデータの確認、ルーティング戦略の管理ができます。依存関係のない OpenAPI ビューアーが `/v1/docs` にあります。[ChatGPT とコーディングエージェント →](docs/en/clients/01-agent-clients.md#mcp-server)
+- **ChatGPT 対応の MCP サーバーとインタラクティブなドキュメント** — ChatGPT などの MCP クライアントは、`/mcp` 経由で MyFreeAPI の推論の呼び出し、利用可能なモデルの一覧、プロバイダーのヘルス・使用量・キャッシュ・ルーティングのメタデータの確認、ルーティング戦略の管理ができます。依存関係のない OpenAPI ビューアーが `/v1/docs` にあります。[ChatGPT とコーディングエージェント →](docs/en/clients/01-agent-clients.md#mcp-server)
 - **運用面の便利機能** — オプトインのレスポンスキャッシュ、暗号化された DB バックアップ、定期的なキーのヘルスチェック、キーの一括インポート/エクスポート、宣言的な起動設定。[インストールとデプロイ →](docs/en/install/01-install.md)
 - **Node 20+ が動く場所ならどこでも** — Windows、macOS、Linux サーバー、小型の ARM SBC(Raspberry Pi を含む)。PM2 / systemd / お好みのスーパーバイザーの下で、アイドル時のメモリ使用量(RSS)は約 40 MB です。
 
@@ -166,19 +166,19 @@ npx freellmapi setup-claude --url http://localhost:3001 --api-key <unified-key>
 
 ## クイックスタート
 
-**ワンライナー**(Docker が必要です。`~/freellmapi` を用意し、暗号化キーを生成し、イメージを pull して、コンテナーを起動します):
+**ワンライナー**(Docker が必要です。`~/myfreeapi` を用意し、暗号化キーを生成し、イメージを pull して、コンテナーを起動します):
 
 ```bash
-curl -fsSL https://freellmapi.co/install.sh | bash
+curl -fsSL https://myfreeapi.co/install.sh | bash
 ```
 
-パイプで bash に渡す前に中身を読みたい方は、[スクリプトはこちら](https://freellmapi.co/install.sh)です。再実行しても安全で、`.env`(と暗号化キー)は保持され、コンテナーは `:latest` に更新されます。
+パイプで bash に渡す前に中身を読みたい方は、[スクリプトはこちら](https://myfreeapi.co/install.sh)です。再実行しても安全で、`.env`(と暗号化キー)は保持され、コンテナーは `:latest` に更新されます。
 
 http://localhost:3001 を開き、**キー**ページでプロバイダーのキーを追加し、**Fallback Chain** をお好みに並べ替えて、**キー**ページのヘッダーから統合 API キーを取得します。この統合キーが、OpenAI SDK の向け先になります。
 
-初回アクセス時に、ダッシュボードのアカウントを作成します。標準のインストールではポートをこのコンピューター (`127.0.0.1`) にだけ公開するため、このコンピューターのブラウザーからはコードなしでアカウントを作成できます。ポートを LAN に公開した場合 (`HOST_BIND=0.0.0.0`)、`docker run` だけで起動した場合、またはリバースプロキシを前に置いた場合は、フォームがワンタイムのセットアップコードを求めます。サーバーは起動時にこのコードをログに出力します。`docker compose logs freellmapi` で確認してください。以前のインストールは古い `docker-compose.yml` を使い続けるため、このファイルを更新するまでコードが必要です。
+初回アクセス時に、ダッシュボードのアカウントを作成します。標準のインストールではポートをこのコンピューター (`127.0.0.1`) にだけ公開するため、このコンピューターのブラウザーからはコードなしでアカウントを作成できます。ポートを LAN に公開した場合 (`HOST_BIND=0.0.0.0`)、`docker run` だけで起動した場合、またはリバースプロキシを前に置いた場合は、フォームがワンタイムのセットアップコードを求めます。サーバーは起動時にこのコードをログに出力します。`docker compose logs myfreeapi` で確認してください。以前のインストールは古い `docker-compose.yml` を使い続けるため、このファイルを更新するまでコードが必要です。
 
-Windows では、**[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** のデスクトップアプリがもっとも簡単です。署名済みなので Smart App Control でも実行でき、自動で更新されます。[Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest) にある `.exe` インストーラーは同じアプリの未署名版です(下記)。Android については、実験的な [Termux ガイド](docs/en/install/02-android-termux.md)をご覧ください。
+Windows では、**[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** のデスクトップアプリがもっとも簡単です。署名済みなので Smart App Control でも実行でき、自動で更新されます。[Releases](https://github.com/tashfeenahmed/myfreeapi/releases/latest) にある `.exe` インストーラーは同じアプリの未署名版です(下記)。Android については、実験的な [Termux ガイド](docs/en/install/02-android-termux.md)をご覧ください。
 
 それ以外のすべて(Docker Compose、ローカル開発、宣言的な起動設定、本番ビルド、LAN アクセス、バックアップ)は **[docs/en/install/01-install.md](docs/en/install/01-install.md)** にあります。
 
@@ -186,28 +186,28 @@ Windows では、**[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2
 
 ネイティブのメニューバーアプリが [`desktop/`](./desktop) にあります。ルーターとダッシュボードの全体がトレイからローカルで動き、リアルタイムのリクエスト統計を表示するガラス調のポップオーバーが付いています。
 
-![FreeLLMAPI デスクトップアプリ](repo-assets/desktop.png)
+![MyFreeAPI デスクトップアプリ](repo-assets/desktop.png)
 
-**[Releases からダウンロード](https://github.com/tashfeenahmed/freellmapi/releases/latest)** — macOS の `.dmg` と Windows の `.exe` インストーラーが、すべてのリリースに添付されています。Windows では **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** 版をお勧めします。署名済みなので Smart App Control にブロックされず、Store が自動で更新します。アカウントもパスワードも設定不要で、必要な認証情報はトレイのポップオーバーにある統合 API キーだけです。ソースからのビルド手順とデータの保存場所は [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app) をご覧ください。
+**[Releases からダウンロード](https://github.com/tashfeenahmed/myfreeapi/releases/latest)** — macOS の `.dmg` と Windows の `.exe` インストーラーが、すべてのリリースに添付されています。Windows では **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** 版をお勧めします。署名済みなので Smart App Control にブロックされず、Store が自動で更新します。アカウントもパスワードも設定不要で、必要な認証情報はトレイのポップオーバーにある統合 API キーだけです。ソースからのビルド手順とデータの保存場所は [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app) をご覧ください。
 
-**Store を使わずに Windows に入れる:** Store でインストールできない場合(「問題が発生しました」など)は、[最新リリース](https://github.com/tashfeenahmed/freellmapi/releases/latest)から `FreeLLMAPI-Setup-<version>.exe`(インストーラー、自動更新あり)または `FreeLLMAPI-<version>-win.zip`(ポータブル版。展開して `FreeLLMAPI.exe` を実行)をダウンロードしてください。どちらも未署名のため、SmartScreen に「Windows によって PC が保護されました」と表示されたら **詳細情報 → 実行** をクリックします。Smart App Control にはアプリ単位の例外がないため、ブロックされる場合は Store 版か [Docker](docs/en/install/01-install.md#docker-compose) を使ってください。
+**Store を使わずに Windows に入れる:** Store でインストールできない場合(「問題が発生しました」など)は、[最新リリース](https://github.com/tashfeenahmed/myfreeapi/releases/latest)から `MyFreeAPI-Setup-<version>.exe`(インストーラー、自動更新あり)または `MyFreeAPI-<version>-win.zip`(ポータブル版。展開して `MyFreeAPI.exe` を実行)をダウンロードしてください。どちらも未署名のため、SmartScreen に「Windows によって PC が保護されました」と表示されたら **詳細情報 → 実行** をクリックします。Smart App Control にはアプリ単位の例外がないため、ブロックされる場合は Store 版か [Docker](docs/en/install/01-install.md#docker-compose) を使ってください。
 
 macOS 12 Monterey 以降では、**arm64 (Apple Silicon)** か **x64 (Intel)** を選んでください。どちらの Mac 向けビルドにも ZIP のダウンロードがあります。
 
 ## OpenAI 互換クライアントでの利用
 
-OpenAI 互換のベース URL を指定できるものなら何でも動きます。ベース URL を `http://localhost:3001/v1` に設定し、ダッシュボードの統合キーを使ってください。どのジェネレーターも `--dry-run` に対応しており、`npx freellmapi launch`(Claude Code)と `launch-codex`(Codex)は、認証情報を設定ファイルにまったく残しません。ルーターは、エージェントがセッションの途中で内部を調べられる MCP サーバーとしても機能します。
+OpenAI 互換のベース URL を指定できるものなら何でも動きます。ベース URL を `http://localhost:3001/v1` に設定し、ダッシュボードの統合キーを使ってください。どのジェネレーターも `--dry-run` に対応しており、`npx myfreeapi launch`(Claude Code)と `launch-codex`(Codex)は、認証情報を設定ファイルにまったく残しません。ルーターは、エージェントがセッションの途中で内部を調べられる MCP サーバーとしても機能します。
 
 **ChatGPT** は、非公開の Secure MCP Tunnel を通じて、同じローカルルーターに接続します。
-`ask_freellmapi` MCP ツールは、ChatGPT から依頼されたタスクを `/v1/chat/completions` 経由でルーティングし、
+`ask_myfreeapi` MCP ツールは、ChatGPT から依頼されたタスクを `/v1/chat/completions` 経由でルーティングし、
 回答を、実際に使われたモデル、フォールバック、キャッシュ、実行、トークンのメタデータとともに返します。ベース
 URL と Bearer 認証はトンネルクライアントの設定に置かれ、デフォルトのモデルは
 `MCP_INFERENCE_DEFAULT_MODEL` で設定します(未設定の場合は `auto`)。キーを Git や
 MCP の URL に含めてはいけません。**[ChatGPT のセットアップ →](docs/en/clients/01-agent-clients.md#chatgpt-private-secure-mcp-tunnel)**
 
-プロバイダーのキーは、ダッシュボードのセッショントークン(`FREELLMAPI_DASHBOARD_TOKEN` または `--token`)を使えばターミナルからも管理できます。`npx freellmapi keys add|list|remove|test <platform>` で、`keys test` は保存済みのキーを再確認します。[cli/README.md](cli/README.md#provider-keys) をご覧ください。
+プロバイダーのキーは、ダッシュボードのセッショントークン(`MYFREEAPI_DASHBOARD_TOKEN` または `--token`)を使えばターミナルからも管理できます。`npx myfreeapi keys add|list|remove|test <platform>` で、`keys test` は保存済みのキーを再確認します。[cli/README.md](cli/README.md#provider-keys) をご覧ください。
 
-FreeLLMAPI は設計上、ローカルファースト・シングルユーザーです。プロバイダーのキーは SQLite データベース内に暗号化して保存され、リクエストはあなたのマシンから、有効にした上流プロバイダーへ直接送られます。
+MyFreeAPI は設計上、ローカルファースト・シングルユーザーです。プロバイダーのキーは SQLite データベース内に暗号化して保存され、リクエストはあなたのマシンから、有効にした上流プロバイダーへ直接送られます。
 
 ## 対応言語
 
@@ -236,7 +236,7 @@ PR をお待ちしています。
 ## プレミアム (ライブカタログ)
 
 ルーターは、モデルカタログを自動で最新に保ちます。署名付きカタログを
-[freellmapi.co](https://freellmapi.co) から 1 日 2 回取得し、新しいモデル、
+[myfreeapi.co](https://myfreeapi.co) から 1 日 2 回取得し、新しいモデル、
 クォータの変更、プロバイダー固有の挙動の修正をローカル DB に適用します。あなた自身の
 有効/無効の選択やカスタムプロバイダーには一切触れません。また、ダウンロードはすべて、適用の前に
 固定された Ed25519 鍵で検証されます。
@@ -245,7 +245,7 @@ PR をお待ちしています。
 無料プロバイダー/モデルエンドポイント**(チャット 1,137、画像 29、音声 41、埋め込み 68、
 文字起こし 19、動画 6、decision 13)を追跡しており、掲載されている無料枠の容量は月間およそ **101 億トークン**です。
 全体は
-**[freellmapi.co/models](https://freellmapi.co/models.html)** で閲覧できます。
+**[myfreeapi.co/models](https://myfreeapi.co/models.html)** で閲覧できます。
 
 無料版も同じ署名付きカタログを取得しますが、月次スナップショットからです。モデルは
 ライブフィードに入ってから 30 日後に加わるため、現在の無料ビルドは
@@ -256,12 +256,12 @@ PR をお待ちしています。
 強力な無料モデルを公開したとき、静かにクォータを絞ったとき、ワイヤーフォーマットを壊したとき、
 ライブフィードのルーターには、配信した当日に更新が届きます。
 
-**[freellmapi.co でライブ版を始める →](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_bottom#pricing)**
+**[myfreeapi.co でライブ版を始める →](https://myfreeapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_bottom#pricing)**
 
 - 年額 $19、または買い切り $49(永久)。Stripe での決済で、いつでもセルフサービスで解約できます。
 - 1 つの `fla_` キーで、運用しているすべてのルーターをカバーします(デスクトップ、ホームラボ、Raspberry Pi)。
 - ダッシュボードの**プレミアム**で有効化します。解約や請求の管理は
-  [freellmapi.co/manage](https://freellmapi.co/manage) でセルフサービスで行えます。
+  [myfreeapi.co/manage](https://myfreeapi.co/manage) でセルフサービスで行えます。
 - ルーター本体は引き続き MIT ライセンスで、永久に完全無料です。プレミアムが提供するのは
   ライブフィードだけで、これが、カタログを機能させ続けるための日次のモデルテストと
   カタログのメンテナンスを支える資金になります。
@@ -276,7 +276,7 @@ from openai import OpenAI
 
 client = OpenAI(
     base_url="http://localhost:3001/v1",
-    api_key="freellmapi-your-unified-key",
+    api_key="myfreeapi-your-unified-key",
 )
 
 response = client.chat.completions.with_raw_response.create(
@@ -326,11 +326,11 @@ print("Routed via:", response.headers.get("x-routed-via"))
 
 **パスワードは必要ですか?** デスクトップアプリでは不要です。ダッシュボードは非表示のローカルアカウントで自動的にサインインするため、設定するものも、忘れるものもありません。トレイアイコン → **Open Dashboard** から、または同じコンピューター上の任意のブラウザー(例: http://127.0.0.1:31415)で開いてください。どちらも自動でサインインします。LAN アクセス経由でアプリに接続する別のデバイスには、引き続きサインインフォームが表示されます。サーバーへのインストール(Docker、ワンライナー、`npm run dev`)には、メールアドレスとパスワードのアカウントがあります。
 
-**サーバーへのインストールでパスワードを忘れました。** ログインページで **パスワードをお忘れですか？** をクリックしてください。リンクを送るメールがないため、ワンタイムコードはサーバーのログに出力されます。`docker compose logs -f freellmapi`(またはサーバーを動かしているターミナル、デスクトップのログファイル)で読み取り、リセットフォームに入力してください。コードの有効期限は 15 分です。
+**サーバーへのインストールでパスワードを忘れました。** ログインページで **パスワードをお忘れですか？** をクリックしてください。リンクを送るメールがないため、ワンタイムコードはサーバーのログに出力されます。`docker compose logs -f myfreeapi`(またはサーバーを動かしているターミナル、デスクトップのログファイル)で読み取り、リセットフォームに入力してください。コードの有効期限は 15 分です。
 
 **ログはどこにありますか?** Docker ではコンテナーのログ、ソースからの実行ではターミナル、デスクトップアプリでは `<data dir>/logs/freeapi.log` にあります。トレイメニューの **Open Logs Folder** から開けます。
 
-**アンインストールするには?** アプリを削除し(macOS ではゴミ箱、Windows では *設定 → アプリ*、Docker では `docker compose down -v`)、その後データディレクトリ(`%APPDATA%\FreeLLMAPI\`、`~/Library/Application Support/FreeLLMAPI/`、または `~/.config/FreeLLMAPI/`)を削除してください。アンインストールだけでは、そのフォルダーには手が付けられません。
+**アンインストールするには?** アプリを削除し(macOS ではゴミ箱、Windows では *設定 → アプリ*、Docker では `docker compose down -v`)、その後データディレクトリ(`%APPDATA%\MyFreeAPI\`、`~/Library/Application Support/MyFreeAPI/`、または `~/.config/MyFreeAPI/`)を削除してください。アンインストールだけでは、そのフォルダーには手が付けられません。
 
 インストール方法ごとの詳しい回答: **[docs/en/install/01-install.md#faq-passwords-logs-uninstall](docs/en/install/01-install.md#faq-passwords-logs-uninstall)**。
 
@@ -560,7 +560,7 @@ print("Routed via:", response.headers.get("x-routed-via"))
 
 ## 免責事項
 
-**このプロジェクトは個人的な実験と学習のためのものであり、本番用ではありません。** 無料枠は、開発者がそれを使ってプロトタイプを作れるようにするためのものです。安定した、サポートされた推論基盤ではなく、そのように扱うべきでもありません。FreeLLMAPI の上に本格的なものを構築する場合は、公開前に有料の API に差し替えてください。各上流プロバイダーとの関係は、アカウント作成時に同意した規約に従います。トラフィックがこのプロジェクトを経由してプロキシされる場合でも、それらの規約は引き続き適用され、遵守する責任はあなたにあります。
+**このプロジェクトは個人的な実験と学習のためのものであり、本番用ではありません。** 無料枠は、開発者がそれを使ってプロトタイプを作れるようにするためのものです。安定した、サポートされた推論基盤ではなく、そのように扱うべきでもありません。MyFreeAPI の上に本格的なものを構築する場合は、公開前に有料の API に差し替えてください。各上流プロバイダーとの関係は、アカウント作成時に同意した規約に従います。トラフィックがこのプロジェクトを経由してプロキシされる場合でも、それらの規約は引き続き適用され、遵守する責任はあなたにあります。
 
 各プロバイダーの利用規約が個人用・単一ユーザーのプロキシをどう見ているか(2026 年 5 月にプロバイダーごとに確認したもの)は、[docs/en/architecture/00-high-level-index.md#terms-of-service-review](docs/en/architecture/00-high-level-index.md#terms-of-service-review) にあります。
 

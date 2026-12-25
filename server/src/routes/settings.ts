@@ -5,8 +5,8 @@ import { applyProxyUrl, applyProxyMode, applyProxyEnabled, applyProxyBypass, app
 import { getProvider } from '../providers/index.js';
 import { passesReauth } from '../lib/reauth.js';
 import { assessProxyUrl } from '../lib/url-guard.js';
-import type { Platform } from '@freellmapi/shared/types.js';
-import type { ProxyMode } from '@freellmapi/shared/types.js';
+import type { Platform } from '@myfreeapi/shared/types.js';
+import type { ProxyMode } from '@myfreeapi/shared/types.js';
 import { getSavedFusionConfig, setSavedFusionConfig, savedFusionConfigSchema, getFusionMaxK } from '../services/fusion.js';
 import { isUnifyEnabled, setUnifyEnabled, getUnifyOverrides, setUnifyOverrides, unifyOverridesSchema } from '../services/model-groups.js';
 import { getClaudeModelMap, setClaudeModelMap } from '../services/anthropic-map.js';
@@ -105,7 +105,7 @@ settingsRouter.put('/models-ready-only', (req: Request, res: Response) => {
 
 // Opt-in graceful mid-stream close for /v1/chat/completions (#2370). Off
 // unless the operator turns it on: see lib/graceful-midstream.ts. A stored
-// value wins over FREELLMAPI_GRACEFUL_MIDSTREAM_CLOSE, so the desktop app,
+// value wins over MYFREEAPI_GRACEFUL_MIDSTREAM_CLOSE, so the desktop app,
 // which inherits no shell environment, can still turn it on.
 const gracefulMidstreamCloseSchema = z.object({ enabled: z.boolean() }).strict();
 

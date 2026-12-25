@@ -5,14 +5,14 @@
 ## 用法
 
 ```bash
-npx freellmapi setup-claude        # 接入 Claude Code
-npx freellmapi setup-codex         # 接入 Codex CLI
-npx freellmapi setup-dsh           # 接入 DeepSeek Harness
-npx freellmapi setup-mimo          # 接入 MiMo Code
-npx freellmapi setup-atomcode      # 接入 AtomCode
-npx freellmapi --dry-run setup-claude  # 预览而不写入
-npx freellmapi setup-claude --model gpt-4o  # 固定模型
-npx freellmapi setup-claude --context-window max  # 按您最大的模型设定 Claude Code 的上下文
+npx myfreeapi setup-claude        # 接入 Claude Code
+npx myfreeapi setup-codex         # 接入 Codex CLI
+npx myfreeapi setup-dsh           # 接入 DeepSeek Harness
+npx myfreeapi setup-mimo          # 接入 MiMo Code
+npx myfreeapi setup-atomcode      # 接入 AtomCode
+npx myfreeapi --dry-run setup-claude  # 预览而不写入
+npx myfreeapi setup-claude --model gpt-4o  # 固定模型
+npx myfreeapi setup-claude --context-window max  # 按您最大的模型设定 Claude Code 的上下文
 ```
 
 每个生成器（`cli/src/tools.ts`）都会拉取实时目录、对照未过滤目录解析 `--model`（`c942352`）、对已有配置做带时间戳的备份，并在不覆盖无关键的前提下合并。含有 API 密钥的文件以 `0600` 权限写入；其他文件保留原有权限（新文件为 `0644`）。
@@ -22,19 +22,19 @@ npx freellmapi setup-claude --context-window max  # 按您最大的模型设定 
 | 命令 | 目标文件 | 协议 | 备注 |
 | --- | --- | --- | --- |
 | `setup-claude` | `~/.claude/settings.json` | Anthropic Messages | `ANTHROPIC_BASE_URL`/`AUTH_TOKEN`/`MODEL`、`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`、`launch` 零持久化启动器 |
-| `setup-codex` | `~/.codex/config.toml`，密钥写入 `~/.codex/.env`（0600；设置了 `$CODEX_HOME` 时以其为准） | OpenAI Responses | `[model_providers.freellmapi]` `wire_api=responses`、`launch-codex` 启动器 |
+| `setup-codex` | `~/.codex/config.toml`，密钥写入 `~/.codex/.env`（0600；设置了 `$CODEX_HOME` 时以其为准） | OpenAI Responses | `[model_providers.myfreeapi]` `wire_api=responses`、`launch-codex` 启动器 |
 | `setup-cline` | `~/.cline/data/settings/providers.json` | OpenAI Chat | Cline |
 | `setup-continue` | `~/.continue/config.yaml`，密钥写入 `~/.continue/.env` | OpenAI Chat | Continue |
 | `setup-aider` | `~/.aider.conf.yml` | OpenAI Chat | Aider 结对编程 |
 | `setup-opencode` | `~/.config/opencode/opencode.json` + 密钥写入 `~/.local/share/opencode/auth.json` | OpenAI Chat | OpenCode 智能体 |
 | `setup-goose` | `~/.config/goose/config.yaml` | OpenAI Chat | Goose 智能体 |
 | `setup-qwen` | `~/.qwen/settings.json` | OpenAI/Gemini | Qwen Code，`/v1` 或原生 `/v1beta` |
-| `setup-roo` | `~/.roo/freellmapi.json`、`~/.roo/freellmapi-cli.json`、`~/.roo/cli-settings.json` | OpenAI Chat | Roo Code（导入文件；输出的说明会告诉您如何加载） |
+| `setup-roo` | `~/.roo/myfreeapi.json`、`~/.roo/myfreeapi-cli.json`、`~/.roo/cli-settings.json` | OpenAI Chat | Roo Code（导入文件；输出的说明会告诉您如何加载） |
 | `setup-kilo` | `~/.config/kilo/kilo.jsonc` | OpenAI Chat | Kilo Code |
 | `setup-crush` | `~/.config/crush/crush.json` | OpenAI Chat | Crush（charmbracelet） |
 | `setup-dsh` | `~/.dsh/cordis.patch.yml`（旧版本另写 `settings.yaml`），密钥写入 `~/.dsh/.env`（设置了 `$DSH_HOME` 时以其为准） | OpenAI Chat | DeepSeek Harness（#995） |
-| `setup-mimo` | `~/.config/mimocode/config.json`（设置了 `$MIMOCODE_HOME` 时为 `$MIMOCODE_HOME/config`） | OpenAI Chat | MiMo Code：`provider.freellmapi`（`npm: @ai-sdk/openai-compatible`、`options.baseURL` = `/v1`、`options.apiKey` = `{env:FREELLMAPI_API_KEY}`、每个模型的 `limit.context`/`limit.output`）以及 `model: freellmapi/<id>`（#1003） |
-| `setup-atomcode` | `~/.atomcode/config.toml` | OpenAI Chat | `default_model=freellmapi` + `[provider_accounts.freellmapi]` + `[models.freellmapi]`；保留无关配置 |
+| `setup-mimo` | `~/.config/mimocode/config.json`（设置了 `$MIMOCODE_HOME` 时为 `$MIMOCODE_HOME/config`） | OpenAI Chat | MiMo Code：`provider.myfreeapi`（`npm: @ai-sdk/openai-compatible`、`options.baseURL` = `/v1`、`options.apiKey` = `{env:MYFREEAPI_API_KEY}`、每个模型的 `limit.context`/`limit.output`）以及 `model: myfreeapi/<id>`（#1003） |
+| `setup-atomcode` | `~/.atomcode/config.toml` | OpenAI Chat | `default_model=myfreeapi` + `[provider_accounts.myfreeapi]` + `[models.myfreeapi]`；保留无关配置 |
 | `setup-openclaw` | `~/.openclaw/openclaw.json` + 密钥写入 `~/.openclaw/.env` | OpenAI Chat | OpenClaw |
 | `setup-hermes` | `~/.hermes/config.yaml` + `~/.hermes/.env`（Windows 上为 `%LOCALAPPDATA%\hermes`） | OpenAI Chat | Hermes Agent |
 | `setup-pi` | `~/.pi/agent/models.json` + `settings.json` | OpenAI Chat | Pi |
@@ -48,16 +48,16 @@ npx freellmapi setup-claude --context-window max  # 按您最大的模型设定 
 ## 零持久化启动器
 
 ```bash
-npx freellmapi launch            # 以 env 中的 ANTHROPIC_BASE_URL/AUTH_TOKEN/MODEL 启动 `claude`
-npx freellmapi launch-codex      # 以 env 中的 FREELLMAPI_API_KEY 运行 `codex -c model_provider="freellmapi" ...`
+npx myfreeapi launch            # 以 env 中的 ANTHROPIC_BASE_URL/AUTH_TOKEN/MODEL 启动 `claude`
+npx myfreeapi launch-codex      # 以 env 中的 MYFREEAPI_API_KEY 运行 `codex -c model_provider="myfreeapi" ...`
 ```
 
 这些命令不会写入配置文件；密钥和模型只进入子进程（环境变量，Codex 另加 `-c` 覆盖参数）。适用于临时或共享机器。
 
-## `freellmapi doctor`
+## `myfreeapi doctor`
 
 ```bash
-npx freellmapi doctor
+npx myfreeapi doctor
 ```
 
 验证客户端请求是否到达本网关：对 `claude` 和 `codex`，它按各工具自身的方式解析实际使用的基础 URL（环境变量优先于配置文件），再探测该 URL 的 `/livez`。若有工具未路由到本网关，则以非零状态退出。

@@ -1,6 +1,6 @@
-# FreeLLMAPI Wrapped
+# MyFreeAPI Wrapped
 
-In December, the Analytics page shows a **2026 Wrapped** button. It makes a short story video of the install's year (with 9 slide photos) on the FreeLLMAPI Wrapped service and gives the user a private link on `freellmapi.co/wrapped/<id>`.
+In December, the Analytics page shows a **2026 Wrapped** button. It makes a short story video of the install's year (with 9 slide photos) on the MyFreeAPI Wrapped service and gives the user a private link on `myfreeapi.co/wrapped/<id>`.
 
 ## When the button shows
 
@@ -20,10 +20,10 @@ The dashboard calls this server, and this server calls the service, so the dashb
 
 ## Flow
 
-1. `POST /api/analytics/wrapped/video` builds the payload (`server/src/lib/wrapped-video.ts`) and posts it to `${WRAPPED_SERVICE_URL}/v1/wrapped` (default `https://wrapped.freellmapi.co`).
+1. `POST /api/analytics/wrapped/video` builds the payload (`server/src/lib/wrapped-video.ts`) and posts it to `${WRAPPED_SERVICE_URL}/v1/wrapped` (default `https://wrapped.myfreeapi.co`).
 2. The service answers with a share link and an owner link (`#key=`). The server keeps them in `settings.wrapped_video_2026`. The owner key never goes to the browser on its own.
 3. `GET /api/analytics/wrapped/video/status` asks the service for the queue place or "ready", with the owner key as a Bearer token.
-4. **Open my Wrapped** opens the owner link. The page on freellmapi.co keeps the key in that browser, so only the owner sees delete and the expiry date. Every share button gives the link without the key.
+4. **Open my Wrapped** opens the owner link. The page on myfreeapi.co keeps the key in that browser, so only the owner sees delete and the expiry date. Every share button gives the link without the key.
 
 ## Files
 

@@ -32,7 +32,6 @@ import {
 } from './scoring.js';
 import { TIMEOUT_ERROR_MARKERS, isProviderMomentFailure, isKeyScopedFailure } from '../lib/error-classify.js';
 import { checkMonthlyBudget, reserveMonthlyBudget } from './key-budget.js';
-import { cloudflareNeuronsAvailable } from './cloudflare-neurons.js';
 import { applyModelWeightOverride, getModelWeightOverrides } from './model-weight-overrides.js';
 import { modelsWithOverriddenField, retiredUpstreamSwitchedOffSql } from './model-state.js';
 import { parseBudget } from '../lib/budget.js';
@@ -48,7 +47,7 @@ import { isToolBenched } from '../lib/tool-capability.js';
 import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
 import { getKeyQuotaHeadroom, inferQuotaPoolKey } from './provider-quota.js';
 import type { BaseProvider } from '../providers/base.js';
-import type { Platform } from '@freellmapi/shared/types.js';
+import type { Platform } from '@myfreeapi/shared/types.js';
 import type { Db } from '../db/types.js';
 
 class RouteError extends Error {
@@ -1854,9 +1853,8 @@ function selectKeyForModel(entry: ChainRow, estimatedTokens: number, skipKeys?: 
       continue;
     }
     // Workers AI's free neurons are per ACCOUNT, and on Workers Paid nothing
-    // upstream says when they are gone: Cloudflare bills instead. Skip a key
-    // whose account has reached today's neuron cap (services/cloudflare-neurons.ts).
-    if (entry.platform === 'cloudflare' && !cloudflareNeuronsAvailable(decryptedKey)) { note('cloudflare-neuron-cap'); continue; }
+    // upstream says when they are gone: Cloudflare bills instead. The domestic
+    // build has no Cloudflare platform, so no neuron-cap gate is needed here.
 
     const resolvedProvider = entry.platform === 'custom'
       ? resolveProvider('custom', key.base_url)

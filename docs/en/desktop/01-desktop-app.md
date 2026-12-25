@@ -4,7 +4,7 @@
 
 ## Package manifest
 
-`desktop/package.json` `freellmapi-desktop@0.16.62` — Electron `38.8.6`, `better-sqlite3@12.10.0`, `electron-builder@25.1.8`, `esbuild@0.24.0`. Entry `build/main.mjs` (`type: module`). AppId `com.freellmapi.desktop`, publish `github:tashfeenahmed/freellmapi` (`desktop/electron-builder.yml`). `asar` + `client-dist` in `extraResources`; per-OS signing targets (mac `dmg`+`zip` `arm64`+`x64` signed/notarized/stapled via `refresh-mac-update-metadata.mjs`, win `nsis`+`zip` `x64` (plus an `appx` `.msix` for the Microsoft Store, built only by `dist:store`), linux `AppImage`+`deb`+`tar.xz`+`rpm` `x64` since #981 `d8fae97`).
+`desktop/package.json` `myfreeapi-desktop@0.16.62` — Electron `38.8.6`, `better-sqlite3@12.10.0`, `electron-builder@25.1.8`, `esbuild@0.24.0`. Entry `build/main.mjs` (`type: module`). AppId `com.myfreeapi.desktop`, publish `github:tashfeenahmed/myfreeapi` (`desktop/electron-builder.yml`). `asar` + `client-dist` in `extraResources`; per-OS signing targets (mac `dmg`+`zip` `arm64`+`x64` signed/notarized/stapled via `refresh-mac-update-metadata.mjs`, win `nsis`+`zip` `x64` (plus an `appx` `.msix` for the Microsoft Store, built only by `dist:store`), linux `AppImage`+`deb`+`tar.xz`+`rpm` `x64` since #981 `d8fae97`).
 
 ## Build pipeline
 
@@ -12,7 +12,7 @@
 bundle:server → build:main / build:preload → stage:client → electron-builder
 ```
 
-- `scripts/bundle-server.mjs` esbuild `define: { 'process.env.FREELLMAPI_COMMIT_SHA', 'process.env.FREELLMAPI_INSTALL_METHOD' }` from `GITHUB_SHA` (40-hex); mirrored into live `process.env` in `server-host.ts` so `routes/update.ts` resolves.
+- `scripts/bundle-server.mjs` esbuild `define: { 'process.env.MYFREEAPI_COMMIT_SHA', 'process.env.MYFREEAPI_INSTALL_METHOD' }` from `GITHUB_SHA` (40-hex); mirrored into live `process.env` in `server-host.ts` so `routes/update.ts` resolves.
 - `scripts/bundle-main.mjs` bundles `src/main.ts` into `build/main.mjs` (`platform: node`, `format: esm`, external `electron`, `electron-updater`, `./server.mjs`); `build:preload` bundles `preload.ts`/`preload-popover.ts` into `build/*.cjs`.
 - `scripts/stage-client.mjs` copies `client/dist` → `desktop/client-dist`, which `extraResources` ships as `Resources/client-dist` in the packaged app. A dev run (`npm run dev`) serves `client/dist` from the repo directly; `FREEAPI_REPO` overrides the repo path.
 
@@ -26,7 +26,7 @@ bundle:server → build:main / build:preload → stage:client → electron-build
 | `<userData>/backups` | Server dumps (`services/backups.ts` `dataDir()`) |
 | `Resources/client-dist` | Packaged client; dev: `client/dist` via `FREEAPI_REPO` |
 
-`~/Library/Application Support/FreeLLMAPI` (macOS), `%APPDATA%/FreeLLMAPI` (Windows), `~/.config/FreeLLMAPI` (Linux).
+`~/Library/Application Support/MyFreeAPI` (macOS), `%APPDATA%/MyFreeAPI` (Windows), `~/.config/MyFreeAPI` (Linux).
 
 ## Embedded server-host
 
@@ -43,14 +43,14 @@ Deliberately NOT mirrored: `restoreDbBackupIfNeeded`/`startDbBackupPump` (`FREEA
 ## Main-process wiring (`desktop/src/main.ts`)
 
 - Single-instance lock (`app.requestSingleInstanceLock`); second launch focuses existing window.
-- `userData` fixed to `<appData>/FreeLLMAPI` (`app.setPath`); `FREEAPI_REPO` only overrides the repo root for the dev client path.
+- `userData` fixed to `<appData>/MyFreeAPI` (`app.setPath`); `FREEAPI_REPO` only overrides the repo root for the dev client path.
 - `installFileLogger` ordering — must run before any `console.log` the server will emit.
 - Theme/locale mirroring from system.
 - `FREEAPI_SHOT` capture mode for screenshots.
 
 ## Tray / popover / window
 
-- `desktop/src/tray.ts` — menu-bar icon; menu items `Running on <addr>`, `Open Dashboard`, `Show Compact Panel` (Windows and Linux), `Allow LAN access (0.0.0.0)`, `Show in Dock`, `Open Logs Folder` / `Open Backups Folder` (`logger.ts:openLogsFolder`/`openBackupsFolder` via `shell.openPath`), `Check for Updates…` (or `Restart to Update (v<version>)`), `Quit FreeLLMAPI`. Left-click opens the popover (the dashboard on Windows).
+- `desktop/src/tray.ts` — menu-bar icon; menu items `Running on <addr>`, `Open Dashboard`, `Show Compact Panel` (Windows and Linux), `Allow LAN access (0.0.0.0)`, `Show in Dock`, `Open Logs Folder` / `Open Backups Folder` (`logger.ts:openLogsFolder`/`openBackupsFolder` via `shell.openPath`), `Check for Updates…` (or `Restart to Update (v<version>)`), `Quit MyFreeAPI`. Left-click opens the popover (the dashboard on Windows).
 - `desktop/src/popover.ts` — popover window for quick access.
 - `desktop/src/window.ts` — main BrowserWindow chrome.
 

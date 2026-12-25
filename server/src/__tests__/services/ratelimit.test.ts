@@ -39,26 +39,26 @@ describe('Rate Limiter', () => {
 
   describe('canMakeRequest', () => {
     it('should allow request when under RPM limit', () => {
-      expect(canMakeRequest('groq', 'llama-70b', testId, {
+      expect(canMakeRequest('qiniu', 'llama-70b', testId, {
         rpm: 30, rpd: null, tpm: null, tpd: null,
       })).toBe(true);
     });
 
     it('should deny request when RPM limit reached', () => {
       const limits = { rpm: 2, rpd: null, tpm: null, tpd: null };
-      recordRequest('groq', 'llama-70b', testId);
-      recordRequest('groq', 'llama-70b', testId);
-      expect(canMakeRequest('groq', 'llama-70b', testId, limits)).toBe(false);
+      recordRequest('qiniu', 'llama-70b', testId);
+      recordRequest('qiniu', 'llama-70b', testId);
+      expect(canMakeRequest('qiniu', 'llama-70b', testId, limits)).toBe(false);
     });
 
     it('should deny request when RPD limit reached', () => {
       const limits = { rpm: null, rpd: 1, tpm: null, tpd: null };
-      recordRequest('google', 'gemini', testId);
-      expect(canMakeRequest('google', 'gemini', testId, limits)).toBe(false);
+      recordRequest('zhipu', 'gemini', testId);
+      expect(canMakeRequest('zhipu', 'gemini', testId, limits)).toBe(false);
     });
 
     it('should allow request when limits are null (unlimited)', () => {
-      expect(canMakeRequest('nvidia', 'nemotron', testId, {
+      expect(canMakeRequest('modelscope', 'nemotron', testId, {
         rpm: null, rpd: null, tpm: null, tpd: null,
       })).toBe(true);
     });
@@ -66,20 +66,20 @@ describe('Rate Limiter', () => {
 
   describe('canUseTokens', () => {
     it('should allow tokens when under TPM limit', () => {
-      expect(canUseTokens('groq', 'llama-70b', testId, 500, {
+      expect(canUseTokens('qiniu', 'llama-70b', testId, 500, {
         tpm: 6000, tpd: null,
       })).toBe(true);
     });
 
     it('should deny tokens when TPM limit would be exceeded', () => {
-      recordTokens('cerebras', 'qwen3', testId, 50000);
-      expect(canUseTokens('cerebras', 'qwen3', testId, 20000, {
+      recordTokens('siliconflowcn', 'qwen3', testId, 50000);
+      expect(canUseTokens('siliconflowcn', 'qwen3', testId, 20000, {
         tpm: 60000, tpd: null,
       })).toBe(false);
     });
 
     it('should allow when limit is null', () => {
-      expect(canUseTokens('nvidia', 'nemotron', testId, 100000, {
+      expect(canUseTokens('modelscope', 'nemotron', testId, 100000, {
         tpm: null, tpd: null,
       })).toBe(true);
     });
@@ -88,11 +88,11 @@ describe('Rate Limiter', () => {
   describe('getRateLimitStatus', () => {
     it('should return current usage counts', () => {
       const limits = { rpm: 30, rpd: 1000, tpm: 6000, tpd: null };
-      recordRequest('groq', 'test-model', testId);
-      recordRequest('groq', 'test-model', testId);
-      recordTokens('groq', 'test-model', testId, 500);
+      recordRequest('qiniu', 'test-model', testId);
+      recordRequest('qiniu', 'test-model', testId);
+      recordTokens('qiniu', 'test-model', testId, 500);
 
-      const status = getRateLimitStatus('groq', 'test-model', testId, limits);
+      const status = getRateLimitStatus('qiniu', 'test-model', testId, limits);
       expect(status.rpm.used).toBe(2);
       expect(status.rpm.limit).toBe(30);
       expect(status.rpd.used).toBe(2);
@@ -103,7 +103,7 @@ describe('Rate Limiter', () => {
   describe('escalating cooldown', () => {
     it('escalates the 2nd/3rd/4th hit within 24h to 10m / 1h / 24h', () => {
       const id = Math.floor(Math.random() * 1_000_000);
-      const args = ['cerebras', `escalating-model-${id}`, id] as const;
+      const args = ['siliconflowcn', `escalating-model-${id}`, id] as const;
       // 1st: 2 minutes
       expect(getNextCooldownDuration(...args)).toBe(2 * 60 * 1000);
       // 2nd: 10 minutes
@@ -119,16 +119,16 @@ describe('Rate Limiter', () => {
     it('counts independently per (platform, model, key)', () => {
       const id = Math.floor(Math.random() * 1_000_000);
       // Different keys for the same model should each start at 2m, not share state.
-      expect(getNextCooldownDuration('groq', `m-${id}`, id)).toBe(2 * 60 * 1000);
-      expect(getNextCooldownDuration('groq', `m-${id}`, id + 1)).toBe(2 * 60 * 1000);
-      expect(getNextCooldownDuration('groq', `m-${id}-other`, id)).toBe(2 * 60 * 1000);
+      expect(getNextCooldownDuration('qiniu', `m-${id}`, id)).toBe(2 * 60 * 1000);
+      expect(getNextCooldownDuration('qiniu', `m-${id}`, id + 1)).toBe(2 * 60 * 1000);
+      expect(getNextCooldownDuration('qiniu', `m-${id}-other`, id)).toBe(2 * 60 * 1000);
     });
   });
 
   describe('getCooldownDurationForLimit (daily vs transient 429)', () => {
     it('uses a short, non-escalating cooldown when the daily quota is NOT exhausted', () => {
       const id = Math.floor(Math.random() * 1_000_000);
-      const args = ['groq', `transient-${id}`, id] as const;
+      const args = ['qiniu', `transient-${id}`, id] as const;
       // groq-like: large daily quota, no requests recorded yet → transient (TPM/RPM)
       // 429s must stay at the short fixed cooldown and never escalate.
       expect(getCooldownDurationForLimit(...args, { rpd: 1000, tpd: null })).toBe(90 * 1000);
@@ -141,7 +141,7 @@ describe('Rate Limiter', () => {
       // 1st 429 → transient (no signal yet). Subsequent 429s stay transient
       // until the threshold is crossed.
       expect(
-        getCooldownDurationForLimit('mistral', `nolimit-${id}`, id, { rpd: null, tpd: null }),
+        getCooldownDurationForLimit('volcengine', `nolimit-${id}`, id, { rpd: null, tpd: null }),
       ).toBe(90 * 1000);
     });
 
@@ -176,7 +176,7 @@ describe('Rate Limiter', () => {
       // The cap is for GUESSED exhaustion only. A published rpd whose counter
       // is spent is measured evidence, so the quarantine steps stay reachable.
       const id = Math.floor(Math.random() * 1_000_000);
-      const platform = 'openrouter';
+      const platform = 'siliconflow';
       const model = `daily-esc-${id}`;
       for (let i = 0; i < 3; i++) recordRequest(platform, model, id);
       const limits = { rpd: 3, tpd: null };
@@ -192,7 +192,7 @@ describe('Rate Limiter', () => {
       // when BOTH rpd AND tpd are null. With a known cap, repeated 429s
       // stay transient (the counter-based path takes over instead).
       const id = Math.floor(Math.random() * 1_000_000);
-      const platform = 'openrouter';
+      const platform = 'siliconflow';
       const model = `known-${id}`;
       for (let i = 0; i < 5; i++) {
         expect(getCooldownDurationForLimit(platform, model, id, { rpd: 1000, tpd: null })).toBe(90 * 1000);
@@ -217,7 +217,7 @@ describe('Rate Limiter', () => {
 
     it('escalates only once the daily request limit is actually reached', () => {
       const id = Math.floor(Math.random() * 1_000_000);
-      const platform = 'openrouter';
+      const platform = 'siliconflow';
       const model = `daily-${id}`;
       // Below the daily limit → still transient.
       recordRequest(platform, model, id);
@@ -242,9 +242,9 @@ describe('Rate Limiter', () => {
         db = dbModule.initDb(dbPath);
         const limiter = await import('../../services/ratelimit.js');
 
-        limiter.recordRequest('groq', 'persistent-model', keyId);
-        limiter.recordTokens('groq', 'persistent-model', keyId, 950);
-        limiter.setCooldown('groq', 'persistent-model', keyId, 60_000);
+        limiter.recordRequest('qiniu', 'persistent-model', keyId);
+        limiter.recordTokens('qiniu', 'persistent-model', keyId, 950);
+        limiter.setCooldown('qiniu', 'persistent-model', keyId, 60_000);
         db.close();
         db = undefined;
 
@@ -253,13 +253,13 @@ describe('Rate Limiter', () => {
         db = dbModuleAfterReload.initDb(dbPath);
         const limiterAfterReload = await import('../../services/ratelimit.js');
 
-        expect(limiterAfterReload.canMakeRequest('groq', 'persistent-model', keyId, {
+        expect(limiterAfterReload.canMakeRequest('qiniu', 'persistent-model', keyId, {
           rpm: null, rpd: 1, tpm: null, tpd: null,
         })).toBe(false);
-        expect(limiterAfterReload.canUseTokens('groq', 'persistent-model', keyId, 100, {
+        expect(limiterAfterReload.canUseTokens('qiniu', 'persistent-model', keyId, 100, {
           tpm: null, tpd: 1000,
         })).toBe(false);
-        expect(limiterAfterReload.isOnCooldown('groq', 'persistent-model', keyId)).toBe(true);
+        expect(limiterAfterReload.isOnCooldown('qiniu', 'persistent-model', keyId)).toBe(true);
       } finally {
         db?.close();
         removeDbFile(dbPath);
@@ -279,43 +279,43 @@ describe('Rate Limiter', () => {
 
     it('defaults to OpenRouter ~1000/day and allows env override / disable', () => {
       delete process.env[ENV];
-      expect(getProviderDailyRequestCap('openrouter')).toBe(1000);
+      expect(getProviderDailyRequestCap('siliconflow')).toBe(1000);
       // ModelScope: ~250 魔粒/day ÷ 2 per request ≈ 125/day upstream, shipped as 100 for margin.
       expect(getProviderDailyRequestCap('modelscope')).toBe(100);
       // Requesty: 200/day across all free models, shipped as 180 for margin.
-      expect(getProviderDailyRequestCap('requesty')).toBe(180);
-      expect(getProviderDailyRequestCap('groq')).toBeNull(); // no shared cap
+      expect(getProviderDailyRequestCap('siliconflow')).toBe(180);
+      expect(getProviderDailyRequestCap('qiniu')).toBeNull(); // no shared cap
       process.env[ENV] = '50';
-      expect(getProviderDailyRequestCap('openrouter')).toBe(50);
+      expect(getProviderDailyRequestCap('siliconflow')).toBe(50);
       process.env[ENV] = '0'; // 0 disables the cap
-      expect(getProviderDailyRequestCap('openrouter')).toBeNull();
+      expect(getProviderDailyRequestCap('siliconflow')).toBeNull();
     });
 
     it('counts requests across ALL of a provider\'s models for one key', () => {
-      recordRequest('openrouter', 'deepseek/deepseek-v3.1:free', testId);
-      recordRequest('openrouter', 'deepseek/deepseek-v3.1:free', testId);
-      recordRequest('openrouter', 'qwen/qwen3-coder:free', testId);
+      recordRequest('siliconflow', 'deepseek/deepseek-v3.1:free', testId);
+      recordRequest('siliconflow', 'deepseek/deepseek-v3.1:free', testId);
+      recordRequest('siliconflow', 'qwen/qwen3-coder:free', testId);
       // Same key on a different provider must not bleed into the count.
-      recordRequest('groq', 'llama-70b', testId);
-      expect(providerDailyRequestCount('openrouter', testId)).toBe(3);
+      recordRequest('qiniu', 'llama-70b', testId);
+      expect(providerDailyRequestCount('siliconflow', testId)).toBe(3);
     });
 
     it('blocks the whole provider once the shared daily cap is hit', () => {
       process.env[ENV] = '3';
-      recordRequest('openrouter', 'model-a', testId);
-      recordRequest('openrouter', 'model-b', testId);
-      expect(canUseProvider('openrouter', testId)).toBe(true); // 2 < 3
-      recordRequest('openrouter', 'model-c', testId);
-      expect(canUseProvider('openrouter', testId)).toBe(false); // 3 >= 3
+      recordRequest('siliconflow', 'model-a', testId);
+      recordRequest('siliconflow', 'model-b', testId);
+      expect(canUseProvider('siliconflow', testId)).toBe(true); // 2 < 3
+      recordRequest('siliconflow', 'model-c', testId);
+      expect(canUseProvider('siliconflow', testId)).toBe(false); // 3 >= 3
     });
 
     it('shares the Requesty daily cap across its free models by default', () => {
       for (let i = 0; i < 179; i++) {
-        recordRequest('requesty', i % 2 ? 'google/gemma-4-31b-it' : 'nvidia/nemotron-3-super-120b-a12b', testId);
+        recordRequest('siliconflow', i % 2 ? 'google/gemma-4-31b-it' : 'modelscope/nemotron-3-super-120b-a12b', testId);
       }
-      expect(canUseProvider('requesty', testId)).toBe(true); // 179 < 180
-      recordRequest('requesty', 'mistral/leanstral-1-5', testId);
-      expect(canUseProvider('requesty', testId)).toBe(false); // 180 >= 180
+      expect(canUseProvider('siliconflow', testId)).toBe(true); // 179 < 180
+      recordRequest('siliconflow', 'volcengine/leanstral-1-5', testId);
+      expect(canUseProvider('siliconflow', testId)).toBe(false); // 180 >= 180
     });
   });
 
@@ -363,7 +363,7 @@ describe('Rate Limiter', () => {
 
     it('defaults to NavyAI 150K tokens/day and allows env override / disable', () => {
       expect(getProviderDailyTokenCap('navy')).toBe(150_000);
-      expect(getProviderDailyTokenCap('groq')).toBeNull();
+      expect(getProviderDailyTokenCap('qiniu')).toBeNull();
       process.env[ENV] = '5000';
       expect(getProviderDailyTokenCap('navy')).toBe(5000);
       process.env[ENV] = '0';
@@ -398,19 +398,19 @@ describe('Cooldown duration with upstream Retry-After', () => {
   beforeEach(() => { testId = Math.floor(Math.random() * 1_000_000); });
 
   it('uses the transient cooldown when no Retry-After is given', () => {
-    expect(getCooldownDurationForLimit('groq', 'm', testId, noLimits)).toBe(90_000);
+    expect(getCooldownDurationForLimit('qiniu', 'm', testId, noLimits)).toBe(90_000);
   });
 
   it('never benches shorter than the heuristic (ignores a shorter Retry-After)', () => {
-    expect(getCooldownDurationForLimit('groq', 'm', testId, noLimits, 30_000)).toBe(90_000);
+    expect(getCooldownDurationForLimit('qiniu', 'm', testId, noLimits, 30_000)).toBe(90_000);
   });
 
   it('honors a Retry-After longer than the heuristic', () => {
-    expect(getCooldownDurationForLimit('groq', 'm', testId, noLimits, 300_000)).toBe(300_000);
+    expect(getCooldownDurationForLimit('qiniu', 'm', testId, noLimits, 300_000)).toBe(300_000);
   });
 
   it('caps an absurd Retry-After at a day', () => {
-    expect(getCooldownDurationForLimit('groq', 'm', testId, noLimits, 5 * 86_400_000)).toBe(86_400_000);
+    expect(getCooldownDurationForLimit('qiniu', 'm', testId, noLimits, 5 * 86_400_000)).toBe(86_400_000);
   });
 });
 

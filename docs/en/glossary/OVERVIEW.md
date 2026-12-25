@@ -4,7 +4,7 @@
 
 ## Scope
 
-This domain holds the glossary of recurring terms used across the FreeLLMAPI documentation — routing headroom, quota windows, pool keys, bandit concepts, and product-specific identifiers. It is the single place to define terms that otherwise scatter across `architecture/`, `env/`, and `fallback/` deep-dives.
+This domain holds the glossary of recurring terms used across the MyFreeAPI documentation — routing headroom, quota windows, pool keys, bandit concepts, and product-specific identifiers. It is the single place to define terms that otherwise scatter across `architecture/`, `env/`, and `fallback/` deep-dives.
 
 ## File Index
 

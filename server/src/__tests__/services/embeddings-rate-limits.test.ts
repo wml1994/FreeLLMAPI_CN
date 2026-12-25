@@ -6,7 +6,7 @@ import {
   runEmbeddings,
   embeddingRateLimitModelId,
 } from '../../services/embeddings.js';
-import { recordRequest, invalidateWindowUsage } from '../../services/ratelimit.js';
+import { recordRequest, invalidateWindowUsage, clearAllCooldowns, resetLeases } from '../../services/ratelimit.js';
 import { stubPublicDns } from '../helpers/dns.js';
 
 // Fake relay hosts must resolve for the URL guard (#1875).
@@ -23,12 +23,22 @@ function addKey(platform: string, raw = `${platform}-test-key`): number {
   return Number(row.lastInsertRowid);
 }
 
+function addCustomKey(baseUrl: string, raw = 'custom-test-key'): number {
+  const { encrypted, iv, authTag } = encrypt(raw);
+  const row = getDb().prepare(`
+    INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, base_url)
+    VALUES ('custom', 'test', ?, ?, ?, 'healthy', 1, ?)
+  `).run(encrypted, iv, authTag, baseUrl);
+  return Number(row.lastInsertRowid);
+}
+
 interface EmbedRow {
   family: string;
   platform: string;
   modelId: string;
   dims: number;
   priority: number;
+  keyId?: number | null;
   rpm?: number | null;
   rpd?: number | null;
   tpm?: number | null;
@@ -38,11 +48,12 @@ interface EmbedRow {
 function addEmbeddingRow(r: EmbedRow) {
   getDb().prepare(`
     INSERT INTO embedding_models
-      (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label,
+      (family, platform, model_id, display_name, dimensions, priority, enabled, quota_label, key_id,
        rpm_limit, rpd_limit, tpm_limit, tpd_limit)
-    VALUES (?, ?, ?, ?, ?, ?, 1, '', ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, 1, '', ?, ?, ?, ?, ?)
   `).run(
     r.family, r.platform, r.modelId, r.modelId, r.dims, r.priority,
+    r.keyId ?? null,
     r.rpm ?? null, r.rpd ?? null, r.tpm ?? null, r.tpd ?? null,
   );
 }
@@ -85,34 +96,38 @@ describe('embeddings rate limits', () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
     vi.restoreAllMocks();
+    delete process.env.PROVIDER_MINUTE_REQUEST_CAP_SILICONFLOW;
+    clearAllCooldowns();
+    resetLeases();
+    invalidateWindowUsage();
   });
 
   it('skips a provider whose rpm window is spent and fails over to its sibling', async () => {
-    const nvKey = addKey('nvidia');
-    addKey('openrouter');
-    // Same family, two providers. Only nvidia is configured, and its single
-    // request is already spent — so the family must move on rather than 429.
-    addEmbeddingRow({ family: 'mrl-embed', platform: 'nvidia', modelId: 'nvidia/mrl-embed', dims: 2048, priority: 1, rpm: 1 });
-    addEmbeddingRow({ family: 'mrl-embed', platform: 'openrouter', modelId: 'nvidia/mrl-embed:free', dims: 2048, priority: 2 });
+    const sfKey = addKey('siliconflow');
+    const customKeyId = addCustomKey('https://embeddings.example/v1');
+    // Same family, two providers. Only siliconflow's single request is already
+    // spent — so the family must move on rather than 429.
+    addEmbeddingRow({ family: 'mrl-embed', platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dims: 1024, priority: 1, rpm: 1 });
+    addEmbeddingRow({ family: 'mrl-embed', platform: 'custom', modelId: 'mrl-embed-local', dims: 1024, priority: 2, keyId: customKeyId });
 
-    spend('nvidia', embeddingRateLimitModelId('nvidia/mrl-embed'), nvKey, 1);
+    spend('siliconflow', embeddingRateLimitModelId('BAAI/bge-large-zh-v1.5'), sfKey, 1);
 
-    const fetchMock = mockFetch(async () => okEmbeddingResponse(2048));
+    const fetchMock = mockFetch(async () => okEmbeddingResponse(1024));
     const result = await runEmbeddings('mrl-embed', ['hello']);
 
-    expect(result.platform).toBe('openrouter');
+    expect(result.platform).toBe('custom');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toContain('openrouter.ai');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('embeddings.example');
   });
 
   it('never calls upstream when every provider in the family is window-blocked', async () => {
-    const nvKey = addKey('nvidia');
-    const orKey = addKey('openrouter');
-    addEmbeddingRow({ family: 'dry-embed', platform: 'nvidia', modelId: 'nvidia/dry-embed', dims: 8, priority: 1, rpm: 1 });
-    addEmbeddingRow({ family: 'dry-embed', platform: 'openrouter', modelId: 'openrouter/dry-embed', dims: 8, priority: 2, rpm: 1 });
+    const sfKey = addKey('siliconflow');
+    const customKeyId = addCustomKey('https://embeddings.example/v1');
+    addEmbeddingRow({ family: 'dry-embed', platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dims: 8, priority: 1, rpm: 1 });
+    addEmbeddingRow({ family: 'dry-embed', platform: 'custom', modelId: 'dry-embed-local', dims: 8, priority: 2, keyId: customKeyId, rpm: 1 });
 
-    spend('nvidia', embeddingRateLimitModelId('nvidia/dry-embed'), nvKey, 1);
-    spend('openrouter', embeddingRateLimitModelId('openrouter/dry-embed'), orKey, 1);
+    spend('siliconflow', embeddingRateLimitModelId('BAAI/bge-large-zh-v1.5'), sfKey, 1);
+    spend('custom', embeddingRateLimitModelId('dry-embed-local'), customKeyId, 1);
 
     const fetchMock = mockFetch(async () => okEmbeddingResponse(8));
     const err = await runEmbeddings('dry-embed', ['hello']).catch(e => e);
@@ -126,13 +141,13 @@ describe('embeddings rate limits', () => {
   });
 
   it('records the request and its tokens so the window actually advances', async () => {
-    addKey('nvidia');
-    addEmbeddingRow({ family: 'ledger-embed', platform: 'nvidia', modelId: 'nvidia/ledger-embed', dims: 4, priority: 1 });
+    addKey('siliconflow');
+    addEmbeddingRow({ family: 'ledger-embed', platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dims: 4, priority: 1 });
 
     mockFetch(async () => okEmbeddingResponse(4));
     await runEmbeddings('ledger-embed', ['hello']);
 
-    const rows = usageRows('nvidia', embeddingRateLimitModelId('nvidia/ledger-embed'));
+    const rows = usageRows('siliconflow', embeddingRateLimitModelId('BAAI/bge-large-zh-v1.5'));
     expect(rows.map(r => r.kind)).toEqual(['request', 'tokens']);
     // Before this change the embeddings path wrote nothing here at all, which is
     // why the provider-account minute cap could not see embedding traffic.
@@ -142,79 +157,80 @@ describe('embeddings rate limits', () => {
   it('namespaces the per-model ledger key so a chat model of the same id cannot collide', async () => {
     // A chat model and an embedding model sharing one upstream id would compare
     // one counter against two different limit sets if they shared a window.
-    const keyId = addKey('nvidia');
-    addEmbeddingRow({ family: 'collide-embed', platform: 'nvidia', modelId: 'nvidia/same-id', dims: 4, priority: 1 });
+    const keyId = addKey('siliconflow');
+    addEmbeddingRow({ family: 'collide-embed', platform: 'siliconflow', modelId: 'BAAI/same-id', dims: 4, priority: 1 });
 
     mockFetch(async () => okEmbeddingResponse(4));
     await runEmbeddings('collide-embed', ['hello']);
 
-    expect(usageRows('nvidia', embeddingRateLimitModelId('nvidia/same-id'))).toHaveLength(2);
+    expect(usageRows('siliconflow', embeddingRateLimitModelId('BAAI/same-id'))).toHaveLength(2);
     // The bare id (what a chat model would use) stays untouched.
-    expect(usageRows('nvidia', 'nvidia/same-id')).toHaveLength(0);
+    expect(usageRows('siliconflow', 'BAAI/same-id')).toHaveLength(0);
     expect(keyId).toBeGreaterThan(0);
   });
 
   it('counts embedding traffic against the provider-account minute cap', async () => {
-    const nvKey = addKey('nvidia');
-    addKey('openrouter');
-    // Neither row sets its own limits: the ACCOUNT cap (nvidia: 40/min) is what
-    // has to stop the request, proving embeddings reserve from the same bucket
-    // the chat router uses.
-    addEmbeddingRow({ family: 'acct-embed', platform: 'nvidia', modelId: 'nvidia/acct-embed', dims: 8, priority: 1 });
-    addEmbeddingRow({ family: 'acct-embed', platform: 'openrouter', modelId: 'openrouter/acct-embed', dims: 8, priority: 2 });
+    const sfKey = addKey('siliconflow');
+    const customKeyId = addCustomKey('https://embeddings.example/v1');
+    // Neither row sets its own limits: the ACCOUNT cap (set to 2/min below) is
+    // what has to stop the request, proving embeddings reserve from the same
+    // bucket the chat router uses.
+    addEmbeddingRow({ family: 'acct-embed', platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dims: 8, priority: 1 });
+    addEmbeddingRow({ family: 'acct-embed', platform: 'custom', modelId: 'acct-embed-local', dims: 8, priority: 2, keyId: customKeyId });
 
-    // Spend the whole nvidia minute on unrelated chat-shaped traffic.
-    spend('nvidia', 'some/chat-model', nvKey, 40);
+    process.env.PROVIDER_MINUTE_REQUEST_CAP_SILICONFLOW = '2';
+    // Spend the whole siliconflow minute on unrelated chat-shaped traffic.
+    spend('siliconflow', 'some/chat-model', sfKey, 2);
 
     const fetchMock = mockFetch(async () => okEmbeddingResponse(8));
     const result = await runEmbeddings('acct-embed', ['hello']);
 
-    expect(result.platform).toBe('openrouter');
-    expect(String(fetchMock.mock.calls[0][0])).toContain('openrouter.ai');
+    expect(result.platform).toBe('custom');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('embeddings.example');
   });
 
   it('leaves rows with no configured limits behaving exactly as before', async () => {
-    addKey('nvidia');
-    addEmbeddingRow({ family: 'free-embed', platform: 'nvidia', modelId: 'nvidia/free-embed', dims: 4, priority: 1 });
+    addKey('siliconflow');
+    addEmbeddingRow({ family: 'free-embed', platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dims: 4, priority: 1 });
 
     // Far more traffic than any sane rpm, all with NULL limits: still serves.
     const keyId = 1;
-    spend('nvidia', embeddingRateLimitModelId('nvidia/free-embed'), keyId, 5);
+    spend('siliconflow', embeddingRateLimitModelId('BAAI/bge-large-zh-v1.5'), keyId, 5);
 
     const fetchMock = mockFetch(async () => okEmbeddingResponse(4));
     const result = await runEmbeddings('free-embed', ['hello']);
 
-    expect(result.platform).toBe('nvidia');
+    expect(result.platform).toBe('siliconflow');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('honours tpm by skipping a provider whose token window is spent', async () => {
-    const nvKey = addKey('nvidia');
-    addKey('openrouter');
-    addEmbeddingRow({ family: 'tok-embed', platform: 'nvidia', modelId: 'nvidia/tok-embed', dims: 8, priority: 1, tpm: 1 });
-    addEmbeddingRow({ family: 'tok-embed', platform: 'openrouter', modelId: 'openrouter/tok-embed', dims: 8, priority: 2 });
+    const sfKey = addKey('siliconflow');
+    const customKeyId = addCustomKey('https://embeddings.example/v1');
+    addEmbeddingRow({ family: 'tok-embed', platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dims: 8, priority: 1, tpm: 1 });
+    addEmbeddingRow({ family: 'tok-embed', platform: 'custom', modelId: 'acct-embed-local', dims: 8, priority: 2, keyId: customKeyId });
 
     // One recorded request with a large token count exhausts a tpm of 1.
     getDb().prepare(`
       INSERT INTO rate_limit_usage (platform, model_id, key_id, kind, tokens, created_at_ms)
-      VALUES ('nvidia', ?, ?, 'tokens', 1000000, ?)
-    `).run(embeddingRateLimitModelId('nvidia/tok-embed'), nvKey, Date.now());
+      VALUES ('siliconflow', ?, ?, 'tokens', 1000000, ?)
+    `).run(embeddingRateLimitModelId('BAAI/bge-large-zh-v1.5'), sfKey, Date.now());
     invalidateWindowUsage();
 
     const fetchMock = mockFetch(async () => okEmbeddingResponse(8));
     const result = await runEmbeddings('tok-embed', ['hello']);
 
-    expect(result.platform).toBe('openrouter');
-    expect(String(fetchMock.mock.calls[0][0])).toContain('openrouter.ai');
+    expect(result.platform).toBe('custom');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('embeddings.example');
   });
 
   it('tries a sibling key on the same native platform when the first key exhausts its per-model rpm window', async () => {
-    const firstKey = addKey('nvidia', 'nv-key-1');
-    addKey('nvidia', 'nv-key-2');
-    addEmbeddingRow({ family: 'multi-key-embed', platform: 'nvidia', modelId: 'nvidia/multi-key-embed', dims: 8, priority: 1, rpm: 1 });
+    const firstKey = addKey('siliconflow', 'sf-key-1');
+    addKey('siliconflow', 'sf-key-2');
+    addEmbeddingRow({ family: 'multi-key-embed', platform: 'siliconflow', modelId: 'BAAI/bge-large-zh-v1.5', dims: 8, priority: 1, rpm: 1 });
 
     // Exhaust key 1's per-model RPM window; key 2 is untouched.
-    spend('nvidia', embeddingRateLimitModelId('nvidia/multi-key-embed'), firstKey, 1);
+    spend('siliconflow', embeddingRateLimitModelId('BAAI/bge-large-zh-v1.5'), firstKey, 1);
 
     const seenAuthHeaders: string[] = [];
     mockFetch(async (_url, init) => {
@@ -224,7 +240,7 @@ describe('embeddings rate limits', () => {
     });
 
     const result = await runEmbeddings('multi-key-embed', ['hello']);
-    expect(result.platform).toBe('nvidia');
-    expect(seenAuthHeaders).toEqual(['Bearer nv-key-2']);
+    expect(result.platform).toBe('siliconflow');
+    expect(seenAuthHeaders).toEqual(['Bearer sf-key-2']);
   });
 });

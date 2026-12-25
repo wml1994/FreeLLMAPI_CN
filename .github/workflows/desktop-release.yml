@@ -372,7 +372,7 @@ jobs:
           cd desktop
           extra_args=()
           if [ "$WIN_SIGNED" = true ]; then
-            # Pass 1 for SignPath: stage FreeLLMAPI.exe + the NSIS uninstaller
+            # Pass 1 for SignPath: stage MyFreeAPI.exe + the NSIS uninstaller
             # into $WIN_SIGN_STAGE_DIR and write publisherName into app-update.yml
             # so electron-updater enforces signature checks on future updates.
             export WIN_SIGN_MODE=collect
@@ -391,9 +391,9 @@ jobs:
           bash scripts/retry-network-step.sh npx --no-install electron-builder ${{ matrix.ebArgs }} --publish never ${extra_args[@]+"${extra_args[@]}"}
 
       # SignPath Foundation two-pass Windows signing.
-      # Request 1 signs FreeLLMAPI.exe and the NSIS uninstaller stub; Pass 2
+      # Request 1 signs MyFreeAPI.exe and the NSIS uninstaller stub; Pass 2
       # repackages the portable .zip and NSIS installer with those signed
-      # binaries; Request 2 signs FreeLLMAPI-Setup-*.exe and refreshes
+      # binaries; Request 2 signs MyFreeAPI-Setup-*.exe and refreshes
       # latest.yml + the .blockmap so auto-update hashes match the signed file.
       - name: Upload unsigned Windows app and uninstaller for SignPath
         id: upload-win-inner
@@ -411,7 +411,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID || vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'freellmapi' }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'myfreeapi' }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || '' }}
           github-artifact-id: ${{ steps.upload-win-inner.outputs.artifact-id }}
@@ -447,7 +447,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signpath-win-setup
-          path: desktop/dist-electron/FreeLLMAPI-Setup-*.exe
+          path: desktop/dist-electron/MyFreeAPI-Setup-*.exe
           retention-days: 1
           if-no-files-found: error
 
@@ -457,7 +457,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID || vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'freellmapi' }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'myfreeapi' }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || '' }}
           github-artifact-id: ${{ steps.upload-win-setup.outputs.artifact-id }}
@@ -471,9 +471,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          signed_setups=("$RUNNER_TEMP/win-sign-setup-signed"/FreeLLMAPI-Setup-*.exe)
+          signed_setups=("$RUNNER_TEMP/win-sign-setup-signed"/MyFreeAPI-Setup-*.exe)
           if [ "${#signed_setups[@]}" -ne 1 ]; then
-            echo "::error::expected exactly one signed FreeLLMAPI-Setup-*.exe, found ${#signed_setups[@]}"
+            echo "::error::expected exactly one signed MyFreeAPI-Setup-*.exe, found ${#signed_setups[@]}"
             exit 1
           fi
           setup="desktop/dist-electron/$(basename "${signed_setups[0]}")"
@@ -513,8 +513,8 @@ jobs:
           set -euo pipefail
           app_dir=desktop/dist-electron/mac
           if [ "$EXPECTED_ARCH" = arm64 ]; then app_dir="$app_dir-arm64"; fi
-          app="$app_dir/FreeLLMAPI.app"
-          ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/FreeLLMAPI" \
+          app="$app_dir/MyFreeAPI.app"
+          ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/MyFreeAPI" \
             desktop/scripts/smoke-mac-package.mjs "$app" "$EXPECTED_ARCH"
 
       # electron-builder notarizes and staples the .app, then wraps it in a DMG

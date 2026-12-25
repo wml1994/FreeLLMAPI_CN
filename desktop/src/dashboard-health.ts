@@ -2,7 +2,7 @@
 //
 // A Windows user saw the dashboard window open completely black on every
 // launch, while the tray's compact panel kept working. Their screenshot shows
-// the window title "FreeLLMAPI · Unified LLM Router" (the <title> of the
+// the window title "MyFreeAPI · Unified LLM Router" (the <title> of the
 // dashboard's index.html) over a plain #121212 page. #121212 is the colour
 // Chromium paints a `color-scheme: dark` page that has no stylesheet: the HTML
 // and its inline theme script ran, but none of the /assets CSS or JS did. A

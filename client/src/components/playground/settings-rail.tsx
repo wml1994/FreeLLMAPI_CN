@@ -78,13 +78,8 @@ export interface SettingsRailProps {
   reasoning: { control: ReasoningControl; choice: ReasoningChoice } | null
   onReasoningChange: (next: ReasoningChoice) => void
   /** Look the question up with POST /v1/search before answering (#1174). */
-  webSearch: boolean
-  onWebSearchChange: (enabled: boolean) => void
   /** False until at least one search key is configured. */
-  webSearchAvailable: boolean
-  webSearchUnavailableHint?: string
   /** Enabled engines in failover order, e.g. "Tavily → Exa". */
-  webSearchChain: string
 }
 
 function SamplingControlRow({
@@ -289,11 +284,6 @@ export function SettingsRail({
   onSamplingChange,
   reasoning,
   onReasoningChange,
-  webSearch,
-  onWebSearchChange,
-  webSearchAvailable,
-  webSearchUnavailableHint,
-  webSearchChain,
 }: SettingsRailProps) {
   const { t } = useI18n()
   // Anything the collapsed strip should own up to: a system prompt riding on
@@ -301,7 +291,7 @@ export function SettingsRail({
   // counts once it is moved off the Playground's own starting point.
   const reasoningTweaked = reasoning !== null
     && (reasoning.choice.effort !== DEFAULT_EFFORT || reasoning.choice.budgetOn)
-  const tweaked = samplingActiveCount(sampling) > 0 || reasoningTweaked || systemPrompt.trim().length > 0 || webSearch
+  const tweaked = samplingActiveCount(sampling) > 0 || reasoningTweaked || systemPrompt.trim().length > 0
 
   return (
     <div
@@ -423,32 +413,6 @@ export function SettingsRail({
           </div>
 
           <ReasoningSection reasoning={reasoning} onChange={onReasoningChange} />
-
-          <div className="space-y-2">
-            <div className="space-y-0.5">
-              <span className="block text-xs font-medium">{t('search.playgroundHeading')}</span>
-              <p className="text-[11px] leading-snug text-muted-foreground">
-                {webSearchAvailable ? t('search.playgroundHelp') : webSearchUnavailableHint ?? t('search.playgroundNoKeys')}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <label htmlFor="playground-web-search" className="flex-1 text-xs">
-                {t('search.playgroundToggle')}
-              </label>
-              <Switch
-                id="playground-web-search"
-                size="sm"
-                checked={webSearch && webSearchAvailable}
-                onCheckedChange={onWebSearchChange}
-                disabled={!webSearchAvailable}
-              />
-            </div>
-            {webSearchAvailable && webSearchChain && (
-              <p className="text-[11px] text-muted-foreground">
-                {t('search.playgroundEngines', { chain: webSearchChain })}
-              </p>
-            )}
-          </div>
         </div>
       </div>
     </div>

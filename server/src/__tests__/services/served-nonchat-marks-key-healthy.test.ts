@@ -86,15 +86,15 @@ describe('a served non-chat request marks its key as working (#1493, #1612)', ()
   });
 
   it('rerank: a served rerank promotes an unknown key', async () => {
-    const keyId = addKey('cohere', 'unknown');
+    const keyId = addKey('xfyun', 'unknown');
     mockFetch(() => new Response(JSON.stringify({ results: [{ index: 0, relevance_score: 0.9 }] }), { status: 200 }));
 
-    await expect(runRerank(undefined, 'q', ['a', 'b'], 1)).resolves.toMatchObject({ platform: 'cohere' });
+    await expect(runRerank(undefined, 'q', ['a', 'b'], 1)).resolves.toMatchObject({ platform: 'xfyun' });
     expect(keyState(keyId)).toMatchObject({ status: 'healthy', last_healthy_at: expect.any(String) });
   });
 
   it('rerank: success and failure both land in the requests table', async () => {
-    addKey('cohere', 'healthy');
+    addKey('xfyun', 'healthy');
     const requests = () => getDb().prepare(
       "SELECT status, request_type, model_id, input_tokens FROM requests WHERE request_type = 'rerank' ORDER BY id",
     ).all() as Array<{ status: string; request_type: string; model_id: string; input_tokens: number }>;
@@ -111,7 +111,7 @@ describe('a served non-chat request marks its key as working (#1493, #1612)', ()
 
   it('decision: a served decision promotes an unknown key', async () => {
     seedDecisionModels();
-    const keyId = addKey('cloudflare', 'unknown', undefined, 'acct123:cf-token');
+    const keyId = addKey('scnet', 'unknown', undefined, 'acct123:cf-token');
     mockFetch(() => new Response(JSON.stringify({
       success: true,
       result: {
@@ -129,19 +129,19 @@ describe('a served non-chat request marks its key as working (#1493, #1612)', ()
   });
 
   it('media: a served image generation promotes an unknown key', async () => {
-    const keyId = addKey('nvidia', 'unknown');
+    const keyId = addKey('modelscope', 'unknown');
     getDb().prepare(`INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id, meta_json)
-      VALUES ('nvidia', 'black-forest-labs/flux.1-schnell', 'flux', 'image', 1, 1, '', ?, NULL)`).run(keyId);
+      VALUES ('modelscope', 'black-forest-labs/flux.1-schnell', 'flux', 'image', 1, 1, '', ?, NULL)`).run(keyId);
     mockFetch(() => new Response(JSON.stringify({ artifacts: [{ base64: 'AAAA' }] }), { status: 200, headers: { 'content-type': 'application/json' } }));
 
-    await expect(runImageGeneration('auto', { prompt: 'a cat' })).resolves.toMatchObject({ platform: 'nvidia' });
+    await expect(runImageGeneration('auto', { prompt: 'a cat' })).resolves.toMatchObject({ platform: 'modelscope' });
     expect(keyState(keyId)).toMatchObject({ status: 'healthy', last_healthy_at: expect.any(String) });
   });
 
   it('media: a failed image generation does not', async () => {
-    const keyId = addKey('nvidia', 'unknown');
+    const keyId = addKey('modelscope', 'unknown');
     getDb().prepare(`INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, key_id, meta_json)
-      VALUES ('nvidia', 'black-forest-labs/flux.1-schnell', 'flux', 'image', 1, 1, '', ?, NULL)`).run(keyId);
+      VALUES ('modelscope', 'black-forest-labs/flux.1-schnell', 'flux', 'image', 1, 1, '', ?, NULL)`).run(keyId);
     mockFetch(() => new Response('unavailable', { status: 503 }));
 
     await expect(runImageGeneration('auto', { prompt: 'a cat' })).rejects.toThrow();

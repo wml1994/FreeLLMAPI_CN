@@ -5,6 +5,9 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 // failure: one OTPM 1000 rejection was learned as tpm_limit = 1000 on a
 // 7000-ITPM model, and from then on the router sized out every request over
 // 1000 tokens on that model — permanently, since learned limits never rise.
+// The parser is platform-keyed on observed error wording; 'groq' here is the
+// format fixture, so the test seeds its own model row (the provider itself is
+// no longer registered and its baseline rows are swept).
 
 vi.mock('../../services/health.js', () => ({
   checkKeyHealth: vi.fn(),
@@ -60,7 +63,11 @@ beforeAll(() => {
     VALUES (?, 'key', ?, ?, ?, 'healthy', 1)
   `).run(PLATFORM, encrypted, iv, authTag).lastInsertRowid);
   resetKeyLocalityCache();
-  model = db.prepare('SELECT id, model_id FROM models WHERE platform = ? LIMIT 1').get(PLATFORM) as typeof model;
+  model = db.prepare(`
+    INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, tpm_limit, enabled)
+    VALUES ('groq', 'directional-tpm-fixture', 'Directional TPM Fixture', 50, 50, 7000, 1)
+    RETURNING id, model_id
+  `).get() as typeof model;
 });
 
 beforeEach(() => {

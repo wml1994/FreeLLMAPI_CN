@@ -48,12 +48,12 @@ describe('provider daily caps use a midnight-UTC boundary', () => {
     const beforeMidnight = utcMidnight(now) - HOUR;      // 23:00 yesterday
     const afterMidnight = utcMidnight(now) + 30 * 60_000; // 00:30 today
 
-    seedUsage('openrouter', 'm1', keyId, 'request', 0, beforeMidnight);
-    seedUsage('openrouter', 'm1', keyId, 'request', 0, beforeMidnight + 60_000);
-    seedUsage('openrouter', 'm1', keyId, 'request', 0, afterMidnight);
+    seedUsage('siliconflow', 'm1', keyId, 'request', 0, beforeMidnight);
+    seedUsage('siliconflow', 'm1', keyId, 'request', 0, beforeMidnight + 60_000);
+    seedUsage('siliconflow', 'm1', keyId, 'request', 0, afterMidnight);
 
     // A sliding 24h window would count all three; only today's should count.
-    expect(providerDailyRequestCount('openrouter', keyId, now)).toBe(1);
+    expect(providerDailyRequestCount('siliconflow', keyId, now)).toBe(1);
   });
 
   it('counts every request made since midnight UTC', () => {
@@ -61,23 +61,23 @@ describe('provider daily caps use a midnight-UTC boundary', () => {
     // Offset by 1ms: the usage window is half-open (created_at_ms > cutoff), so a
     // row stamped exactly at the boundary belongs to the day that just started.
     for (let i = 0; i < 4; i++) {
-      seedUsage('openrouter', `m${i}`, keyId, 'request', 0, utcMidnight(now) + 1 + i * HOUR);
+      seedUsage('siliconflow', `m${i}`, keyId, 'request', 0, utcMidnight(now) + 1 + i * HOUR);
     }
-    expect(providerDailyRequestCount('openrouter', keyId, now)).toBe(4);
+    expect(providerDailyRequestCount('siliconflow', keyId, now)).toBe(4);
   });
 
   it('releases a capped provider once the day boundary passes', () => {
     process.env.PROVIDER_DAILY_REQUEST_CAP_OPENROUTER = '2';
     try {
       const yesterdayEvening = utcMidnight(Date.now()) - 2 * HOUR;
-      seedUsage('openrouter', 'm1', keyId, 'request', 0, yesterdayEvening);
-      seedUsage('openrouter', 'm1', keyId, 'request', 0, yesterdayEvening + 60_000);
+      seedUsage('siliconflow', 'm1', keyId, 'request', 0, yesterdayEvening);
+      seedUsage('siliconflow', 'm1', keyId, 'request', 0, yesterdayEvening + 60_000);
 
       // Evaluated at 23:59 yesterday the cap is spent...
-      expect(canUseProvider('openrouter', keyId, yesterdayEvening + 2 * HOUR - 1)).toBe(false);
+      expect(canUseProvider('siliconflow', keyId, yesterdayEvening + 2 * HOUR - 1)).toBe(false);
       // ...and immediately available again after the UTC reset, which a sliding
       // window would not do until a full 24h had elapsed.
-      expect(canUseProvider('openrouter', keyId, utcMidnight(Date.now()) + 60_000)).toBe(true);
+      expect(canUseProvider('siliconflow', keyId, utcMidnight(Date.now()) + 60_000)).toBe(true);
     } finally {
       delete process.env.PROVIDER_DAILY_REQUEST_CAP_OPENROUTER;
     }
@@ -93,8 +93,8 @@ describe('provider daily caps use a midnight-UTC boundary', () => {
 
   it('counts nothing at exactly midnight UTC', () => {
     const midnight = utcMidnight(Date.now());
-    seedUsage('openrouter', 'm1', keyId, 'request', 0, midnight - 60_000);
-    expect(providerDailyRequestCount('openrouter', keyId, midnight)).toBe(0);
+    seedUsage('siliconflow', 'm1', keyId, 'request', 0, midnight - 60_000);
+    expect(providerDailyRequestCount('siliconflow', keyId, midnight)).toBe(0);
   });
 });
 
@@ -104,9 +104,9 @@ describe('cooldown visibility and manual clear', () => {
   });
 
   it('reports active cooldowns grouped by key with remaining time', () => {
-    setCooldown('groq', 'llama-3.3-70b', 11, 60_000);
-    setCooldown('groq', 'llama-3.1-8b', 11, 120_000);
-    setCooldown('cerebras', 'qwen-3-coder', 12, 90_000);
+    setCooldown('qiniu', 'llama-3.3-70b', 11, 60_000);
+    setCooldown('qiniu', 'llama-3.1-8b', 11, 120_000);
+    setCooldown('siliconflowcn', 'qwen-3-coder', 12, 90_000);
 
     const grouped = getActiveCooldownsForKeys([11, 12]);
 
@@ -121,7 +121,7 @@ describe('cooldown visibility and manual clear', () => {
   });
 
   it('omits expired cooldowns and keys with none', () => {
-    setCooldown('groq', 'llama-3.3-70b', 21, -5_000); // already expired
+    setCooldown('qiniu', 'llama-3.3-70b', 21, -5_000); // already expired
     const grouped = getActiveCooldownsForKeys([21, 22]);
     expect(grouped.get(21)).toBeUndefined();
     expect(grouped.get(22)).toBeUndefined();
@@ -133,20 +133,20 @@ describe('cooldown visibility and manual clear', () => {
   });
 
   it('clears every cooldown for one key and leaves other keys alone', () => {
-    setCooldown('groq', 'llama-3.3-70b', 31, 10 * 60_000);
-    setCooldown('groq', 'llama-3.1-8b', 31, 10 * 60_000);
-    setCooldown('groq', 'llama-3.3-70b', 32, 10 * 60_000);
+    setCooldown('qiniu', 'llama-3.3-70b', 31, 10 * 60_000);
+    setCooldown('qiniu', 'llama-3.1-8b', 31, 10 * 60_000);
+    setCooldown('qiniu', 'llama-3.3-70b', 32, 10 * 60_000);
 
-    expect(isOnCooldown('groq', 'llama-3.3-70b', 31)).toBe(true);
+    expect(isOnCooldown('qiniu', 'llama-3.3-70b', 31)).toBe(true);
 
     const cleared = clearCooldownsForKey(31);
 
     expect(cleared).toBe(2);
     // Both the persisted row and the in-memory entry must be gone, or the next
     // isOnCooldown would re-hydrate the cooldown from whichever survived.
-    expect(isOnCooldown('groq', 'llama-3.3-70b', 31)).toBe(false);
-    expect(isOnCooldown('groq', 'llama-3.1-8b', 31)).toBe(false);
-    expect(isOnCooldown('groq', 'llama-3.3-70b', 32)).toBe(true);
+    expect(isOnCooldown('qiniu', 'llama-3.3-70b', 31)).toBe(false);
+    expect(isOnCooldown('qiniu', 'llama-3.1-8b', 31)).toBe(false);
+    expect(isOnCooldown('qiniu', 'llama-3.3-70b', 32)).toBe(true);
     expect(getActiveCooldownsForKeys([31]).size).toBe(0);
   });
 
@@ -169,20 +169,20 @@ describe('per-model daily limits follow the provider\'s reset', () => {
   it('gives Gemini its fresh allowance at midnight Pacific, not 24h after the last request', () => {
     // 20 requests (gemini-2.5-flash's rpd) spent between 23:00 and 23:59 PT.
     const midnightPT = pacificMidnight(Date.UTC(2026, 10, 20, 12), 0); // 2026-11-20 00:00 PST
-    for (let i = 0; i < 20; i++) seedUsage('google', 'gemini-2.5-flash', keyId, 'request', 0, midnightPT - HOUR + i * 60_000);
+    for (let i = 0; i < 20; i++) seedUsage('zhipu', 'gemini-2.5-flash', keyId, 'request', 0, midnightPT - HOUR + i * 60_000);
 
     vi.useFakeTimers();
     vi.setSystemTime(midnightPT - 10 * 60_000); // 23:50 PT: still the same Google day
-    expect(canMakeRequest('google', 'gemini-2.5-flash', keyId, limits)).toBe(false);
+    expect(canMakeRequest('zhipu', 'gemini-2.5-flash', keyId, limits)).toBe(false);
     vi.setSystemTime(midnightPT + 30 * 60_000); // 00:30 PT: Google has reset
-    expect(canMakeRequest('google', 'gemini-2.5-flash', keyId, limits)).toBe(true);
+    expect(canMakeRequest('zhipu', 'gemini-2.5-flash', keyId, limits)).toBe(true);
   });
 
   it('keeps the sliding 24h day for providers that do not document a wall-clock reset', () => {
     const t = Date.UTC(2026, 10, 20, 12);
-    for (let i = 0; i < 20; i++) seedUsage('groq', 'llama-3.3-70b', keyId, 'request', 0, t - HOUR + i * 60_000);
+    for (let i = 0; i < 20; i++) seedUsage('qiniu', 'llama-3.3-70b', keyId, 'request', 0, t - HOUR + i * 60_000);
     vi.useFakeTimers();
     vi.setSystemTime(t + 2 * HOUR);
-    expect(canMakeRequest('groq', 'llama-3.3-70b', keyId, limits)).toBe(false);
+    expect(canMakeRequest('qiniu', 'llama-3.3-70b', keyId, limits)).toBe(false);
   });
 });

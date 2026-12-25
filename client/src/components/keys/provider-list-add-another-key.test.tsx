@@ -14,7 +14,7 @@ import type { ApiKey, Platform } from '../../../../shared/types'
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 
 const apiKey = (over: Partial<ApiKey>): ApiKey => ({
-  id: 1, platform: 'groq', label: 'Primary key', maskedKey: 'gsk_…1111', baseUrl: null,
+  id: 1, platform: 'zhipu', label: 'Primary key', maskedKey: 'gsk_…1111', baseUrl: null,
   status: 'healthy', enabled: true, keyless: false, exportable: true,
   createdAt: '2026-10-01 00:00:00', lastCheckedAt: null, lastHealthError: null, ...over,
 })
@@ -62,7 +62,7 @@ async function mount(keys: ApiKey[], onAddKey: (platform?: Platform) => void = (
 describe('ProviderList three-dot menu: Add another API key (#2030)', () => {
   it('offers "Add another API key" for a built-in provider and passes its platform to onAddKey', async () => {
     const onAddKey = vi.fn()
-    await mount([apiKey({ id: 1, platform: 'groq' })], onAddKey)
+    await mount([apiKey({ id: 1, platform: 'zhipu' })], onAddKey)
 
     const trigger = container.querySelector('button[aria-label="Provider actions"]') as HTMLButtonElement | null
     expect(trigger).not.toBeNull()
@@ -76,7 +76,7 @@ describe('ProviderList three-dot menu: Add another API key (#2030)', () => {
     await act(async () => { addAnotherItem!.click() })
     await flush()
 
-    expect(onAddKey).toHaveBeenCalledWith('groq')
+    expect(onAddKey).toHaveBeenCalledWith('zhipu')
   }, 15_000)
 
   it('opens AddEndpointKeyDialog from the three-dot menu for a single-endpoint custom group', async () => {

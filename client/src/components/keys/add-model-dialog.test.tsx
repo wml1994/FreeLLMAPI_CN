@@ -59,9 +59,9 @@ it('saves the chosen endpoint key rather than guessing from provider name',async
   expect(container.querySelector('#provider-endpoint-key')!.textContent).not.toContain('Native')
 })
 it('removes custom binding when switching back to a native provider',async()=>{
-  await mount(); enterModel(); select('#provider-endpoint-key','8'); select('#provider-platform-select','groq'); await submit()
+  await mount(); enterModel(); select('#provider-endpoint-key','8'); select('#provider-platform-select','zhipu'); await submit()
   expect(creates()).toHaveLength(1)
   const payload=JSON.parse(creates()[0][1]!.body as string)
-  expect(payload.platform).toBe('groq')
+  expect(payload.platform).toBe('zhipu')
   expect(payload.keyId).toBeUndefined()
 })

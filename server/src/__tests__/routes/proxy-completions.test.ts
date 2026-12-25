@@ -35,7 +35,7 @@ function seedGroqKey() {
   const key = encrypt('gsk_completion_test');
   db.prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
-    VALUES ('groq', 'completion-test', ?, ?, ?, 'healthy', 1)
+    VALUES ('qiniu', 'completion-test', ?, ?, ?, 'healthy', 1)
   `).run(key.encrypted, key.iv, key.authTag);
 }
 
@@ -67,7 +67,7 @@ describe('POST /v1/completions', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         capturedBody = JSON.parse(String(init?.body));
         return {
           ok: true,
@@ -99,7 +99,7 @@ describe('POST /v1/completions', () => {
     }, authHeaders());
 
     expect(status).toBe(200);
-    expect(headers.get('x-routed-via')).toContain('groq/');
+    expect(headers.get('x-routed-via')).toContain('qiniu/');
     expect(body).toMatchObject({
       id: 'cmpl-chatcmpl-completion',
       object: 'text_completion',
@@ -122,7 +122,7 @@ describe('POST /v1/completions', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         return {
           ok: true,
           headers: new Headers(),
@@ -162,7 +162,7 @@ describe('POST /v1/completions', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         capturedBody = JSON.parse(String(init?.body));
         return {
           ok: true,
@@ -201,7 +201,7 @@ describe('POST /v1/completions', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         const body = JSON.parse(String(init?.body));
         expect(body.stream).toBe(true);
         const encoder = new TextEncoder();
@@ -243,7 +243,7 @@ describe('POST /v1/completions', () => {
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url, init) => {
       const urlStr = typeof url === 'string' ? url : url.toString();
-      if (urlStr.includes('api.groq.com/openai/v1/chat/completions')) {
+      if (urlStr.includes('api.qnaigc.com/v1/chat/completions')) {
         capturedBody = JSON.parse(String(init?.body));
         return {
           ok: true,

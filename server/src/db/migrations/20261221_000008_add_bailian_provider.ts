@@ -6,7 +6,7 @@
 //
 // Aliyun Bailian (阿里云百炼 / Model Studio), OpenAI-compatible via the
 // workspace-scoped dedicated host
-// https://llm-j7ebdo864v7unjm3.cn-beijing.maas.aliyuncs.com/compatible-mode/v1.
+// https://dashscope.aliyuncs.com/compatible-mode/v1.
 // Auth is the standard DashScope API key (sk-...); the key only serves hosts
 // in its own region (cn-beijing here). Model ids are the standard Bailian
 // roster (the same ids also work against dashscope.aliyuncs.com);

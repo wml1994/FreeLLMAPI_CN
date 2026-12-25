@@ -94,10 +94,10 @@ API Key（Base URL `https://tokenhub.tencentmaas.com/v1`，免费额度至
 api.siliconflow.com，两边账号/Key 不通用，实测 .cn 无 Key 返回 401
 "Token is invalid"。种子模型 `Qwen/Qwen3-8B`，上下文 131072）。
 阿里云百炼同为本地新增提供方：密钥页选 阿里云百炼 填 DashScope API Key
-（Base URL 用业务空间专属域名
-`https://llm-j7ebdo864v7unjm3.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`，
+（Base URL 用通用域名
+`https://dashscope.aliyuncs.com/compatible-mode/v1`，
 OpenAI 兼容格式。注意 Key 与域名必须同地域（cn-beijing），跨地域混用直接失败。
-种子模型 `qwen-max`、`qwen-plus`、`qwen-turbo`、`qwen-flash`、`deepseek-v3.2`，
+种子模型含免费额度 `qwen4-max`、`glm-5.4`、`kimi-k3.1-pro`、`deepseek-v4.1-flash-1214`、`qwen4-35b-a3b`（各1M，2026-12-25实测）及 `qwen-max`、`qwen-plus`、`qwen-turbo`、`qwen-flash`、`deepseek-v3.2`，
 与 dashscope.aliyuncs.com 通用同一套模型 ID；导入 .env 时识别
 `DASHSCOPE_API_KEY` / `BAILIAN_API_KEY` 前缀）。
 

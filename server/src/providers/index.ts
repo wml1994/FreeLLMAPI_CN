@@ -201,8 +201,10 @@ register(new OpenAICompatProvider({
 }));
 
 // Aliyun Bailian (阿里云百炼, Model Studio) — OpenAI-compatible via the
-// workspace-scoped dedicated host
-// (https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1).
+// generic DashScope host https://dashscope.aliyuncs.com/compatible-mode/v1
+// (workspace-scoped maas.aliyuncs.com hosts are per-account; generic is the
+// panel default). Free-quota models (qwen4-max etc., 1M tokens each,
+// live-verified 2026-12-25) seeded by migration 20261225_000001.
 // Auth is the standard DashScope API key (sk-...) as a Bearer token; a key
 // only serves hosts in its own region (cn-beijing here). Model ids are the
 // standard Bailian roster (qwen-max/plus/turbo/flash, deepseek-v3.2, ...);
@@ -212,7 +214,7 @@ register(new OpenAICompatProvider({
 register(new OpenAICompatProvider({
   platform: 'bailian',
   name: '阿里云百炼',
-  baseUrl: 'https://llm-j7ebdo864v7unjm3.cn-beijing.maas.aliyuncs.com/compatible-mode/v1',
+  baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
 }));
 
 // Ollama Cloud — OpenAI-compatible. Free plan: 1 concurrent model, 5h session

@@ -15,7 +15,10 @@ export HOST=127.0.0.1
 export NODE_ENV=production
 export FREEAPI_DB_PATH="$DATA/muse-gateway.db"
 export FREEAPI_CONFIG_PATH="$ROOT/config/muse-gateway.json"
-export CATALOG_SYNC_DISABLED=1
+# Catalog sync ON (2026-12-25 user decision): poll api.myfreeapi.co 12-hourly
+# to restore the upstream platform catalog (60+ platforms). CN seed stays.
+# BUILTIN_MODEL_DISCOVERY stays off (avoid probing noise); CONNECTED_PROVIDERS_ONLY
+# stays on (/v1/models lists only keyed platforms; Keys page still shows the full catalog).
 export BUILTIN_MODEL_DISCOVERY=off
 export CONNECTED_PROVIDERS_ONLY=1
 # MODEL_PROBE_ENABLED unset = off. Health checks only validateKey (no-op for muse).

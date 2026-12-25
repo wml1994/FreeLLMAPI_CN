@@ -2,18 +2,24 @@
 # Muse local gateway: myfreeapi server on 127.0.0.1:31415 only.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DATA="$ROOT/data"
+DATA="$ROOT/data"               # supervisor.pid / gateway.log
+DB_DIR="$ROOT/server/data"      # real runtime DB (was the default path of the standalone instance)
 mkdir -p "$DATA"
 chmod 700 "$DATA"
-if [ ! -f "$DATA/encryption-key" ]; then
-  (umask 077; openssl rand -hex 32 > "$DATA/encryption-key")
+
+# The real DB's keys were encrypted with the ENCRYPTION_KEY in $ROOT/.env
+# (verified by AES-GCM decrypt of api_keys rows). Do NOT generate a new key:
+# a mismatched key makes every stored provider key undecryptable.
+ENCRYPTION_KEY="$(sed -n 's/^ENCRYPTION_KEY=//p' "$ROOT/.env" 2>/dev/null | head -1 | tr -d '\r' | xargs)"
+if [ -z "$ENCRYPTION_KEY" ]; then
+  echo "ENCRYPTION_KEY missing in $ROOT/.env — refusing to start (keys would be lost)" >&2
+  exit 1
 fi
-chmod 600 "$DATA/encryption-key"
-export ENCRYPTION_KEY="$(cat "$DATA/encryption-key")"
+export ENCRYPTION_KEY
 export PORT=31415
 export HOST=127.0.0.1
 export NODE_ENV=production
-export FREEAPI_DB_PATH="$DATA/muse-gateway.db"
+export FREEAPI_DB_PATH="$DB_DIR/freeapi.db"
 export FREEAPI_CONFIG_PATH="$ROOT/config/muse-gateway.json"
 # Catalog sync ON (2026-12-25 user decision): poll api.myfreeapi.co 12-hourly
 # to restore the upstream platform catalog (60+ platforms). CN seed stays.
